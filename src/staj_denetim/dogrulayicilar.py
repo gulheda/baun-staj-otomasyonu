@@ -127,8 +127,13 @@ def tc_kimlik_hatasi(deger: str | None) -> str | None:
 
     numara, ayrac, ek = (deger or "").partition("/")
     numara = numara.strip()
-    if ayrac and not ek.strip():
-        return "T.C. kimlik numarasından sonra açıklamasız eğik çizgi var."
+    if ayrac:
+        ek = ek.strip()
+        if not ek:
+            return "T.C. kimlik numarasından sonra açıklamasız eğik çizgi var."
+        uyruk_eki = "".join(_turkce_kucult(ek).split()).replace("ı", "i").removesuffix(".")
+        if uyruk_eki not in {"t.c", "tc", "türk", "türkiye", "tr"}:
+            return f"Eğik çizgiden sonraki {ek!r} metni geçerli bir uyruk eki değil."
     if not numara.isascii() or not numara.isdecimal():
         return "T.C. kimlik numarası yalnızca rakamlardan oluşmalıdır."
     if len(numara) != 11:

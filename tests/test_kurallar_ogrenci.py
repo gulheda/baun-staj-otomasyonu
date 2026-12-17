@@ -61,13 +61,32 @@ def test_madde_2(deger: str, karar: Karar, gerekce: str) -> None:
 
 @pytest.mark.parametrize(
     ("on_ek", "ek", "uyruk"),
-    [("10", "", None), ("10", " / T.C.", ""), ("10", " / Türk", "—"), ("99", "", "  TÜRK  ")],
+    [
+        ("10", "", None),
+        ("10", " / T.C.", ""),
+        ("10", " / Türk", "—"),
+        ("10", "/ türk", None),
+        ("10", "/ T.C", None),
+        ("10", "/ t . c .", None),
+        ("10", "/ TC", None),
+        ("10", "/ TÜRKİYE .", None),
+        ("10", "/ TÜRKıYE", None),
+        ("10", "/ tr.", None),
+        ("99", "", "  TÜRK  "),
+    ],
 )
 def test_madde_3_dogru(on_ek: str, ek: str, uyruk: str | None) -> None:
     sonuc = madde_3(f"  {sentetik_tc(on_ek)}{ek}  ", uyruk)
     assert sonuc.madde == 3
     assert sonuc.karar is Karar.DOGRU
     assert "geçerli" in sonuc.gerekce
+
+
+@pytest.mark.parametrize("ek", ["12345678901", "Türk vatandaşı", "T.C. / Türk", "Türk.."])
+def test_madde_3_gecersiz_uyruk_ekini_bildirir(ek: str) -> None:
+    sonuc = madde_3(f"{sentetik_tc()}/ {ek}", None)
+    assert sonuc.karar is Karar.YANLIS
+    assert ek in sonuc.gerekce
 
 
 @pytest.mark.parametrize("uyruk", [None, "", "  YOK  "])
