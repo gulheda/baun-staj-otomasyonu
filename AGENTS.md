@@ -38,6 +38,6 @@ NOTLAR: <at most 3 lines>
 ## Prohibited (KVKK and license)
 
 - **Never read, open or put in a prompt** anything under `veri/gercek/`. Use only `veri/sentetik/` and `tests/fixtures/` for test data.
-- Do not write real-looking personal data in code or tests. A synthetic T.C. kimlik number may have a valid checksum, but it must be generated, and those files are kept only under `tests/`.
+- Do not write real-looking personal data in code or tests. Exception: examples copied verbatim from the rule documents (`docs/kurallar/`), which are already public, may be carried over to the rule data as they are. Do not invent new ones. A synthetic T.C. kimlik number may have a valid checksum, but it must be generated, and those files are kept only under `tests/`.
 - Do not add libraries with AGPL/GPL licences: PyMuPDF/fitz, ultralytics, etc. Use pypdfium2, pdfplumber, pypdf, opencv-python-headless, paddleocr and python-docx instead. Ask before adding any new dependency (in the AÇIK SORULAR section).
 - Do not send data to external AI APIs from code. Model addresses come only from configuration.
