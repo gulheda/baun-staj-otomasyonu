@@ -20,7 +20,10 @@ Do not report style. Format: one line per finding, '[KRİTİK|ÖNEMLİ|KÜÇÜK]
 
 case "$ARAC" in
   codex)
-    "$CODEX_BIN" exec review --ignore-user-config -m gpt-6.2-sol --base main -o "$OZET" "$ISTEM" \
+    # 'codex exec review --base' does not accept a custom prompt; a read-only exec is used in the worktree instead
+    "$CODEX_BIN" exec --ignore-user-config -m gpt-6.2-sol -C "$AGAC" -s read-only -o "$OZET" \
+      "$ISTEM
+Look at the changes with 'git diff main...HEAD' and the files they touch." \
       >"$LOG" 2>&1 || echo "çıkış: $?" >>"$LOG"
     ;;
   gemini)
