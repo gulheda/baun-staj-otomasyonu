@@ -24,7 +24,7 @@ Claude in this project is the **project manager and architect**. It does not wri
 
 ## Git ve GitHub
 
-- Remote: GitHub `gulheda/baun-staj-otomasyonu` (**private**; must not be made public while the article is unpublished).
+- Remote: GitHub `gulheda/baun-staj-otomasyonu` (**public**, made public at the user's request on 17.12.2026; commit email is GitHub noreply).
 - Every meaningful step is committed: decision/doc changes go straight to `main`, code through a task branch + `birlestir.sh`.
 - Every commit to `main` is pushed right away (`git push origin main`); `birlestir.sh` does this automatically. If there's no internet, the commit stays local and is pushed at the next step.
 - Task branches (`gorev/*`) are not pushed; only merged work goes to GitHub.
