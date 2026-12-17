@@ -56,11 +56,11 @@ case "$ARAC" in
       -c sandbox_workspace_write.network_access=true \
       -c model_reasoning_effort="high" \
       -o "$OZET" \
-      "$ISTEM" >"$LOG" 2>&1 || echo "codex çıkış kodu: $?" >>"$LOG"
+      "$ISTEM" </dev/null >"$LOG" 2>&1 || echo "codex çıkış kodu: $?" >>"$LOG"
     ;;
   gemini)
     ( cd "$AGAC" && gemini ${MODEL:+-m "$MODEL"} --approval-mode auto_edit -p "$ISTEM" ) \
-      >"$LOG" 2>&1 || echo "gemini çıkış kodu: $?" >>"$LOG"
+      </dev/null >"$LOG" 2>&1 || echo "gemini çıkış kodu: $?" >>"$LOG"
     # Gemini has no file for the last message; take the end of the log
     tail -n 40 "$LOG" >"$OZET"
     ;;

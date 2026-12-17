@@ -24,7 +24,7 @@ case "$ARAC" in
     "$CODEX_BIN" exec --ignore-user-config -m gpt-6.2-sol -C "$AGAC" -s read-only -o "$OZET" \
       "$ISTEM
 Look at the changes with 'git diff main...HEAD' and the files they touch." \
-      >"$LOG" 2>&1 || echo "çıkış: $?" >>"$LOG"
+      </dev/null >"$LOG" 2>&1 || echo "çıkış: $?" >>"$LOG"
     ;;
   gemini)
     ( cd "$AGAC" && git diff main...HEAD | gemini --approval-mode plan -p "$ISTEM" ) >"$OZET" 2>"$LOG" || true
