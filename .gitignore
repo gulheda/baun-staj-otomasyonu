@@ -1,0 +1,26 @@
+# --- KVKK: gerçek belgeler ASLA depoya girmez ---
+veri/gercek/
+**/gercek/
+*.gercek.*
+
+# Ajan çalışma dosyaları
+.ajan/
+.worktrees/
+
+# Araştırma çıktıları (yerel)
+research_notes/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+
+# Sistem
+.DS_Store
+.env
+.env.*

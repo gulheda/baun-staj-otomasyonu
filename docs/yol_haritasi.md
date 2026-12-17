@@ -1,0 +1,30 @@
+# Yol haritası
+
+Durum: ⬜ bekliyor · 🔄 ajanda · 👀 incelemede · ✅ birleşti
+
+## Aşama 0: Çalışma düzeni (✅ 17.12.2026)
+Bu aşamada şunlar kuruldu: depo, AGENTS.md ve CLAUDE.md, ajan, inceleme ve birleştirme betikleri, gizlilik kancası ve ajan-yurutucu alt ajanı.
+
+## Aşama 1: EK-1 denetim motoru ve makale değerlendirmesi
+
+| Görev | İş | Ajan | Bağımlı | Madde | Durum |
+|---|---|---|---|---|---|
+| G-00 | Proje iskeleti, `KuralSonucu`, `ModelIstemcisi` arayüzü | codex sol | — | — | ⬜ |
+| G-01 | Kuralları ve akademik takvimi makine okunur hâle getirmek (md + YAML) | gemini / codex | — | hepsi | ⬜ |
+| G-02 | Ortak doğrulayıcılar: boş değer, E/H, tarih, e-posta, telefon, TC, öğrenci no, ad soyad | codex sol | G-00 | 1, 2, 3, 4, 11, 13, 14, 15 | ⬜ |
+| G-03 | İş günü hesaplayıcı, akademik takvim, teslim süresi | codex astra | G-01, G-02 | 12, 21, 26 | ⬜ |
+| G-04 | Firma ve yetkili kuralları, kaşe istisnası | codex sol | G-02 | 5, 6, 7, 8, 16, 17, 18 | ⬜ |
+| G-05 | Alan çıkarım şeması (VLM → JSON), istem şablonları, model maddeleri | codex astra | G-00 | 0, 9, 10, 25 | ⬜ |
+| G-06 | PDF iç yapısı: gömülü resim, imza/kaşe bölgesi, belgeler arası aynı görüntü | codex astra | G-00 | 19, 20, 22 | ⬜ |
+| G-07 | Sentetik EK-1 üretici: şablondan doğru/yanlış etiketli varyantlar | gemini | G-01 | — | ⬜ |
+| G-08 | Denetim hattı ve CLI: belge → alanlar → 25 karar → JSON/CSV | codex sol | G-02..G-06 | — | ⬜ |
+| G-09 | Değerlendirme: iki komisyon üyesi ve sistem, uzlaşı filtresi, madde bazında metrikler, kappa, makale tabloları | codex astra | G-08 | — | ⬜ |
+| G-10 | Yerel pilot kılavuzu: Qwen3-VL-8B ile vLLM/Ollama kurulumu ve gerçek veride çalıştırma (kullanıcı yerelde yapar) | gemini | G-08 | — | ⬜ |
+
+Paralel yürütülebilecek gruplar: {G-00, G-01}, ardından {G-02, G-05, G-06, G-07}, ardından {G-03, G-04}, en son G-08, G-09 ve G-10.
+
+## Aşama 2: Diğer belgeler (EK-2, defter, sicil fişi, zorunluluk belgesi)
+`diger_belgeler_analizi.md` dosyasından EK-1'deki gibi kural belgeleri çıkarılacak.
+
+## Aşama 3: Web sistemi
+Django, iş akışı durum makinesi, bildirimler, soru-cevap botu. Ayrıntılar araştırma raporunda.

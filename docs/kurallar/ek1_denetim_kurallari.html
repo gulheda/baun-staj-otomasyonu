@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EK-1 Denetim Kuralları</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --kagit:#F6F7F8;
+  --yuzey:#FFFFFF;
+  --murekkep:#1D2733;
+  --ikincil:#4F5B68;
+  --cizgi:#C9CED4;
+  --form-gri:#E3E6E9;
+  --camgobegi:#1E6F6C;
+  --camgobegi-acik:#E1EFEE;
+  --kase:#2D4D9E;
+  --kase-acik:#E6EBF7;
+  --dogru:#2F6B3A;
+  --dogru-acik:#E4F0E5;
+  --yanlis:#A3352B;
+  --yanlis-acik:#F6E3E0;
+  --golge:0 1px 0 rgba(29,39,51,.06);
+  --serif:"Bitter", Georgia, "Times New Roman", serif;
+  --sans:"Source Sans 3", "Segoe UI", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --kagit:#151B22;
+    --yuzey:#1C242D;
+    --murekkep:#E6EAEE;
+    --ikincil:#A9B3BE;
+    --cizgi:#36424F;
+    --form-gri:#26303A;
+    --camgobegi:#6CC2BC;
+    --camgobegi-acik:#1D3634;
+    --kase:#9DB3F0;
+    --kase-acik:#232E4A;
+    --dogru:#8BCB95;
+    --dogru-acik:#1E3322;
+    --yanlis:#F0A097;
+    --yanlis-acik:#3D2422;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;background:var(--kagit);color:var(--murekkep);
+  font-family:var(--sans);font-size:17px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--camgobegi)}
+a:focus-visible{outline:2px solid var(--kase);outline-offset:2px;border-radius:2px}
+.sarmal{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+
+/* Başlık: formun belge kontrol kutusuna gönderme */
+.baslik{
+  display:grid;grid-template-columns:1fr 330px;
+  border:2px solid var(--murekkep);background:var(--yuzey);
+}
+.baslik-sol{padding:28px 32px;border-right:2px solid var(--murekkep)}
+.baslik-sol .ust{font-family:var(--serif);font-weight:600;font-size:15px;color:var(--ikincil);margin:0 0 6px}
+.baslik h1{font-family:var(--serif);font-weight:700;font-size:38px;line-height:1.15;margin:0 0 12px;letter-spacing:-.01em}
+.baslik-sol p{margin:0;color:var(--ikincil);max-width:56ch}
+.kontrol{width:100%;border-collapse:collapse;font-size:15px;height:100%}
+.kontrol th,.kontrol td{border-bottom:1px solid var(--murekkep);padding:9px 14px;text-align:left;vertical-align:middle}
+.kontrol tr:last-child th,.kontrol tr:last-child td{border-bottom:0}
+.kontrol th{font-family:var(--serif);font-weight:600;background:var(--form-gri);width:46%;border-right:1px solid var(--murekkep)}
+.kontrol td{font-weight:600}
+
+/* Düzen */
+.duzen{display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px;margin-top:40px}
+.icindekiler{position:sticky;top:20px;align-self:start;font-size:15px;max-height:calc(100vh - 40px);overflow:auto;padding-right:6px}
+.icindekiler h2{font-family:var(--serif);font-size:17px;margin:0 0 10px}
+.icindekiler ol,.icindekiler ul{list-style:none;margin:0;padding:0}
+.icindekiler .grup{margin:14px 0 4px;font-weight:700;color:var(--ikincil);font-size:14px}
+.icindekiler a{display:flex;gap:10px;text-decoration:none;color:var(--murekkep);padding:3px 6px;border-radius:4px}
+.icindekiler a:hover{background:var(--form-gri)}
+.icindekiler a .no{font-family:var(--serif);font-weight:600;color:var(--camgobegi);min-width:22px;text-align:right}
+.icindekiler a.iptal{color:var(--ikincil);text-decoration:line-through}
+.mobil-ic{display:none}
+
+main{min-width:0}
+section.blok{margin-bottom:56px}
+h2.bolum{font-family:var(--serif);font-weight:700;font-size:27px;line-height:1.25;margin:0 0 6px}
+.bolum-aciklama{color:var(--ikincil);margin:0 0 22px;max-width:70ch}
+h3{font-family:var(--serif);font-weight:600}
+p,li{max-width:72ch}
+
+/* Yöntem */
+.yontem{background:var(--yuzey);border:1px solid var(--cizgi);border-left:4px solid var(--camgobegi);padding:22px 26px}
+.yontem ol{margin:0;padding-left:22px}
+.yontem li{margin:6px 0}
+
+/* Etiketler */
+.etiket{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;vertical-align:middle}
+.e-kural{color:var(--murekkep);background:var(--form-gri);border-color:var(--cizgi)}
+.e-model{color:var(--kase);background:var(--kase-acik)}
+.e-pdf{color:var(--camgobegi);background:var(--camgobegi-acik)}
+.etiket-acikla{display:grid;gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.etiket-acikla li{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:baseline}
+
+/* Ortak tanımlar */
+.tanimlar{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--cizgi);background:var(--yuzey)}
+.tanim{padding:18px 22px;border-bottom:1px solid var(--cizgi)}
+.tanim:nth-child(odd){border-right:1px solid var(--cizgi)}
+.tanim:nth-last-child(-n+2){border-bottom:0}
+.tanim h3{font-size:17px;margin:0 0 6px}
+.tanim p,.tanim ul{margin:0;font-size:16px}
+.tanim ul{padding-left:18px}
+.tanim li{margin:3px 0}
+code,.deger{font-family:var(--sans);font-weight:700;background:var(--form-gri);padding:0 6px;border-radius:3px;font-size:.95em;white-space:nowrap}
+
+/* Form bölümü başlıkları */
+.form-bolumu{display:flex;align-items:center;gap:14px;margin:40px 0 14px}
+.form-bolumu h3{margin:0;font-size:19px;background:var(--form-gri);border:1px solid var(--murekkep);padding:5px 14px}
+.form-bolumu::after{content:"";flex:1;height:1px;background:var(--murekkep)}
+
+/* Kural kartı */
+.kural{display:grid;grid-template-columns:76px minmax(0,1fr);background:var(--yuzey);border:1px solid var(--cizgi);margin-bottom:14px;scroll-margin-top:16px}
+.kural-no{font-family:var(--serif);font-weight:700;font-size:34px;color:var(--camgobegi);text-align:center;padding-top:16px;border-right:1px solid var(--cizgi)}
+.kural-govde{padding:16px 24px 18px}
+.kural-ust{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:8px}
+.kural h4{font-family:var(--serif);font-weight:600;font-size:20px;line-height:1.3;margin:0}
+.kosul{margin:6px 0 0;padding-left:20px}
+.kosul li{margin:5px 0}
+.not{margin:12px 0 0;padding:10px 14px;background:var(--kagit);border-left:3px solid var(--cizgi);font-size:15.5px;color:var(--ikincil)}
+.not strong{color:var(--murekkep)}
+.ornekler{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:15.5px}
+.ornekler li{display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:baseline;max-width:none}
+.isaret{font-weight:700;font-size:13px;padding:1px 8px;border-radius:3px;text-align:center}
+.i-dogru{color:var(--dogru);background:var(--dogru-acik)}
+.i-yanlis{color:var(--yanlis);background:var(--yanlis-acik)}
+.kural.kaldirildi{background:transparent;border-style:dashed}
+.kural.kaldirildi .kural-no{color:var(--ikincil);text-decoration:line-through;background:none}
+.kural.kaldirildi h4{color:var(--ikincil)}
+
+/* Tablolar */
+.tablo-kap{overflow-x:auto;border:1px solid var(--cizgi);background:var(--yuzey)}
+table.veri{width:100%;border-collapse:collapse;font-size:15.5px;min-width:560px}
+table.veri th,table.veri td{padding:9px 14px;border-bottom:1px solid var(--cizgi);text-align:left;vertical-align:top}
+table.veri thead th{font-family:var(--serif);font-weight:600;background:var(--form-gri);border-bottom:1px solid var(--murekkep)}
+table.veri tbody tr:last-child td,table.veri tbody tr:last-child th{border-bottom:0}
+table.veri tbody th{font-weight:700}
+.kucuk-tablo{min-width:0 !important;margin-top:10px}
+.takvim-tablo td,.takvim-tablo th{white-space:nowrap}
+.takvim-tablo td:nth-child(n+4){white-space:normal}
+.hane td:first-child,.hane th:first-child{width:90px}
+
+.pencere{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--cizgi);background:var(--yuzey);margin-top:18px}
+.pencere > div{padding:14px 16px;border-right:1px solid var(--cizgi)}
+.pencere > div:last-child{border-right:0}
+.pencere .yil{font-family:var(--serif);font-weight:700;font-size:24px;color:var(--camgobegi);line-height:1.1}
+.pencere .aralik{font-weight:600;margin-top:6px;font-size:15.5px}
+.pencere .acik{color:var(--ikincil);font-size:14px}
+
+.kaynak{font-size:15px;color:var(--ikincil);margin-top:14px}
+footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--cizgi);color:var(--ikincil);font-size:14.5px}
+
+@media (max-width:960px){
+  .duzen{grid-template-columns:1fr;gap:0}
+  .icindekiler{display:none}
+  .mobil-ic{display:block;margin:24px 0 32px;background:var(--yuzey);border:1px solid var(--cizgi);padding:12px 18px}
+  .mobil-ic summary{font-family:var(--serif);font-weight:600;cursor:pointer}
+  .mobil-ic ol{columns:2;padding-left:0;list-style:none;margin:10px 0 0;font-size:15px}
+  .mobil-ic a{text-decoration:none}
+  .pencere{grid-template-columns:repeat(2,1fr)}
+  .pencere > div{border-bottom:1px solid var(--cizgi)}
+}
+@media (max-width:720px){
+  body{font-size:16px}
+  .sarmal{padding:20px 16px 60px}
+  .baslik{grid-template-columns:1fr}
+  .baslik-sol{border-right:0;border-bottom:2px solid var(--murekkep);padding:22px 20px}
+  .baslik h1{font-size:29px}
+  .tanimlar{grid-template-columns:1fr}
+  .tanim:nth-child(odd){border-right:0}
+  .tanim:nth-last-child(2){border-bottom:1px solid var(--cizgi)}
+  .kural{grid-template-columns:1fr}
+  .kural-no{font-size:22px;text-align:left;padding:10px 16px 0;border-right:0}
+  .deger{white-space:normal;overflow-wrap:anywhere}
+  table.veri{font-size:14.5px}
+  table.veri th,table.veri td{padding:8px 10px}
+  .kural-govde{padding:14px 16px 16px}
+  .etiket-acikla li{grid-template-columns:1fr;gap:2px}
+  .ornekler li{grid-template-columns:1fr;gap:2px}
+  .ornekler .isaret{justify-self:start}
+  .mobil-ic ol{columns:1}
+}
+@media print{
+  body{background:#fff;font-size:11pt}
+  .icindekiler,.mobil-ic{display:none}
+  .duzen{grid-template-columns:1fr}
+  .kural,.tanim,.tablo-kap{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<div class="sarmal">
+
+<header class="baslik">
+  <div class="baslik-sol">
+    <p class="ust">Balıkesir Üniversitesi Mühendislik Fakültesi, Bilgisayar Mühendisliği Staj Komisyonu</p>
+    <h1>EK-1 Zorunlu Staj Kabul Formu Denetim Kuralları</h1>
+    <p>Komisyon üyelerinin ve yapay zekâ tabanlı belge denetim sisteminin aynı ölçütlerle karar vermesi için her maddenin "doğru" sayılma koşulunu tanımlar.</p>
+  </div>
+  <table class="kontrol" aria-label="Belge bilgileri">
+    <tr><th>Denetlenen form</th><td>KDYS.FR.0296</td></tr>
+    <tr><th>Kapsam</th><td>Yaz stajı (EK-1)</td></tr>
+    <tr><th>Kural sayısı</th><td>25</td></tr>
+    <tr><th>Hazırlanma</th><td>17.10.2026</td></tr>
+    <tr><th>Sürüm</th><td>1</td></tr>
+  </table>
+</header>
+
+<details class="mobil-ic">
+  <summary>Kurallar listesi</summary>
+  <ol>
+    <li><a href="#yontem">Değerlendirme yöntemi</a></li>
+    <li><a href="#tanimlar">Ortak tanımlar</a></li>
+    <li><a href="#m0">0. Belge türü</a></li>
+    <li><a href="#m1">1. Öğrenci numarası</a></li>
+    <li><a href="#m2">2. Ad soyad</a></li>
+    <li><a href="#m3">3. TC kimlik numarası</a></li>
+    <li><a href="#m4">4. E-posta ve telefon</a></li>
+    <li><a href="#m5">5. Firma adı</a></li>
+    <li><a href="#m6">6. Faaliyet alanı</a></li>
+    <li><a href="#m7">7. Firma telefonu</a></li>
+    <li><a href="#m8">8. Firma e-postası</a></li>
+    <li><a href="#m9">9. Çalışan sayısı</a></li>
+    <li><a href="#m10">10. Mühendis sayısı</a></li>
+    <li><a href="#m11">11. Yurt dışı stajı</a></li>
+    <li><a href="#m12">12. Staj tarihleri</a></li>
+    <li><a href="#m13">13. Cumartesi</a></li>
+    <li><a href="#m14">14. Ücret</a></li>
+    <li><a href="#m15">15. Yetkili ad soyad</a></li>
+    <li><a href="#m16">16. Görev unvanı</a></li>
+    <li><a href="#m17">17. Yetkili e-postası</a></li>
+    <li><a href="#m18">18. Yetkili telefonu</a></li>
+    <li><a href="#m19">19. Kaşe</a></li>
+    <li><a href="#m20">20. Yetkili imzası</a></li>
+    <li><a href="#m21">21. Onay tarihi ve teslim</a></li>
+    <li><a href="#m22">22. Öğrenci imzası</a></li>
+    <li><a href="#m25">25. Form başlık kutusu</a></li>
+    <li><a href="#m26">26. Staj tarihlerinin uygunluğu</a></li>
+    <li><a href="#takvim">Akademik takvim</a></li>
+  </ol>
+</details>
+
+<div class="duzen">
+<nav class="icindekiler" aria-label="İçindekiler">
+  <h2>İçindekiler</h2>
+  <ul>
+    <li><a href="#yontem"><span class="no"></span>Değerlendirme yöntemi</a></li>
+    <li><a href="#tanimlar"><span class="no"></span>Ortak tanımlar</a></li>
+  </ul>
+  <p class="grup">Belge</p>
+  <ul><li><a href="#m0"><span class="no">0</span>Belge türü</a></li></ul>
+  <p class="grup">Öğrencinin</p>
+  <ul>
+    <li><a href="#m1"><span class="no">1</span>Öğrenci numarası</a></li>
+    <li><a href="#m2"><span class="no">2</span>Ad soyad</a></li>
+    <li><a href="#m3"><span class="no">3</span>TC kimlik numarası</a></li>
+    <li><a href="#m4"><span class="no">4</span>E-posta ve telefon</a></li>
+  </ul>
+  <p class="grup">Staj yapılan yerin</p>
+  <ul>
+    <li><a href="#m5"><span class="no">5</span>Firma adı</a></li>
+    <li><a href="#m6"><span class="no">6</span>Faaliyet alanı</a></li>
+    <li><a href="#m7"><span class="no">7</span>Firma telefonu</a></li>
+    <li><a href="#m8"><span class="no">8</span>Firma e-postası</a></li>
+    <li><a href="#m9"><span class="no">9</span>Çalışan sayısı</a></li>
+    <li><a href="#m10"><span class="no">10</span>Mühendis sayısı</a></li>
+    <li><a href="#m11"><span class="no">11</span>Yurt dışı stajı</a></li>
+    <li><a href="#m12"><span class="no">12</span>Başlama ve bitiş tarihi</a></li>
+    <li><a href="#m13"><span class="no">13</span>Cumartesi çalışma</a></li>
+    <li><a href="#m14"><span class="no">14</span>Ücret</a></li>
+  </ul>
+  <p class="grup">İşveren veya yetkilinin</p>
+  <ul>
+    <li><a href="#m15"><span class="no">15</span>Ad soyad</a></li>
+    <li><a href="#m16"><span class="no">16</span>Görev unvanı</a></li>
+    <li><a href="#m17"><span class="no">17</span>E-posta</a></li>
+    <li><a href="#m18"><span class="no">18</span>Telefon</a></li>
+    <li><a href="#m19"><span class="no">19</span>Kaşe</a></li>
+    <li><a href="#m20"><span class="no">20</span>İmza</a></li>
+  </ul>
+  <p class="grup">Öğrencinin onayı</p>
+  <ul>
+    <li><a href="#m21"><span class="no">21</span>Onay tarihi ve teslim</a></li>
+    <li><a href="#m22"><span class="no">22</span>Öğrenci imzası</a></li>
+  </ul>
+  <p class="grup">Form ve tarihler</p>
+  <ul>
+    <li><a href="#m25"><span class="no">25</span>Form başlık kutusu</a></li>
+    <li><a href="#m26"><span class="no">26</span>Staj tarihlerinin uygunluğu</a></li>
+    <li><a href="#kaldirilan" class="iptal"><span class="no">23</span>İlgili makama</a></li>
+    <li><a href="#kaldirilan" class="iptal"><span class="no">24</span>Belge türü</a></li>
+  </ul>
+  <p class="grup">Ek</p>
+  <ul><li><a href="#takvim"><span class="no"></span>Akademik takvim</a></li></ul>
+</nav>
+
+<main>
+
+<section class="blok" id="yontem">
+  <h2 class="bolum">Değerlendirme yöntemi</h2>
+  <p class="bolum-aciklama">Çalışmada komisyonun kararları ile sistemin kararları madde madde karşılaştırılır.</p>
+  <div class="yontem">
+    <ol>
+      <li>İki komisyon üyesi bütün belgeleri birbirinden bağımsız olarak bu kurallara göre denetler.</li>
+      <li>Aynı belgeleri yapay zekâ tabanlı sistem denetler. Sistem yerel olarak çalışan görsel dil modelleriyle çalışır; belgeler ve kişisel veriler kurum dışına çıkmaz.</li>
+      <li>Her madde için karar "doğru" ya da "yanlış" olarak verilir; sistem kararının gerekçesini de yazar.</li>
+      <li>Karşılaştırma yalnızca iki komisyon üyesinin tam uzlaştığı maddelerde yapılır. Uzlaşılmayan madde, yalnızca o madde, değerlendirme dışında kalır; belgenin diğer maddeleri değerlendirilir.</li>
+    </ol>
+    <ul class="etiket-acikla">
+      <li><span><span class="etiket e-kural">Kuralla karar</span></span><span>Model alandaki değeri okur, karar kesin bir kuralla (kodla) verilir.</span></li>
+      <li><span><span class="etiket e-model">Modelle karar</span></span><span>Görsel dil modeli belgeye bakarak ve mantıksal değerlendirme yaparak karar verir.</span></li>
+      <li><span><span class="etiket e-pdf">Model ve PDF incelemesi</span></span><span>Model kararına ek olarak PDF dosyasının iç yapısı da incelenir.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="blok" id="tanimlar">
+  <h2 class="bolum">Ortak tanımlar</h2>
+  <p class="bolum-aciklama">Birden fazla kuralda geçen tanımlar. Kurallarda bu adlarla anılır.</p>
+  <div class="tanimlar">
+    <div class="tanim">
+      <h3>Boş sayılan değer</h3>
+      <p>Hiçbir şey yazılmamışsa ya da yalnızca <span class="deger">-</span>, <span class="deger">—</span> veya <span class="deger">yok</span> yazılmışsa alan boş sayılır.</p>
+    </div>
+    <div class="tanim">
+      <h3>E/H alanı</h3>
+      <p><span class="deger">E</span>, <span class="deger">H</span>, <span class="deger">Evet</span> ve <span class="deger">Hayır</span> doğrudur. Alan boşsa yanlıştır.</p>
+    </div>
+    <div class="tanim">
+      <h3>Tarih biçimi</h3>
+      <ul>
+        <li>Sıra gün, ay, yıl olmalıdır.</li>
+        <li>Ayraç nokta, eğik çizgi ya da tire olabilir: <span class="deger">03.08.2026</span> <span class="deger">03/08/2026</span> <span class="deger">03-08-2026</span></li>
+        <li>Ay yazıyla da yazılabilir: <span class="deger">3 Ağustos 2026</span></li>
+        <li>Tarih takvimde gerçekten var olmalıdır.</li>
+      </ul>
+    </div>
+    <div class="tanim">
+      <h3>E-posta biçimi</h3>
+      <ul>
+        <li>Tek bir <span class="deger">@</span> işareti bulunur.</li>
+        <li>"@" işaretinden önceki kısım boş değildir.</li>
+        <li>Alan adında en az bir nokta vardır (<span class="deger">gmail.com</span>).</li>
+        <li>Adreste boşluk yoktur.</li>
+      </ul>
+    </div>
+    <div class="tanim">
+      <h3>Telefon biçimi</h3>
+      <ul>
+        <li>Boşluk, tire, parantez atılır; baştaki <span class="deger">+90</span>, <span class="deger">90</span> ya da <span class="deger">0</span> atılır.</li>
+        <li>Kalan kısım 10 hanedir: sabit hat 2, 3 ya da 4 ile; cep telefonu 5 ile; ya da 850 ile başlar.</li>
+        <li>Ya da 444 ile başlayan 7 haneli numaradır.</li>
+      </ul>
+    </div>
+    <div class="tanim">
+      <h3>Kaşe istisnası</h3>
+      <p>İlgili bölüme kaşe basılmışsa ve kaşede o bilgi (telefon, e-posta) yazıyorsa alan boş kalabilir. Alan doluysa yazılan değer yine kurala uymalıdır.</p>
+    </div>
+    <div class="tanim">
+      <h3>Islak</h3>
+      <p>Kaşe ya da imza kâğıda mürekkeple basılmış veya atılmıştır: mürekkep koyuluğu ve çizgi kalınlığı yer yer değişir, kenarlar hafif dağınıktır, kalemin bastırıldığı yerler belirgindir, altındaki matbu yazı ve çizgilerle üst üste biner.</p>
+    </div>
+    <div class="tanim">
+      <h3>Resim olarak yapıştırılmamış</h3>
+      <ul>
+        <li>Çevresinde düz renkli dikdörtgen bir zemin yoktur.</li>
+        <li>Kenarları keskin değildir; çözünürlüğü belgenin geri kalanıyla aynıdır.</li>
+        <li>PDF içinde ayrı bir resim olarak eklenmemiştir.</li>
+        <li>Aynı görüntü başka belgelerde birebir tekrar etmez.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="blok" id="kurallar">
+  <h2 class="bolum">Kurallar</h2>
+  <p class="bolum-aciklama">Kurallar formdaki bölümlerin sırasıyla verilmiştir. Madde numaraları, belgede dikkat edilecekler listesindeki numaralardır. Örneklerdeki belge numaraları, 19 örnek belgelik inceleme kümesine aittir.</p>
+
+  <div class="form-bolumu"><h3>Belge</h3></div>
+
+  <article class="kural" id="m0">
+    <div class="kural-no">0</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Belge EK-1 yaz stajı formu mu?</h4><span class="etiket e-model">Modelle karar</span></div>
+      <ul class="kosul">
+        <li>Sağ üst köşede <span class="deger">EK-1</span> yazar.</li>
+        <li>Başlıkta <span class="deger">ZORUNLU STAJ KABUL FORMU (Yaz stajı)</span> yazar.</li>
+        <li>Belgede <span class="deger">EK-1A</span> ya da "Dönem İçi" yazıyorsa belge çalışmaya alınmaz.</li>
+        <li>Bu iki ibare birbiriyle çelişiyorsa (sağ üstte EK-1, başlıkta Dönem İçi) madde yanlıştır.</li>
+      </ul>
+      <p class="not"><strong>Not:</strong> EK-1 yaz stajı, EK-1A dönem içi stajı formudur. Form yapısında başka farklar da vardır, ama temel ayırt edici bu ibaredir. Eski madde 24 (belge türü) bu maddeyle birleştirilmiştir.</p>
+    </div>
+  </article>
+
+  <div class="form-bolumu"><h3>Öğrencinin</h3></div>
+
+  <article class="kural" id="m1">
+    <div class="kural-no">1</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Öğrenci numarası doğru biçimde girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>12 hanedir ve yalnızca rakamdan oluşur.</li>
+        <li><span class="deger">YYYY13709NNN</span> düzenine uyar.</li>
+        <li>Giriş yılı (YYYY) 2015 ile içinde bulunulan yıl arasındadır. Bölüm 2015'te öğrenci almaya başlamıştır.</li>
+      </ul>
+      <div class="tablo-kap kucuk-tablo">
+        <table class="veri hane" style="min-width:0">
+          <thead><tr><th>Hane</th><th>Değer</th><th>Anlamı</th></tr></thead>
+          <tbody>
+            <tr><td>1–4</td><td>YYYY</td><td>Giriş yılı</td></tr>
+            <tr><td>5</td><td>1</td><td>Birinci öğretim</td></tr>
+            <tr><td>6–7</td><td>37</td><td>Mühendislik Fakültesi</td></tr>
+            <tr><td>8–9</td><td>09</td><td>Bilgisayar Mühendisliği Bölümü</td></tr>
+            <tr><td>10–12</td><td>NNN</td><td>Öğrencinin sıra numarası</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span><span class="deger">202313709045</span></span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span><span class="deger">201213709045</span> (yıl 2015'ten önce), <span class="deger">20231370904</span> (11 hane)</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m2">
+    <div class="kural-no">2</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Ad ve soyad yalnızca harflerden mi oluşuyor?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Alan boş değildir.</li>
+        <li>Yalnızca harf (Türkçe harfler dahil) ve boşluk içerir; rakam ya da işaret yoktur.</li>
+        <li>En az iki sözcükten (ad ve soyad) oluşur.</li>
+        <li>Her sözcük en az iki harftir; Türkçede tek harfli ad yoktur.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m3">
+    <div class="kural-no">3</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>TC kimlik numarası geçerli mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>11 hanedir ve yalnızca rakamdan oluşur.</li>
+        <li>İlk hane 0 değildir.</li>
+        <li><strong>10. hane:</strong> 1., 3., 5., 7. ve 9. hanelerin toplamı 7 ile çarpılır; bundan 2., 4., 6. ve 8. hanelerin toplamı çıkarılır. Sonucun 10'a bölümünden kalan 10. haneye eşittir.</li>
+        <li><strong>11. hane:</strong> İlk 10 hanenin toplamının 10'a bölümünden kalan 11. haneye eşittir.</li>
+        <li>Numara <span class="deger">99</span> ile başlıyorsa (yabancı kimlik numarası) uyruk da yazılmıştır.</li>
+      </ul>
+      <p class="not"><strong>Not:</strong> Uyruk, 99 ile başlayan numaralar dışında denetlenmez. Numaranın yanına yazılan "/ T.C." ya da "/ Türk" gibi ekler kabul edilir. Yabancı kimlik numaraları da aynı doğrulama kurallarına uyar.</p>
+      <ul class="ornekler">
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 01: numara 99 ile başlıyor, uyruk yazılmamış.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m4">
+    <div class="kural-no">4</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Öğrencinin e-posta adresi ve telefonu girilmiş mi, biçimleri doğru mu?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>E-posta ve telefon ikisi de yazılmıştır.</li>
+        <li>E-posta, e-posta biçimine uyar.</li>
+        <li>Telefon yalnızca cep telefonu olabilir: işaretler ve baştaki +90, 90 ya da 0 atıldıktan sonra 10 hanedir ve 5 ile başlar.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 03 ve 16: telefon yazılmamış, yalnızca e-posta var.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <div class="form-bolumu"><h3>Staj yapılan yerin</h3></div>
+
+  <article class="kural" id="m5">
+    <div class="kural-no">5</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Firma adı girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Alan boş değildir.</li>
+        <li>Bilgisayarla, elle ya da doğrudan o alana basılan kaşeyle yazılmış olabilir; kaşede firmanın adı yazar.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span>Örnek 07: firma adı alanına kaşe basılmış.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m6">
+    <div class="kural-no">6</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Faaliyet alanı girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Alan boş değildir.</li>
+        <li>Bilgisayarla, elle ya da kaşeyle yazılmış olabilir.</li>
+        <li>Yalnızca alanın dolu olup olmadığına bakılır; faaliyet alanının içeriği denetlenmez.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m7">
+    <div class="kural-no">7</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Firma telefon numarası girilmiş mi, uygun bir numara mı?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Numara telefon biçimine uyar.</li>
+        <li>Kısa ve dahili numaralar yanlıştır.</li>
+        <li>Alana birden fazla numara yazılmışsa en az biri biçime uymalıdır.</li>
+        <li>Kaşe istisnası geçerlidir: firma bölümüne kaşe basılmışsa ve kaşede telefon yazıyorsa alan boş olabilir.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span><span class="deger">0850 222 07 24</span>, <span class="deger">+90 216 234 3410</span>, <span class="deger">444 1 234</span></span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 06: <span class="deger">612 1400</span> (kısa numara).</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m8">
+    <div class="kural-no">8</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Firma e-posta adresi girilmiş mi, uygun biçimde mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Adres e-posta biçimine uyar.</li>
+        <li>Kaşe istisnası geçerlidir: kaşe basılmışsa ve kaşede e-posta yazıyorsa alan boş olabilir.</li>
+        <li>Kaşe basılmamışsa geçerli bir e-posta adresi yazılmış olmalıdır.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 11: alan boş, kaşe de yok.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m9">
+    <div class="kural-no">9</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Firma çalışan sayısı girilmiş mi?</h4><span class="etiket e-model">Modelle karar</span></div>
+      <ul class="kosul">
+        <li>Alan boş değildir.</li>
+        <li>Yazılan değer bir sayıya karşılık gelir; rakamla ya da yazıyla yazılmış olabilir ("elli").</li>
+        <li>Sayı sıfırdan büyüktür.</li>
+        <li>Değerin bir sayı belirtip belirtmediğine model mantıksal değerlendirmeyle karar verir.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m10">
+    <div class="kural-no">10</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Mühendis sayısı ve alanları girilmiş mi?</h4><span class="etiket e-model">Modelle karar</span></div>
+      <ul class="kosul">
+        <li>Sıfırdan büyük bir sayı yazılmıştır.</li>
+        <li>Mühendislerin alanı da belirtilmiştir: bilgisayar, elektrik, elektronik, makine vb. Formdaki başlık "Mühendis Sayısı (Alan belirtilmesi)" olduğu için alan zorunludur.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span><span class="deger">2 (Bilgisayar Mühendisi)</span>, <span class="deger">10 Elektronik, 20 Makine</span></span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 01: <span class="deger">18</span> (alan belirtilmemiş).</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m11">
+    <div class="kural-no">11</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yurt dışı stajı bilgisi doğru biçimde girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul"><li>E/H alanı kuralı uygulanır.</li></ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span><span class="deger">H</span>, <span class="deger">Hayır</span></span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 13 ve 14: alan boş. Örnek 10: yalnızca "—".</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m12">
+    <div class="kural-no">12</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Staj başlama ve bitiş tarihleri doğru girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>İki tarih de yazılmıştır.</li>
+        <li>İkisi de tarih biçimine uyar.</li>
+        <li>Başlama tarihi bitiş tarihinden öncedir.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m13">
+    <div class="kural-no">13</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Cumartesi çalışma bilgisi doğru biçimde girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>E/H alanı kuralı uygulanır.</li>
+        <li>Değer "E" ya da "Evet" ise madde 26'daki iş günü hesabında cumartesiler de iş günü sayılır.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m14">
+    <div class="kural-no">14</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Ücret bilgisi doğru biçimde girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul"><li>E/H alanı kuralı uygulanır.</li></ul>
+    </div>
+  </article>
+
+  <div class="form-bolumu"><h3>İşveren veya yetkilinin</h3></div>
+
+  <article class="kural" id="m15">
+    <div class="kural-no">15</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yetkilinin adı soyadı girilmiş mi, yalnızca harflerden mi oluşuyor?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Madde 2'deki kurallar uygulanır.</li>
+        <li>Unvanlar kabul edilir: <span class="deger">Doç. Dr. Hüseyin GÜNEŞ</span></li>
+        <li>Noktalı tek harf kısaltmaları kabul edilir: <span class="deger">H. Alper Yılmaz</span></li>
+        <li>Bilgisayarla, elle ya da isim kaşesiyle yazılmış olabilir.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m16">
+    <div class="kural-no">16</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yetkilinin görev unvanı girilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Alan boş değildir.</li>
+        <li>Bilgisayarla, elle ya da kaşeyle yazılmış olabilir.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span>Örnek 06: isim kaşesinde "Daire Başkanı" yazıyor.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m17">
+    <div class="kural-no">17</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yetkilinin e-posta adresi girilmiş mi, doğru biçimde mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Adres e-posta biçimine uyar.</li>
+        <li>Yetkili bölümüne basılan kaşede e-posta adresi yazıyorsa alan boş olabilir. Kişi kaşelerinde e-posta adresi genellikle bulunmaz.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m18">
+    <div class="kural-no">18</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yetkilinin telefon numarası girilmiş mi, doğru biçimde mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Numara telefon biçimine uyar.</li>
+        <li>Firmanın telefon numarası formda ya da kaşede yazılıysa dahili numara da doğru sayılır.</li>
+        <li>Kaşe istisnası geçerlidir.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span>Firma numarası yazılıyken dahili numara (Örnek 06: <span class="deger">10116</span>).</span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 16: alan boş, kaşede de numara yok.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m19">
+    <div class="kural-no">19</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Kaşe var mı, ıslak mı, resim olarak yapıştırılmamış mı?</h4><span class="etiket e-pdf">Model ve PDF incelemesi</span></div>
+      <ul class="kosul">
+        <li>İmza/Kaşe kutusunda bir kaşe vardır. Firma kaşesi de, kişinin adını ve unvanını taşıyan isim kaşesi de geçerlidir.</li>
+        <li>Kaşe ıslaktır.</li>
+        <li>Kaşe resim olarak yapıştırılmamıştır.</li>
+        <li>Üç koşuldan biri bile sağlanmıyorsa madde yanlıştır.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span>Örnek 06: isim kaşesi, ıslak.</span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 01, 04, 05, 15: kaşe resim olarak eklenmiş. 04 ve 15'te birebir aynı kaşe görüntüsü var.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m20">
+    <div class="kural-no">20</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yetkilinin imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?</h4><span class="etiket e-pdf">Model ve PDF incelemesi</span></div>
+      <ul class="kosul">
+        <li>İmza, İmza/Kaşe kutusunun herhangi bir yerindedir; kaşenin üzerinde de yanında da olabilir.</li>
+        <li>İmza ıslaktır.</li>
+        <li>İmza resim olarak yapıştırılmamıştır.</li>
+      </ul>
+    </div>
+  </article>
+
+  <div class="form-bolumu"><h3>Öğrencinin onayı</h3></div>
+
+  <article class="kural" id="m21">
+    <div class="kural-no">21</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Onay tarihi doğru mu, belge zamanında teslim edilmiş mi?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>Öğrenci onayı kısmına tarih yazılmıştır ve tarih biçimine uyar.</li>
+        <li>Onay tarihi, belgenin yükleme tarihinden sonra değildir.</li>
+        <li>Belgenin yükleme tarihi, staj başlangıcından en az 20 gün öncedir.</li>
+      </ul>
+      <p class="not"><strong>Not:</strong> Formdaki notta "staj başlangıç tarihinden yirmi (20) gün önce teslim eder" yazar; kural kâğıttaki bu ifadeye göre uygulanır. "Teslim" belgenin sisteme yüklenmesi olarak yorumlanır; bütün belgelerin yükleme tarihi bilinmektedir.</p>
+    </div>
+  </article>
+
+  <article class="kural" id="m22">
+    <div class="kural-no">22</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Öğrenci imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?</h4><span class="etiket e-pdf">Model ve PDF incelemesi</span></div>
+      <ul class="kosul">
+        <li>İmza "Öğrencinin Onayı" kutusundadır.</li>
+        <li>İmza ıslaktır.</li>
+        <li>İmza resim olarak yapıştırılmamıştır.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 14: yeşil zeminli bir imza fotoğrafı yapıştırılmış.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <div class="form-bolumu"><h3>Form ve tarihler</h3></div>
+
+  <article class="kural" id="m25">
+    <div class="kural-no">25</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Form başlık kutusundaki bilgiler değiştirilmemiş mi?</h4><span class="etiket e-model">Modelle karar</span></div>
+      <ul class="kosul">
+        <li>Başlık kutusundaki beş alan, formun iki geçerli sürümünden birinin değerlerini taşır.</li>
+        <li>İki sürümün değerleri karıştırılmışsa (örneğin Revizyon No 01, Revizyon Tarihi boş) ya da bir alan farklıysa madde yanlıştır.</li>
+      </ul>
+      <div class="tablo-kap kucuk-tablo">
+        <table class="veri" style="min-width:0">
+          <thead><tr><th>Alan</th><th>İlk sürüm</th><th>Güncel sürüm</th></tr></thead>
+          <tbody>
+            <tr><th>Doküman No</th><td>KDYS.FR.0296</td><td>KDYS.FR.0296</td></tr>
+            <tr><th>İlk Yayın Tarihi</th><td>19.03.2025</td><td>19.03.2025</td></tr>
+            <tr><th>Revizyon Tarihi</th><td>boş</td><td>08.07.2026</td></tr>
+            <tr><th>Revizyon No</th><td>00</td><td>01</td></tr>
+            <tr><th>Sayfa No</th><td>1/1</td><td>1/1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="ornekler">
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 02: Revizyon No 00, ama Revizyon Tarihi elle "14/07/2026" yazılmış.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="kural" id="m26">
+    <div class="kural-no">26</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Staj tarihleri staj yapmaya uygun mu?</h4><span class="etiket e-kural">Kuralla karar</span></div>
+      <ul class="kosul">
+        <li>"Yapacağı Staj Türü ve Gün Sayısı" alanında 20 gün yazar. Yaz stajı her zaman 20 iş günüdür.</li>
+        <li>Başlama ve bitiş tarihleri arasındaki iş günü sayısı tam 20'dir.</li>
+        <li>Resmî ve dinî bayramlar iş günü sayılmaz.</li>
+        <li>Cumartesi alanı "E" ise cumartesiler de iş günü sayılır.</li>
+        <li>Staj, bahar dönemi bütünleme sınavları bittikten sonra başlar ve sonraki güz yarıyılı başlamadan biter. Böylece sınav ve bütünleme dönemleriyle çakışmaz. Tarihler aşağıdaki akademik takvimden alınır.</li>
+      </ul>
+      <ul class="ornekler">
+        <li><span class="isaret i-dogru">Doğru</span><span>03.08–28.08.2026: 20 iş günü; 30 Ağustos pazara denk geliyor.</span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 19: 20.07–21.08.2026 arası 25 iş günü, formda 20 gün yazıyor.</span></li>
+        <li><span class="isaret i-yanlis">Yanlış</span><span>Örnek 01: 21.09–13.10.2026, 14.09.2026'da başlayan güz yarıyılına denk geliyor.</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <div class="form-bolumu" id="kaldirilan"><h3>Kaldırılan maddeler</h3></div>
+
+  <article class="kural kaldirildi">
+    <div class="kural-no">23</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>İlgili Makama bölümünde Bilgisayar Mühendisliği belirtilmiş mi?</h4></div>
+      <p style="margin:0">İptal edildi. Şablonda bölüm adının yeri boş bırakıldığı için hiçbir belgede bu bilgi bulunmuyor.</p>
+    </div>
+  </article>
+
+  <article class="kural kaldirildi">
+    <div class="kural-no">24</div>
+    <div class="kural-govde">
+      <div class="kural-ust"><h4>Yaz stajı belgesi mi, belge türü doğru mu?</h4></div>
+      <p style="margin:0">Madde 0 ile birleştirildi; EK-1 ile EK-1A arasındaki fark yaz stajı ile dönem içi stajı farkıdır.</p>
+    </div>
+  </article>
+</section>
+
+<section class="blok" id="takvim">
+  <h2 class="bolum">Akademik takvim</h2>
+  <p class="bolum-aciklama">Madde 26 için Mühendislik Fakültesi takvimleri. Fakülte 2022-23, 2023-24 ve 2025-26'da "Tüm Akademik Birimler" takvimine; 2024-25'te İlahiyat, Mimarlık, Mühendislik, Necatibey Eğitim ve Veteriner Fakülteleri takvimine; 2026-27'de EK-2 takvimine bağlıdır. 2025-26 için 29.08.2025 tarihli güncellenmiş takvim esas alınmıştır.</p>
+
+  <div class="tablo-kap">
+    <table class="veri takvim-tablo">
+      <thead>
+        <tr><th>Eğitim yılı</th><th>Bahar yarıyıl sonu sınavları</th><th>Bahar bütünleme sınavları</th><th>Yaz öğretimi</th><th>Sonraki güz yarıyılı başlangıcı</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>2022-23</th><td>05.06–16.06.2023</td><td>03.07–07.07.2023</td><td>—</td><td>02.10.2023</td></tr>
+        <tr><th>2023-24</th><td>29.05–04.06.2024</td><td>10.06–14.06.2024</td><td>—</td><td>09.09.2024</td></tr>
+        <tr><th>2024-25</th><td>23.05–01.06.2025</td><td>16.06–20.06.2025</td><td>—</td><td>22.09.2025</td></tr>
+        <tr><th>2025-26</th><td>17.06–30.06.2026</td><td>08.07–14.07.2026</td><td>27.07–28.08.2026; sınavlar 31.08–02.09.2026</td><td>14.09.2026</td></tr>
+        <tr><th>2026-27</th><td>10.06–18.06.2027</td><td>28.06–02.07.2027</td><td>19.07–20.08.2027</td><td>2027-28 takvimi henüz yayımlanmadı</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="font-size:19px;margin:28px 0 0">Yaz stajı yapılabilecek dönem</h3>
+  <div class="pencere" role="list">
+    <div role="listitem"><div class="yil">2023</div><div class="aralik">08.07–01.10.2023</div></div>
+    <div role="listitem"><div class="yil">2024</div><div class="aralik">15.06–08.09.2024</div></div>
+    <div role="listitem"><div class="yil">2025</div><div class="aralik">21.06–21.09.2025</div></div>
+    <div role="listitem"><div class="yil">2026</div><div class="aralik">15.07–13.09.2026</div><div class="acik">15 Temmuz tatil</div></div>
+    <div role="listitem"><div class="yil">2027</div><div class="aralik">03.07.2027’den itibaren</div><div class="acik">Bitiş, 2027-28 takvimine bağlı</div></div>
+  </div>
+
+  <h3 style="font-size:19px;margin:28px 0 10px">Yaz dönemine düşen bayramlar</h3>
+  <div class="tablo-kap">
+    <table class="veri">
+      <thead><tr><th>Yıl</th><th>Kurban Bayramı</th><th>Diğer</th></tr></thead>
+      <tbody>
+        <tr><th>2023</th><td>27.06–01.07.2023</td><td rowspan="5">15 Temmuz Demokrasi ve Millî Birlik Günü; 30 Ağustos Zafer Bayramı. Staj ekime uzarsa 28 Ekim (yarım gün) ve 29 Ekim Cumhuriyet Bayramı.</td></tr>
+        <tr><th>2024</th><td>15.06–19.06.2024</td></tr>
+        <tr><th>2025</th><td>05.06–09.06.2025</td></tr>
+        <tr><th>2026</th><td>26.05–30.05.2026 (yaz dönemi dışında)</td></tr>
+        <tr><th>2027</th><td>15.05–19.05.2027 (yaz dönemi dışında)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="kaynak">Kaynak: Balıkesir Üniversitesi Öğrenci İşleri Daire Başkanlığı, <a href="https://oidb.balikesir.edu.tr/akademik-takvim">akademik takvim sayfası</a>.</p>
+</section>
+
+<footer>
+  Bu belge, staj komisyonu ile yürütülen kural belirleme çalışmasının sonucudur. Kurallar Journal of Intelligent Information Systems'a hazırlanan makalede yöntem bölümünün temelini oluşturur. Kaynak dosya: denetim_kurallari.md
+</footer>
+
+</main>
+</div>
+</div>
+</body>
+</html>
