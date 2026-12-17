@@ -30,9 +30,15 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-10 (17.12.2026) Değerlendirme verisinin ayrılması.** İstem optimizasyonu yapılırsa (DSPy benzeri) yalnızca sentetik veri ya da ayrı bir geliştirme kümesi kullanılır. Makaledeki değerlendirmede kullanılan 19 gerçek belge istem ayarlamaya hiç katılmaz.
 
+**K-11 (17.12.2026) Pilot makinesi.** Pilot, kullanıcının MacBook'unda (Apple M5, 16 GB birleşik bellek, FileVault açık) yapılır. Bu makineden çıkan kurallar:
+- Model en fazla 8B olabilir, 4-bit nicemlenmiş hâliyle. Ana aday Qwen3-VL-8B (yaklaşık 6 GB). 30B ve üstü modeller bu makineye sığmaz.
+- Sunucu olarak Ollama ya da LM Studio (MLX motoru) kullanılır. İkisi de OpenAI uyumlu `/v1/chat/completions` uç noktası verdiği için `OpenAIUyumluIstemci` değişmeden çalışır. Adres `http://localhost:11434` (Ollama) ya da `:1234` (LM Studio) olur.
+- Model çalışırken başka ağır uygulama açılmaz, çünkü 16 GB sınırı belirleyicidir.
+- **KVKK riski:** Gerçek öğrenci belgelerinin kişisel bir dizüstünde işlenmesi için bölümün/hocanın onayı alınmalıdır. Bu yapılırken FileVault açık kalır ve belgeler yalnızca `veri/gercek/` klasöründe tutulur. Çalışma bitince belgeler silinir.
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
-**K-A4 GPU'lu makine.** Yerel VLM denemesi hangi makinede yapılacak?
+**K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
 
 **K-A5 Kabul listesi.** Hangi mühendislik alanları kabul ediliyor? Örnek: Bilgisayar, Yazılım, Elektrik-Elektronik, Elektronik ve Haberleşme, Kontrol ve Otomasyon, Mekatronik. Bu liste ve yazım farkları (ör. "Bilg. Müh.") için eşleştirme kuralı netleşmeli.
 
