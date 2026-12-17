@@ -10,7 +10,7 @@ Bu aşamada şunlar kuruldu: depo, AGENTS.md ve CLAUDE.md, ajan, inceleme ve bir
 | Görev | İş | Ajan | Bağımlı | Madde | Durum |
 |---|---|---|---|---|---|
 | G-00 | Proje iskeleti, `KuralSonucu`, `ModelIstemcisi` arayüzü | codex sol | — | — | ✅ |
-| G-01 | Kuralları ve akademik takvimi makine okunur hâle getirmek (md + YAML) | gemini / codex | — | hepsi | ⬜ |
+| G-01 | Kuralları ve akademik takvimi makine okunur hâle getirmek (md + YAML) | gemini / codex | — | hepsi | 🔄 |
 | G-02 | Ortak doğrulayıcılar: boş değer, E/H, tarih, e-posta, telefon, TC, öğrenci no, ad soyad | codex sol | G-00 | 1, 2, 3, 4, 11, 13, 14, 15 | ⬜ |
 | G-03 | İş günü hesaplayıcı, akademik takvim, teslim süresi | codex astra | G-01, G-02 | 12, 21, 26 | ⬜ |
 | G-04 | Firma ve yetkili kuralları, kaşe istisnası | codex sol | G-02 | 5, 6, 7, 8, 16, 17, 18 | ⬜ |
