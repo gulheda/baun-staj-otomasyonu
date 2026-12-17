@@ -1,12 +1,19 @@
 import json
 from base64 import b64decode
+from logging import WARNING
 
 import httpx
 import pytest
 from pydantic import ValidationError
 
-from staj_denetim.ayarlar import Ayarlar
+from staj_denetim.ayarlar import Ayarlar, GuvenlikHatasi
 from staj_denetim.model_istemcisi import ModelIstemcisi, OpenAIUyumluIstemci, SahteIstemci
+
+
+@pytest.fixture
+def adres_ortami(model_ortami: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("STAJ_SENTETIK_MOD", raising=False)
+    monkeypatch.delenv("STAJ_IZINLI_HOSTLAR", raising=False)
 
 
 @pytest.mark.usefixtures("model_ortami")
@@ -38,6 +45,91 @@ def test_ayarlarda_acik_degerler_ortamdan_onceliklidir() -> None:
 
     assert ayarlar.model_adi == "secilen-model"
     assert ayarlar.zaman_asimi == 2.0
+
+
+@pytest.mark.usefixtures("adres_ortami")
+@pytest.mark.parametrize(
+    "adres",
+    [
+        "http://localhost:8000",
+        "http://127.10.20.30",
+        "http://[::1]",
+        "http://10.20.30.40",
+        "http://172.31.255.255",
+        "http://192.168.1.5",
+        "https://model.kurum.local",
+    ],
+)
+def test_yerel_model_adresleri_kabul_edilir(adres: str) -> None:
+    ayarlar = Ayarlar(model_url=adres)
+    assert ayarlar.model_url == adres
+    OpenAIUyumluIstemci(ayarlar)
+
+
+@pytest.mark.usefixtures("adres_ortami")
+@pytest.mark.parametrize(
+    "adres",
+    [
+        "https://api.openai.com",
+        "https://localhost@api.openai.com",
+        "https://model.local.example.com",
+        "http://172.32.0.1",
+        "http://169.254.1.1",
+    ],
+)
+def test_izin_verilmeyen_model_adresleri_reddedilir(adres: str) -> None:
+    with pytest.raises(GuvenlikHatasi, match="Model sunucusuna izin verilmiyor"):
+        Ayarlar(model_url=adres)
+
+
+@pytest.mark.usefixtures("adres_ortami")
+def test_izin_listesindeki_model_sunucusu_kabul_edilir(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STAJ_IZINLI_HOSTLAR", " model.example.edu , DIGER.EXAMPLE.EDU ")
+    monkeypatch.setenv("STAJ_MODEL_URL", "https://diger.example.edu:8443")
+
+    OpenAIUyumluIstemci(Ayarlar())
+    with pytest.raises(GuvenlikHatasi):
+        Ayarlar(model_url="https://alt.diger.example.edu")
+
+
+@pytest.mark.usefixtures("adres_ortami")
+def test_sentetik_mod_her_model_cagrisinda_uyarir(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("STAJ_MODEL_URL", "https://api.openai.com")
+    monkeypatch.setenv("STAJ_SENTETIK_MOD", "true")
+    with pytest.raises(GuvenlikHatasi):
+        Ayarlar()
+
+    monkeypatch.setenv("STAJ_SENTETIK_MOD", "1")
+
+    def yanitla(istek: httpx.Request) -> httpx.Response:
+        assert istek.url == "https://api.openai.com/v1/chat/completions"
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Örnek yanıt"}}]})
+
+    istemci = OpenAIUyumluIstemci(Ayarlar(), transport=httpx.MockTransport(yanitla))
+
+    for uyari_sayisi in (1, 2):
+        assert istemci.tamamla("Örnek istem") == "Örnek yanıt"
+        assert len(caplog.records) == uyari_sayisi
+        assert caplog.records[-1].levelno == WARNING
+        assert "STAJ_SENTETIK_MOD=1" in caplog.records[-1].message
+
+
+@pytest.mark.usefixtures("adres_ortami")
+def test_ayarlar_degisirse_izinsiz_model_istegi_gonderilmez() -> None:
+    def yanitla(_: httpx.Request) -> httpx.Response:
+        pytest.fail("İzin verilmeyen sunucuya istek gönderildi.")
+
+    ayarlar = Ayarlar()
+    transport = httpx.MockTransport(yanitla)
+    istemci = OpenAIUyumluIstemci(ayarlar, transport=transport)
+    ayarlar.model_url = "https://api.openai.com"
+
+    with pytest.raises(GuvenlikHatasi):
+        OpenAIUyumluIstemci(ayarlar, transport=transport)
+    with pytest.raises(GuvenlikHatasi):
+        istemci.tamamla("Örnek istem", [b"sentetik-goruntu"])
 
 
 @pytest.mark.usefixtures("model_ortami")

@@ -1,7 +1,47 @@
+from ipaddress import ip_address, ip_network
 from os import environ
-from typing import Any
+from typing import Any, Self
 
+import httpx
 from pydantic import BaseModel, Field, model_validator
+
+_IZINLI_AGLAR = tuple(
+    ip_network(ag)
+    for ag in ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+)
+
+
+class GuvenlikHatasi(Exception):
+    """Model adresi güvenlik koşullarını karşılamadığında oluşur."""
+
+
+def model_adresini_dogrula(adres: str) -> bool:
+    """Model adresini doğrular ve sentetik modun etkin olup olmadığını döndürür."""
+    try:
+        url = httpx.URL(adres)
+        host = url.host
+    except (httpx.InvalidURL, UnicodeError) as hata:
+        raise GuvenlikHatasi("Model adresi geçerli bir HTTP veya HTTPS adresi olmalıdır.") from hata
+    if url.scheme not in {"http", "https"} or not host:
+        raise GuvenlikHatasi("Model adresi geçerli bir HTTP veya HTTPS adresi olmalıdır.")
+
+    sentetik_mod = environ.get("STAJ_SENTETIK_MOD") == "1"
+    if sentetik_mod or _izinli_host(host):
+        return sentetik_mod
+    raise GuvenlikHatasi(f"Model sunucusuna izin verilmiyor ({host}).")
+
+
+def _izinli_host(host: str) -> bool:
+    try:
+        ip = ip_address(host)
+    except ValueError:
+        izinli_hostlar = environ.get("STAJ_IZINLI_HOSTLAR", "").split(",")
+        return (
+            host == "localhost"
+            or host.endswith(".local")
+            or any(host == izinli.strip().lower() for izinli in izinli_hostlar)
+        )
+    return any(ip in ag for ag in _IZINLI_AGLAR)
 
 
 class Ayarlar(BaseModel):
@@ -26,3 +66,8 @@ class Ayarlar(BaseModel):
             if ortam_adi in environ
         }
         return ortam_degerleri | degerler
+
+    @model_validator(mode="after")
+    def adresi_dogrula(self) -> Self:
+        model_adresini_dogrula(self.model_url)
+        return self

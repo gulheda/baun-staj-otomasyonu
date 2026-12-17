@@ -1,11 +1,14 @@
 from base64 import b64encode
 from collections import deque
 from collections.abc import Iterable, Mapping
+from logging import getLogger
 from typing import Any, Protocol
 
 import httpx
 
-from staj_denetim.ayarlar import Ayarlar
+from staj_denetim.ayarlar import Ayarlar, model_adresini_dogrula
+
+_logger = getLogger(__name__)
 
 
 class ModelIstemcisi(Protocol):
@@ -19,6 +22,7 @@ class ModelIstemcisi(Protocol):
 
 class OpenAIUyumluIstemci:
     def __init__(self, ayarlar: Ayarlar, *, transport: httpx.BaseTransport | None = None) -> None:
+        model_adresini_dogrula(ayarlar.model_url)
         self._ayarlar = ayarlar
         self._transport = transport
 
@@ -28,6 +32,13 @@ class OpenAIUyumluIstemci:
         goruntuler: list[bytes] | None = None,
         json_semasi: dict[str, Any] | None = None,
     ) -> str:
+        adres = self._ayarlar.model_url.rstrip("/").removesuffix("/v1")
+        uc_nokta = f"{adres}/v1/chat/completions"
+        if model_adresini_dogrula(uc_nokta):
+            _logger.warning(
+                "STAJ_SENTETIK_MOD=1 etkin. Model çağrısında yalnızca sentetik veri kullanın."
+            )
+
         icerik: str | list[dict[str, Any]] = istem
         if goruntuler:
             icerik = [{"type": "text", "text": istem}]
@@ -46,11 +57,10 @@ class OpenAIUyumluIstemci:
                 "json_schema": {"name": "yanit", "schema": json_semasi},
             }
 
-        adres = self._ayarlar.model_url.rstrip("/").removesuffix("/v1")
         with httpx.Client(
             timeout=self._ayarlar.zaman_asimi, transport=self._transport, trust_env=False
         ) as istemci:
-            yanit = istemci.post(f"{adres}/v1/chat/completions", json=govde)
+            yanit = istemci.post(uc_nokta, json=govde)
             yanit.raise_for_status()
 
         icerik_yaniti = yanit.json()["choices"][0]["message"]["content"]
