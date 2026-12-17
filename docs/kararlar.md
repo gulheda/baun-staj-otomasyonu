@@ -40,6 +40,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
 
+**K-A7 İki haneli yıl.** Tarih "03.08.26" biçiminde yazılmışsa ne olacak? Kural belgesi bu durumu tanımlamıyor. Şimdilik sistem BELİRSİZ diyor. *Öneri:* Doğru sayılsın ve yıl 20YY olarak yorumlansın.
+
 **K-A5 Kabul listesi.** Hangi mühendislik alanları kabul ediliyor? Örnek: Bilgisayar, Yazılım, Elektrik-Elektronik, Elektronik ve Haberleşme, Kontrol ve Otomasyon, Mekatronik. Bu liste ve yazım farkları (ör. "Bilg. Müh.") için eşleştirme kuralı netleşmeli.
 
 **K-A6 Bilgisayar mühendisi şartı.** Bilgisayar mühendisinin bulunması şart mı? Yoksa listedeki alanlardan herhangi biri yeterli mi?
