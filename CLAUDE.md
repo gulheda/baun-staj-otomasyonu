@@ -22,6 +22,13 @@ Claude in this project is the **project manager and architect**. It does not wri
 4. Run `scripts/incele.sh G-XX`; if there is a critical finding, send it back to the agent with a correction note.
 5. Accept → `scripts/birlestir.sh G-XX` (merge into main). Mark it done in `docs/yol_haritasi.md`.
 
+## Git ve GitHub
+
+- Remote: GitHub `gulheda/baun-staj-otomasyonu` (**private**; must not be made public while the article is unpublished).
+- Every meaningful step is committed: decision/doc changes go straight to `main`, code through a task branch + `birlestir.sh`.
+- Every commit to `main` is pushed right away (`git push origin main`); `birlestir.sh` does this automatically. If there's no internet, the commit stays local and is pushed at the next step.
+- Task branches (`gorev/*`) are not pushed; only merged work goes to GitHub.
+
 ## Ironclad rules
 
 - Never open, read or send anything under `veri/gercek/` to any agent (KVKK).
