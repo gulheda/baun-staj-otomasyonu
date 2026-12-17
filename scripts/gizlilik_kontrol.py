@@ -19,7 +19,9 @@ BELGE_IZINLI = ("sablonlar/", "veri/sentetik/", "tests/fixtures/", "docs/")
 BELGE_UZANTI = {".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".heic", ".xlsx", ".xls"}
 # Synthetic T.C. numbers are only allowed under these folders
 TC_IZINLI = ("tests/", "veri/sentetik/", "scripts/gizlilik_kontrol.py")
-TC_DESEN = re.compile(r"(?<!\d)[1-9]\d{10}(?!\d)")
+TC_DESEN = re.compile(r"(?<![0-9A-Za-z])[1-9]\d{10}(?![0-9A-Za-z])")
+# Kilit dosyaları hash dizileri içerir; T.C. taraması yapılmaz
+TARANMAYAN = ("uv.lock", "package-lock.json", "pnpm-lock.yaml")
 
 
 def tc_gecerli(s: str) -> bool:
@@ -54,7 +56,8 @@ def main(argv: list[str]) -> int:
         if p.suffix.lower() in BELGE_UZANTI and not yol.startswith(BELGE_IZINLI):
             ihlaller.append(f"{yol}: belge/görüntü dosyası izinli klasör dışında")
             continue
-        if p.suffix.lower() in BELGE_UZANTI or not p.is_file() or yol.startswith(TC_IZINLI):
+        if (p.suffix.lower() in BELGE_UZANTI or not p.is_file() or yol.startswith(TC_IZINLI)
+                or p.name in TARANMAYAN):
             continue
         try:
             metin = p.read_text(encoding="utf-8", errors="ignore")
