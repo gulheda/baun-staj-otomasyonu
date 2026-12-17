@@ -1,0 +1,430 @@
+ortak_tanimlar:
+  Boş sayılan değer: Hiçbir şey yazılmamışsa ya da yalnızca -, — veya yok yazılmışsa alan boş sayılır.
+  E/H alanı: E, H, Evet ve Hayır doğrudur. Alan boşsa yanlıştır.
+  Tarih biçimi:
+    - Sıra gün, ay, yıl olmalıdır.
+    - 'Ayraç nokta, eğik çizgi ya da tire olabilir: 03.08.2026 03/08/2026 03-08-2026'
+    - 'Ay yazıyla da yazılabilir: 3 Ağustos 2026'
+    - Tarih takvimde gerçekten var olmalıdır.
+  E-posta biçimi:
+    - Tek bir @ işareti bulunur.
+    - '"@" işaretinden önceki kısım boş değildir.'
+    - Alan adında en az bir nokta vardır (gmail.com).
+    - Adreste boşluk yoktur.
+  Telefon biçimi:
+    - Boşluk, tire, parantez atılır; baştaki +90, 90 ya da 0 atılır.
+    - 'Kalan kısım 10 hanedir: sabit hat 2, 3 ya da 4 ile; cep telefonu 5 ile; ya da 850 ile başlar.'
+    - Ya da 444 ile başlayan 7 haneli numaradır.
+  Kaşe istisnası: İlgili bölüme kaşe basılmışsa ve kaşede o bilgi (telefon, e-posta) yazıyorsa alan boş kalabilir.
+    Alan doluysa yazılan değer yine kurala uymalıdır.
+  Islak: 'Kaşe ya da imza kâğıda mürekkeple basılmış veya atılmıştır: mürekkep koyuluğu ve çizgi kalınlığı yer yer
+    değişir, kenarlar hafif dağınıktır, kalemin bastırıldığı yerler belirgindir, altındaki matbu yazı ve çizgilerle
+    üst üste biner.'
+  Resim olarak yapıştırılmamış:
+    - Çevresinde düz renkli dikdörtgen bir zemin yoktur.
+    - Kenarları keskin değildir; çözünürlüğü belgenin geri kalanıyla aynıdır.
+    - PDF içinde ayrı bir resim olarak eklenmemiştir.
+    - Aynı görüntü başka belgelerde birebir tekrar etmez.
+
+kurallar:
+  - madde: 0
+    baslik: Belge EK-1 yaz stajı formu mu?
+    karar_turu: MODEL
+    kosullar:
+      - Sağ üst köşede EK-1 yazar.
+      - Başlıkta ZORUNLU STAJ KABUL FORMU (Yaz stajı) yazar.
+      - Belgede EK-1A ya da "Dönem İçi" yazıyorsa belge çalışmaya alınmaz.
+      - Bu iki ibare birbiriyle çelişiyorsa (sağ üstte EK-1, başlıkta Dönem İçi) madde yanlıştır.
+    ortak_tanimlar: []
+    ornekler: []
+    notlar:
+      - 'Not: EK-1 yaz stajı, EK-1A dönem içi stajı formudur. Form yapısında başka farklar da vardır, ama temel ayırt
+        edici bu ibaredir. Eski madde 24 (belge türü) bu maddeyle birleştirilmiştir.'
+
+  - madde: 1
+    baslik: Öğrenci numarası doğru biçimde girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - 12 hanedir ve yalnızca rakamdan oluşur.
+      - YYYY13709NNN düzenine uyar.
+      - Giriş yılı (YYYY) 2015 ile içinde bulunulan yıl arasındadır. Bölüm 2015'te öğrenci almaya başlamıştır.
+    ortak_tanimlar: []
+    ornekler:
+      - karar: DOGRU
+        metin: '202313709045'
+      - karar: YANLIS
+        metin: 201213709045 (yıl 2015'ten önce), 20231370904 (11 hane)
+    notlar: []
+    tablo:
+      sutunlar:
+        - Hane
+        - Değer
+        - Anlamı
+      satirlar:
+        - [1–4, YYYY, Giriş yılı]
+        - ['5', '1', Birinci öğretim]
+        - [6–7, '37', Mühendislik Fakültesi]
+        - [8–9, '09', Bilgisayar Mühendisliği Bölümü]
+        - [10–12, NNN, Öğrencinin sıra numarası]
+
+  - madde: 2
+    baslik: Ad ve soyad yalnızca harflerden mi oluşuyor?
+    karar_turu: KURAL
+    kosullar:
+      - Alan boş değildir.
+      - Yalnızca harf (Türkçe harfler dahil) ve boşluk içerir; rakam ya da işaret yoktur.
+      - En az iki sözcükten (ad ve soyad) oluşur.
+      - Her sözcük en az iki harftir; Türkçede tek harfli ad yoktur.
+    ortak_tanimlar:
+      - Boş sayılan değer
+    ornekler: []
+    notlar: []
+
+  - madde: 3
+    baslik: TC kimlik numarası geçerli mi?
+    karar_turu: KURAL
+    kosullar:
+      - 11 hanedir ve yalnızca rakamdan oluşur.
+      - İlk hane 0 değildir.
+      - '10. hane: 1., 3., 5., 7. ve 9. hanelerin toplamı 7 ile çarpılır; bundan 2., 4., 6. ve 8. hanelerin toplamı
+        çıkarılır. Sonucun 10''a bölümünden kalan 10. haneye eşittir.'
+      - '11. hane: İlk 10 hanenin toplamının 10''a bölümünden kalan 11. haneye eşittir.'
+      - Numara 99 ile başlıyorsa (yabancı kimlik numarası) uyruk da yazılmıştır.
+    ortak_tanimlar: []
+    ornekler:
+      - karar: YANLIS
+        metin: 'Örnek 01: numara 99 ile başlıyor, uyruk yazılmamış.'
+    notlar:
+      - 'Not: Uyruk, 99 ile başlayan numaralar dışında denetlenmez. Numaranın yanına yazılan "/ T.C." ya da "/ Türk"
+        gibi ekler kabul edilir. Yabancı kimlik numaraları da aynı doğrulama kurallarına uyar.'
+
+  - madde: 4
+    baslik: Öğrencinin e-posta adresi ve telefonu girilmiş mi, biçimleri doğru mu?
+    karar_turu: KURAL
+    kosullar:
+      - E-posta ve telefon ikisi de yazılmıştır.
+      - E-posta, e-posta biçimine uyar.
+      - 'Telefon yalnızca cep telefonu olabilir: işaretler ve baştaki +90, 90 ya da 0 atıldıktan sonra 10 hanedir
+        ve 5 ile başlar.'
+    ortak_tanimlar:
+      - E-posta biçimi
+      - Telefon biçimi
+    ornekler:
+      - karar: YANLIS
+        metin: 'Örnek 03 ve 16: telefon yazılmamış, yalnızca e-posta var.'
+    notlar: []
+
+  - madde: 5
+    baslik: Firma adı girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - Alan boş değildir.
+      - Bilgisayarla, elle ya da doğrudan o alana basılan kaşeyle yazılmış olabilir; kaşede firmanın adı yazar.
+    ortak_tanimlar:
+      - Boş sayılan değer
+    ornekler:
+      - karar: DOGRU
+        metin: 'Örnek 07: firma adı alanına kaşe basılmış.'
+    notlar: []
+
+  - madde: 6
+    baslik: Faaliyet alanı girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - Alan boş değildir.
+      - Bilgisayarla, elle ya da kaşeyle yazılmış olabilir.
+      - Yalnızca alanın dolu olup olmadığına bakılır; faaliyet alanının içeriği denetlenmez.
+    ortak_tanimlar:
+      - Boş sayılan değer
+    ornekler: []
+    notlar: []
+
+  - madde: 7
+    baslik: Firma telefon numarası girilmiş mi, uygun bir numara mı?
+    karar_turu: KURAL
+    kosullar:
+      - Numara telefon biçimine uyar.
+      - Kısa ve dahili numaralar yanlıştır.
+      - Alana birden fazla numara yazılmışsa en az biri biçime uymalıdır.
+      - 'Kaşe istisnası geçerlidir: firma bölümüne kaşe basılmışsa ve kaşede telefon yazıyorsa alan boş olabilir.'
+    ortak_tanimlar:
+      - Telefon biçimi
+      - Kaşe istisnası
+    ornekler:
+      - karar: DOGRU
+        metin: 0850 222 07 24, +90 216 234 3410, 444 1 234
+      - karar: YANLIS
+        metin: 'Örnek 06: 612 1400 (kısa numara).'
+    notlar: []
+
+  - madde: 8
+    baslik: Firma e-posta adresi girilmiş mi, uygun biçimde mi?
+    karar_turu: KURAL
+    kosullar:
+      - Adres e-posta biçimine uyar.
+      - 'Kaşe istisnası geçerlidir: kaşe basılmışsa ve kaşede e-posta yazıyorsa alan boş olabilir.'
+      - Kaşe basılmamışsa geçerli bir e-posta adresi yazılmış olmalıdır.
+    ortak_tanimlar:
+      - E-posta biçimi
+      - Kaşe istisnası
+    ornekler:
+      - karar: YANLIS
+        metin: 'Örnek 11: alan boş, kaşe de yok.'
+    notlar: []
+
+  - madde: 9
+    baslik: Firma çalışan sayısı girilmiş mi?
+    karar_turu: MODEL
+    kosullar:
+      - Alan boş değildir.
+      - Yazılan değer bir sayıya karşılık gelir; rakamla ya da yazıyla yazılmış olabilir ("elli").
+      - Sayı sıfırdan büyüktür.
+      - Değerin bir sayı belirtip belirtmediğine model mantıksal değerlendirmeyle karar verir.
+    ortak_tanimlar:
+      - Boş sayılan değer
+    ornekler: []
+    notlar: []
+
+  - madde: 10
+    baslik: Mühendis sayısı ve alanları girilmiş mi?
+    karar_turu: MODEL
+    kosullar:
+      - Sıfırdan büyük bir sayı yazılmıştır.
+      - 'Mühendislerin alanı da belirtilmiştir: bilgisayar, elektrik, elektronik, makine vb. Formdaki başlık "Mühendis
+        Sayısı (Alan belirtilmesi)" olduğu için alan zorunludur.'
+    ortak_tanimlar: []
+    ornekler:
+      - karar: DOGRU
+        metin: 2 (Bilgisayar Mühendisi), 10 Elektronik, 20 Makine
+      - karar: YANLIS
+        metin: 'Örnek 01: 18 (alan belirtilmemiş).'
+    notlar: []
+
+  - madde: 11
+    baslik: Yurt dışı stajı bilgisi doğru biçimde girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - E/H alanı kuralı uygulanır.
+    ortak_tanimlar:
+      - E/H alanı
+    ornekler:
+      - karar: DOGRU
+        metin: H, Hayır
+      - karar: YANLIS
+        metin: 'Örnek 13 ve 14: alan boş. Örnek 10: yalnızca "—".'
+    notlar: []
+
+  - madde: 12
+    baslik: Staj başlama ve bitiş tarihleri doğru girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - İki tarih de yazılmıştır.
+      - İkisi de tarih biçimine uyar.
+      - Başlama tarihi bitiş tarihinden öncedir.
+    ortak_tanimlar:
+      - Tarih biçimi
+    ornekler: []
+    notlar: []
+
+  - madde: 13
+    baslik: Cumartesi çalışma bilgisi doğru biçimde girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - E/H alanı kuralı uygulanır.
+      - Değer "E" ya da "Evet" ise madde 26'daki iş günü hesabında cumartesiler de iş günü sayılır.
+    ortak_tanimlar:
+      - E/H alanı
+    ornekler: []
+    notlar: []
+
+  - madde: 14
+    baslik: Ücret bilgisi doğru biçimde girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - E/H alanı kuralı uygulanır.
+    ortak_tanimlar:
+      - E/H alanı
+    ornekler: []
+    notlar: []
+
+  - madde: 15
+    baslik: Yetkilinin adı soyadı girilmiş mi, yalnızca harflerden mi oluşuyor?
+    karar_turu: KURAL
+    kosullar:
+      - Madde 2'deki kurallar uygulanır.
+      - 'Unvanlar kabul edilir: Doç. Dr. Hüseyin GÜNEŞ'
+      - 'Noktalı tek harf kısaltmaları kabul edilir: H. Alper Yılmaz'
+      - Bilgisayarla, elle ya da isim kaşesiyle yazılmış olabilir.
+    ortak_tanimlar:
+      - Boş sayılan değer
+    ornekler: []
+    notlar: []
+
+  - madde: 16
+    baslik: Yetkilinin görev unvanı girilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - Alan boş değildir.
+      - Bilgisayarla, elle ya da kaşeyle yazılmış olabilir.
+    ortak_tanimlar:
+      - Boş sayılan değer
+    ornekler:
+      - karar: DOGRU
+        metin: 'Örnek 06: isim kaşesinde "Daire Başkanı" yazıyor.'
+    notlar: []
+
+  - madde: 17
+    baslik: Yetkilinin e-posta adresi girilmiş mi, doğru biçimde mi?
+    karar_turu: KURAL
+    kosullar:
+      - Adres e-posta biçimine uyar.
+      - Yetkili bölümüne basılan kaşede e-posta adresi yazıyorsa alan boş olabilir. Kişi kaşelerinde e-posta adresi
+        genellikle bulunmaz.
+    ortak_tanimlar:
+      - E-posta biçimi
+      - Kaşe istisnası
+    ornekler: []
+    notlar: []
+
+  - madde: 18
+    baslik: Yetkilinin telefon numarası girilmiş mi, doğru biçimde mi?
+    karar_turu: KURAL
+    kosullar:
+      - Numara telefon biçimine uyar.
+      - Firmanın telefon numarası formda ya da kaşede yazılıysa dahili numara da doğru sayılır.
+      - Kaşe istisnası geçerlidir.
+    ortak_tanimlar:
+      - Telefon biçimi
+      - Kaşe istisnası
+    ornekler:
+      - karar: DOGRU
+        metin: 'Firma numarası yazılıyken dahili numara (Örnek 06: 10116).'
+      - karar: YANLIS
+        metin: 'Örnek 16: alan boş, kaşede de numara yok.'
+    notlar: []
+
+  - madde: 19
+    baslik: Kaşe var mı, ıslak mı, resim olarak yapıştırılmamış mı?
+    karar_turu: MODEL_PDF
+    kosullar:
+      - İmza/Kaşe kutusunda bir kaşe vardır. Firma kaşesi de, kişinin adını ve unvanını taşıyan isim kaşesi de geçerlidir.
+      - Kaşe ıslaktır.
+      - Kaşe resim olarak yapıştırılmamıştır.
+      - Üç koşuldan biri bile sağlanmıyorsa madde yanlıştır.
+    ortak_tanimlar:
+      - Islak
+      - Resim olarak yapıştırılmamış
+    ornekler:
+      - karar: DOGRU
+        metin: 'Örnek 06: isim kaşesi, ıslak.'
+      - karar: YANLIS
+        metin: 'Örnek 01, 04, 05, 15: kaşe resim olarak eklenmiş. 04 ve 15''te birebir aynı kaşe görüntüsü var.'
+    notlar: []
+
+  - madde: 20
+    baslik: Yetkilinin imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?
+    karar_turu: MODEL_PDF
+    kosullar:
+      - İmza, İmza/Kaşe kutusunun herhangi bir yerindedir; kaşenin üzerinde de yanında da olabilir.
+      - İmza ıslaktır.
+      - İmza resim olarak yapıştırılmamıştır.
+    ortak_tanimlar:
+      - Islak
+      - Resim olarak yapıştırılmamış
+    ornekler: []
+    notlar: []
+
+  - madde: 21
+    baslik: Onay tarihi doğru mu, belge zamanında teslim edilmiş mi?
+    karar_turu: KURAL
+    kosullar:
+      - Öğrenci onayı kısmına tarih yazılmıştır ve tarih biçimine uyar.
+      - Onay tarihi, belgenin yükleme tarihinden sonra değildir.
+      - Belgenin yükleme tarihi, staj başlangıcından en az 20 gün öncedir.
+    ortak_tanimlar:
+      - Tarih biçimi
+    ornekler: []
+    notlar:
+      - 'Not: Formdaki notta "staj başlangıç tarihinden yirmi (20) gün önce teslim eder" yazar; kural kâğıttaki bu
+        ifadeye göre uygulanır. "Teslim" belgenin sisteme yüklenmesi olarak yorumlanır; bütün belgelerin yükleme tarihi
+        bilinmektedir.'
+
+  - madde: 22
+    baslik: Öğrenci imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?
+    karar_turu: MODEL_PDF
+    kosullar:
+      - İmza "Öğrencinin Onayı" kutusundadır.
+      - İmza ıslaktır.
+      - İmza resim olarak yapıştırılmamıştır.
+    ortak_tanimlar:
+      - Islak
+      - Resim olarak yapıştırılmamış
+    ornekler:
+      - karar: YANLIS
+        metin: 'Örnek 14: yeşil zeminli bir imza fotoğrafı yapıştırılmış.'
+    notlar: []
+
+  - madde: 25
+    baslik: Form başlık kutusundaki bilgiler değiştirilmemiş mi?
+    karar_turu: MODEL
+    kosullar:
+      - Başlık kutusundaki beş alan, formun iki geçerli sürümünden birinin değerlerini taşır.
+      - İki sürümün değerleri karıştırılmışsa (örneğin Revizyon No 01, Revizyon Tarihi boş) ya da bir alan farklıysa
+        madde yanlıştır.
+    ortak_tanimlar: []
+    ornekler:
+      - karar: YANLIS
+        metin: 'Örnek 02: Revizyon No 00, ama Revizyon Tarihi elle "14/07/2026" yazılmış.'
+    notlar: []
+    tablo:
+      sutunlar:
+        - Alan
+        - İlk sürüm
+        - Güncel sürüm
+      satirlar:
+        - [Doküman No, KDYS.FR.0296, KDYS.FR.0296]
+        - [İlk Yayın Tarihi, 19.03.2025, 19.03.2025]
+        - [Revizyon Tarihi, boş, 08.07.2026]
+        - [Revizyon No, '00', '01']
+        - [Sayfa No, 1/1, 1/1]
+
+  - madde: 26
+    baslik: Staj tarihleri staj yapmaya uygun mu?
+    karar_turu: KURAL
+    kosullar:
+      - '"Yapacağı Staj Türü ve Gün Sayısı" alanında 20 gün yazar. Yaz stajı her zaman 20 iş günüdür.'
+      - Başlama ve bitiş tarihleri arasındaki iş günü sayısı tam 20'dir.
+      - Resmî ve dinî bayramlar iş günü sayılmaz.
+      - Cumartesi alanı "E" ise cumartesiler de iş günü sayılır.
+      - Staj, bahar dönemi bütünleme sınavları bittikten sonra başlar ve sonraki güz yarıyılı başlamadan biter. Böylece
+        sınav ve bütünleme dönemleriyle çakışmaz. Tarihler aşağıdaki akademik takvimden alınır.
+    ortak_tanimlar:
+      - E/H alanı
+    ornekler:
+      - karar: DOGRU
+        metin: '03.08–28.08.2026: 20 iş günü; 30 Ağustos pazara denk geliyor.'
+      - karar: YANLIS
+        metin: 'Örnek 19: 20.07–21.08.2026 arası 25 iş günü, formda 20 gün yazıyor.'
+      - karar: YANLIS
+        metin: 'Örnek 01: 21.09–13.10.2026, 14.09.2026''da başlayan güz yarıyılına denk geliyor.'
+    notlar: []
+
+  - madde: 23
+    baslik: İlgili Makama bölümünde Bilgisayar Mühendisliği belirtilmiş mi?
+    karar_turu: KURAL
+    kosullar: []
+    ortak_tanimlar: []
+    ornekler: []
+    notlar:
+      - İptal edildi. Şablonda bölüm adının yeri boş bırakıldığı için hiçbir belgede bu bilgi bulunmuyor.
+    kaldirildi: true
+
+  - madde: 24
+    baslik: Yaz stajı belgesi mi, belge türü doğru mu?
+    karar_turu: KURAL
+    kosullar: []
+    ortak_tanimlar: []
+    ornekler: []
+    notlar:
+      - Madde 0 ile birleştirildi; EK-1 ile EK-1A arasındaki fark yaz stajı ile dönem içi stajı farkıdır.
+    kaldirildi: true
