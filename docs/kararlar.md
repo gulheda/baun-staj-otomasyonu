@@ -42,6 +42,11 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A7 İki haneli yıl.** Tarih "03.08.26" biçiminde yazılmışsa ne olacak? Kural belgesi bu durumu tanımlamıyor. Şimdilik sistem BELİRSİZ diyor. *Öneri:* Doğru sayılsın ve yıl 20YY olarak yorumlansın.
 
+**K-A8 Yetkili telefonu (madde 18) belirsizlikleri.**
+- (a) Alana birden fazla numara yazılmışsa ne yapılır? *Öneri:* Madde 7'deki gibi en az birinin geçerli olması yeterli sayılsın.
+- (b) Alan boş ve yetkili kaşesinde yalnızca dahili numara varsa, geçerli bir firma telefonu da bulunuyorsa kaşe istisnası uygulanır mı? *Öneri:* Evet, dolu alandaki dahili kuralıyla tutarlı olsun.
+- Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
+
 **K-A5 Kabul listesi.** Hangi mühendislik alanları kabul ediliyor? Örnek: Bilgisayar, Yazılım, Elektrik-Elektronik, Elektronik ve Haberleşme, Kontrol ve Otomasyon, Mekatronik. Bu liste ve yazım farkları (ör. "Bilg. Müh.") için eşleştirme kuralı netleşmeli.
 
 **K-A6 Bilgisayar mühendisi şartı.** Bilgisayar mühendisinin bulunması şart mı? Yoksa listedeki alanlardan herhangi biri yeterli mi?
