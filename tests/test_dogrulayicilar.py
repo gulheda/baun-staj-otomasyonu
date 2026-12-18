@@ -7,6 +7,7 @@ from staj_denetim.dogrulayicilar import (
     TarihSonucu,
     ad_soyad_gecerli,
     bos_mu,
+    dahili_mi,
     eh_coz,
     eposta_gecerli,
     ogrenci_no_gecerli,
@@ -14,6 +15,7 @@ from staj_denetim.dogrulayicilar import (
     tc_kimlik_gecerli,
     telefon_normallestir,
     telefon_turu,
+    telefonlari_ayir,
 )
 
 
@@ -161,6 +163,37 @@ def test_telefon_normallestir(deger: str | None, beklenen: str) -> None:
 )
 def test_telefon_turu(deger: str | None, beklenen: str) -> None:
     assert telefon_turu(deger) == beklenen
+
+
+@pytest.mark.parametrize(
+    ("deger", "beklenen"),
+    [
+        (None, []),
+        (" / , ; veya ve ", []),
+        (
+            " / 10116, 0203; 612 1400 VEYA 444 1 234 Ve 0850 222 07 24 / ",
+            ["10116", "0203", "612 1400", "444 1 234", "0850 222 07 24"],
+        ),
+        ("deneme veya telefon", ["deneme", "telefon"]),
+        ("çevre, veyaş", ["çevre", "veyaş"]),
+    ],
+)
+def test_telefonlari_ayir(deger: str | None, beklenen: list[str]) -> None:
+    assert telefonlari_ayir(deger) == beklenen
+
+
+@pytest.mark.parametrize(
+    "deger", ["12", "10116", "000123", "90", "02", "DAHİLİ 10116", "dah. (12-34)", "Ext: 123456"]
+)
+def test_gecerli_dahili(deger: str) -> None:
+    assert dahili_mi(deger)
+
+
+@pytest.mark.parametrize(
+    "deger", [None, "", "—", "1", "1234567", "612 1400", "+90 12", "dah. 12A", "dahili", "١٢٣"]
+)
+def test_gecersiz_dahili(deger: str | None) -> None:
+    assert not dahili_mi(deger)
 
 
 def test_tc_kimlik_dogrulayicisi() -> None:
