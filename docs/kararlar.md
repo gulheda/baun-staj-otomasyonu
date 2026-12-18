@@ -36,6 +36,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - Model çalışırken başka ağır uygulama açılmaz, çünkü 16 GB sınırı belirleyicidir.
 - **KVKK riski:** Gerçek öğrenci belgelerinin kişisel bir dizüstünde işlenmesi için bölümün/hocanın onayı alınmalıdır. Bu yapılırken FileVault açık kalır ve belgeler yalnızca `veri/gercek/` klasöründe tutulur. Çalışma bitince belgeler silinir.
 
+**K-12 (18.12.2026) Madde 18, yetkili kaşesindeki dahili numara.** Kaşe zorunludur, ama yetkili kaşesindeki numara kaşe istisnası için yeterli değildir. Yetkili telefonu alanı boşsa ve yetkili kaşesinde yalnızca dahili numara varsa madde 18 YANLIŞ olur. Firma telefonunun geçerli olması bu sonucu değiştirmez. *Kullanıcının ifadesi:* "b için kaşe zorunlu, kaşe istisnası yok."
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -44,7 +46,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A8 Yetkili telefonu (madde 18) belirsizlikleri.**
 - (a) Alana birden fazla numara yazılmışsa ne yapılır? *Öneri:* Madde 7'deki gibi en az birinin geçerli olması yeterli sayılsın.
-- (b) Alan boş ve yetkili kaşesinde yalnızca dahili numara varsa, geçerli bir firma telefonu da bulunuyorsa kaşe istisnası uygulanır mı? *Öneri:* Evet, dolu alandaki dahili kuralıyla tutarlı olsun.
+- (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
 
 **K-A5 Kabul listesi.** Hangi mühendislik alanları kabul ediliyor? Örnek: Bilgisayar, Yazılım, Elektrik-Elektronik, Elektronik ve Haberleşme, Kontrol ve Otomasyon, Mekatronik. Bu liste ve yazım farkları (ör. "Bilg. Müh.") için eşleştirme kuralı netleşmeli.
