@@ -121,6 +121,18 @@ def telefon_turu(deger: str | None) -> Literal["cep", "sabit", "850", "444", "ge
     return "gecersiz"
 
 
+def telefonlari_ayir(deger: str | None) -> list[str]:
+    parcalar = re.split(r"[/,;]|\b(?:veya|ve)\b", deger or "", flags=re.IGNORECASE)
+    return [parca for parca in map(str.strip, parcalar) if parca]
+
+
+def dahili_mi(deger: str | None) -> bool:
+    numara = re.sub(r"^\s*(?:dahili|dah\.|ext\.?)\s*:?", "", deger or "", flags=re.IGNORECASE)
+    # Baştaki sıfırlar ve 90, dahili numaranın parçasıdır.
+    numara = re.sub(r"[\s().-]", "", numara)
+    return re.fullmatch(r"[0-9]{2,6}", numara) is not None
+
+
 def tc_kimlik_hatasi(deger: str | None) -> str | None:
     if bos_mu(deger):
         return "T.C. kimlik numarası yazılmamış (alan boş)."
