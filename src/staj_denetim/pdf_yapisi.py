@@ -75,6 +75,25 @@ def _sinirla(deger: float) -> float:
     return min(1.0, max(0.0, deger))
 
 
+def _goruntu_ozetleri(resim: pdfium.PdfImage) -> tuple[str, int]:
+    # SMask yalnızca render sırasında uygulanır. Sayfadaki yerleşim özeti etkilemesin.
+    yerlesim = resim.get_matrix()
+    resim.set_matrix(pdfium.PdfMatrix().scale(*resim.get_px_size()))
+    try:
+        bitmap = resim.get_bitmap(render=True, scale_to_original=False)
+    finally:
+        resim.set_matrix(yerlesim)
+
+    with bitmap.to_pil() as pikseller:
+        rgba = pikseller if pikseller.mode == "RGBA" else pikseller.convert("RGBA")
+        maske = rgba.getchannel("A")
+        gorunum = Image.new("RGB", rgba.size, "white")
+        gorunum.paste(rgba, mask=maske)
+        sha = sha256(gorunum.tobytes())
+        sha.update(sha256(maske.tobytes()).digest())
+        return sha.hexdigest(), _dhash(gorunum)
+
+
 def _goruntu_incele(resim: pdfium.PdfImage, sayfa: pdfium.PdfPage) -> GomuluGoruntu:
     # Görüntünün birim karesini, varsa iç içe Form XObject dönüşümleriyle sayfaya taşı.
     matris = resim.get_matrix()
@@ -84,7 +103,7 @@ def _goruntu_incele(resim: pdfium.PdfImage, sayfa: pdfium.PdfPage) -> GomuluGoru
         form = form.container
 
     donus = pdfium.PdfMatrix().rotate(sayfa.get_rotation())
-    x0, y0, x1, y1 = donus.on_rect(*sayfa.get_mediabox())
+    x0, y0, x1, y1 = donus.on_rect(*sayfa.get_cropbox())
     sol, alt, sag, ust = matris.multiply(donus).on_rect(0, 0, 1, 1)
     bbox = (
         _sinirla((sol - x0) / (x1 - x0)),
@@ -96,10 +115,7 @@ def _goruntu_incele(resim: pdfium.PdfImage, sayfa: pdfium.PdfPage) -> GomuluGoru
     en = hypot(matris.a, matris.b)
     boy = hypot(matris.c, matris.d)
     dpi = (72 * genislik / en if en else 0.0, 72 * yukseklik / boy if boy else 0.0)
-    bitmap = resim.get_bitmap()
-    with bitmap.to_pil() as pikseller:
-        ozet = _dhash(pikseller)
-    sha = sha256(resim.get_data()).hexdigest()
+    sha, ozet = _goruntu_ozetleri(resim)
     return GomuluGoruntu(bbox, (genislik, yukseklik), dpi, sha, ozet)
 
 
@@ -122,6 +138,8 @@ def pdf_incele(pdf: bytes) -> PdfIncelemesi:
     sayfalar = []
     with pdfplumber.open(BytesIO(pdf)) as metin, pdfium.PdfDocument(pdf) as belge:
         for sira, sayfa in enumerate(metin.pages):
+            if sayfa.cropbox != sayfa.mediabox:
+                sayfa = sayfa.crop(sayfa.cropbox, strict=False)
             with closing(belge[sira]) as katman:
                 goruntuler = [
                     _goruntu_incele(resim, katman)
@@ -132,17 +150,20 @@ def pdf_incele(pdf: bytes) -> PdfIncelemesi:
 
 
 def kutudaki_yapistirma(incelem: PdfIncelemesi, kutu: Kutu) -> bool | None:
-    """Etiketin genişliğinde, altında sayfa yüksekliğinin %15'ine kadar arar."""
+    """Etiketin sağında ve %15 aşağısına kadar, komşu etiketleri aşmadan arar."""
     konum_bulundu = False
     for sayfa in incelem.sayfalar:
         etiket = sayfa.etiket_konumlari.get(_ETIKETLER[kutu])
         if etiket is None:
             continue
         konum_bulundu = True
-        sol, ust, sag, alt = etiket
+        sol, ust, etiket_sagi, alt = etiket
+        sag = 1.0
         sinir = alt + 0.15
-        for x0, y0, x1, _ in sayfa.etiket_konumlari.values():
-            if y0 >= alt and x0 < sag and x1 > sol:
+        for x0, y0, x1, y1 in sayfa.etiket_konumlari.values():
+            if x0 > sol and y0 < alt and y1 > ust:
+                sag = min(sag, x0)
+            if y0 >= alt and x0 < etiket_sagi and x1 > sol:
                 sinir = min(sinir, y0)
         for goruntu in sayfa.gomulu_goruntuler:
             if goruntu.tam_sayfa:

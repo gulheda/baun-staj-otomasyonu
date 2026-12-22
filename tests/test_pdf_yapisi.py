@@ -1,13 +1,14 @@
 from io import BytesIO
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import registerFont
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from staj_denetim.pdf_yapisi import kutudaki_yapistirma, pdf_incele, sayfa_goruntusu
+from staj_denetim.tekrar import tekrar_gruplari
 
 
 def _pdf(
@@ -15,6 +16,7 @@ def _pdf(
     metin: bool = True,
     tarama_eni: int = 0,
     konum: tuple[int, int] | None = None,
+    ogrenci_konumu: tuple[int, int] = (120, 320),
 ) -> bytes:
     cikti = BytesIO()
     sayfa = Canvas(cikti, pagesize=(600, 800))
@@ -25,7 +27,7 @@ def _pdf(
         registerFont(TTFont("Vera", "Vera.ttf"))
         sayfa.setFont("Vera", 12)
         sayfa.drawString(120, 400, "İmza/Kaşe")
-        sayfa.drawString(120, 320, "Öğrencinin Onayı")
+        sayfa.drawString(*ogrenci_konumu, "Öğrencinin Onayı")
     if konum:
         resim = ImageReader(Image.new("RGB", (200, 80), "blue"))
         sayfa.drawImage(resim, *konum, 100, 40)
@@ -42,6 +44,36 @@ def test_tarama_esigi_ve_metinsiz_sayfa(en: int, tarama: bool) -> None:
     assert not sayfa.etiket_konumlari
     assert kutudaki_yapistirma(inceleme, "yetkili") is None
     assert kutudaki_yapistirma(inceleme, "ogrenci") is None
+
+
+def test_kirpilan_sayfanin_gorunen_alanini_kaplayan_tarama() -> None:
+    cikti = BytesIO()
+    belge = Canvas(cikti, pagesize=(600, 800), cropBox=(60, 100, 460, 700))
+    belge.drawImage(ImageReader(Image.new("RGB", (200, 300), "white")), 60, 100, 400, 600)
+    belge.setFont("Helvetica", 12)
+    belge.drawString(120, 400, "Imza/Kase")
+    belge.save()
+    (sayfa,) = pdf_incele(cikti.getvalue()).sayfalar
+    assert sayfa.tarama_mi
+    assert sayfa.gomulu_goruntuler[0].bbox == pytest.approx((0, 0, 1, 1))
+    assert sayfa.etiket_konumlari["İmza/Kaşe"][0] == pytest.approx(60 / 400)
+
+
+def test_ayni_siyah_katmanli_farkli_maskeli_kaseler_gruplanmaz() -> None:
+    belgeler = {}
+    for ad, x in (("sol", 10), ("sag", 110)):
+        kase = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+        ImageDraw.Draw(kase).ellipse((x, 10, x + 80, 90), fill="black")
+        cikti = BytesIO()
+        belge = Canvas(cikti, pagesize=(600, 800))
+        belge.drawImage(ImageReader(kase), 120, 350, 100, 50, mask="auto")
+        belge.save()
+        belgeler[ad] = pdf_incele(cikti.getvalue())
+
+    sol, sag = (b.sayfalar[0].gomulu_goruntuler[0] for b in belgeler.values())
+    assert sol.sha256 != sag.sha256
+    assert (sol.dhash ^ sag.dhash).bit_count() > 6
+    assert not tekrar_gruplari(belgeler)
 
 
 def test_gomulu_goruntu_ve_etiket_konumlari() -> None:
@@ -70,7 +102,7 @@ def test_gomulu_goruntu_ve_etiket_konumlari() -> None:
         (None, False, False),
         ((120, 395), True, False),  # Etiketle çakışıyor.
         ((120, 275), False, True),  # İlk etiketin altında ikinci kutu başlıyor.
-        ((300, 350), False, False),  # Başka sütunda.
+        ((300, 350), True, False),  # Etiketin sağında, aynı kutuda.
         ((120, 50), False, False),  # İki kutunun da dışında.
     ],
 )
@@ -80,6 +112,13 @@ def test_kutular_ayri_degerlendirilir(
     inceleme = pdf_incele(_pdf(konum=konum))
     assert kutudaki_yapistirma(inceleme, "yetkili") is yetkili
     assert kutudaki_yapistirma(inceleme, "ogrenci") is ogrenci
+
+
+@pytest.mark.parametrize("x", [220, 360])
+def test_ayni_satirdaki_sonraki_etiket_kutuyu_sinirlar(x: int) -> None:
+    inceleme = pdf_incele(_pdf(konum=(x, 350), ogrenci_konumu=(360, 400)))
+    assert kutudaki_yapistirma(inceleme, "yetkili") is (x == 220)
+    assert kutudaki_yapistirma(inceleme, "ogrenci") is (x == 360)
 
 
 def test_taramada_yalniz_ek_goruntu_yapistirma_sayilir() -> None:
