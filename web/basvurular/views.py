@@ -1,11 +1,20 @@
+from hashlib import sha256
+
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect, render
+from django.db import transaction
+from django.db.models import QuerySet
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .models import Basvuru, Kullanici
+from .forms import BasvuruFormu, BelgeFormu, GonderimFormu
+from .models import Basvuru, Belge, BelgeErisimKaydi, Kullanici
 
 
 def _rol_sayfasi(kullanici: Kullanici) -> str:
@@ -14,6 +23,34 @@ def _rol_sayfasi(kullanici: Kullanici) -> str:
     if kullanici.rol in {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}:
         return "komisyon"
     raise PermissionDenied
+
+
+def _gorulebilen_basvurular(kullanici: Kullanici | AnonymousUser) -> QuerySet[Basvuru]:
+    if not isinstance(kullanici, Kullanici) or not kullanici.is_active:
+        return Basvuru.objects.none()
+    if kullanici.rol == Kullanici.Rol.OGRENCI:
+        return Basvuru.objects.filter(ogrenci=kullanici)
+    if kullanici.rol in {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}:
+        return Basvuru.objects.all()
+    return Basvuru.objects.none()
+
+
+def _ogrenci_basvurulari(kullanici: Kullanici) -> QuerySet[Basvuru]:
+    if kullanici.rol != Kullanici.Rol.OGRENCI or not kullanici.is_active:
+        raise PermissionDenied
+    return _gorulebilen_basvurular(kullanici)
+
+
+def _duzenlenebilir_basvuru(
+    kullanici: Kullanici, basvuru_id: int, *, kilitle: bool
+) -> Basvuru:
+    basvurular = _ogrenci_basvurulari(kullanici)
+    if kilitle:
+        basvurular = basvurular.select_for_update()
+    basvuru = get_object_or_404(basvurular, pk=basvuru_id)
+    if not basvuru.ogrenci_duzenleyebilir:
+        raise PermissionDenied("Bu başvuru öğrenci tarafından değiştirilemez.")
+    return basvuru
 
 
 class GirisView(LoginView):
@@ -30,12 +67,14 @@ def anasayfa(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def basvurularim(request: HttpRequest) -> HttpResponse:
-    if _rol_sayfasi(request.user) != "basvurularim":
-        raise PermissionDenied
     return render(
         request,
         "basvurular/liste.html",
-        {"baslik": "Başvurularım", "basvurular": request.user.basvurular.all()},
+        {
+            "baslik": "Başvurularım",
+            "basvurular": _ogrenci_basvurulari(request.user),
+            "yeni_basvuru": True,
+        },
     )
 
 
@@ -48,3 +87,154 @@ def komisyon(request: HttpRequest) -> HttpResponse:
         "basvurular/liste.html",
         {"baslik": "Komisyon başvuruları", "basvurular": Basvuru.objects.all()},
     )
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def basvuru_yeni(request: HttpRequest) -> HttpResponse:
+    if _rol_sayfasi(request.user) != "basvurularim":
+        raise PermissionDenied
+    form = BasvuruFormu(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        form.instance.ogrenci = request.user
+        basvuru = form.save()
+        return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    return render(request, "basvurular/basvuru_formu.html", {"form": form, "basvuru": None})
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def basvuru_duzenle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    guncelleme = request.method == "POST"
+    with transaction.atomic():
+        basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=guncelleme)
+        form = BasvuruFormu(request.POST if guncelleme else None, instance=basvuru)
+        if guncelleme and form.is_valid():
+            form.save()
+            return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    return render(request, "basvurular/basvuru_formu.html", {"form": form, "basvuru": basvuru})
+
+
+def _ayrintiyi_goster(
+    request: HttpRequest,
+    basvuru: Basvuru,
+    *,
+    belge_formu: BelgeFormu | None = None,
+    gonderim_formu: GonderimFormu | None = None,
+    durum_kodu: int = 200,
+) -> HttpResponse:
+    return render(
+        request,
+        "basvurular/ayrinti.html",
+        {
+            "basvuru": basvuru,
+            "belgeler": basvuru.belgeler.filter(etkin=True),
+            "duzenlenebilir": (
+                basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
+            ),
+            "belge_formu": belge_formu if belge_formu is not None else BelgeFormu(),
+            "gonderim_formu": gonderim_formu if gonderim_formu is not None else GonderimFormu(),
+            "liste": _rol_sayfasi(request.user),
+        },
+        status=durum_kodu,
+    )
+
+
+@login_required
+@require_safe
+def basvuru_ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    basvuru = get_object_or_404(_gorulebilen_basvurular(request.user), pk=basvuru_id)
+    return _ayrintiyi_goster(request, basvuru)
+
+
+@login_required
+@require_POST
+def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    form = BelgeFormu(request.POST, request.FILES)
+    belge = None
+    try:
+        with transaction.atomic():
+            basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
+            if form.is_valid():
+                dosya = form.cleaned_data["dosya"]
+                tur = form.cleaned_data["tur"]
+                ozet = sha256()
+                for parca in dosya.chunks():
+                    ozet.update(parca)
+                dosya.seek(0)
+                belge = Belge(
+                    basvuru=basvuru,
+                    tur=tur,
+                    ozgun_ad=dosya.name,
+                    boyut=dosya.size,
+                    sha256=ozet.hexdigest(),
+                    yukleyen=request.user,
+                )
+                belge.dosya.save(dosya.name, dosya, save=False)
+                basvuru.belgeler.filter(tur=tur, etkin=True).update(etkin=False)
+                belge.save()
+    except Exception:
+        if belge is not None and belge.dosya:
+            belge.dosya.delete(save=False)
+        raise
+    if belge is not None:
+        return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    return _ayrintiyi_goster(request, basvuru, belge_formu=form, durum_kodu=400)
+
+
+@login_required
+@require_POST
+def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    form = GonderimFormu(request.POST)
+    with transaction.atomic():
+        basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
+        form.is_valid()
+        etkin_turler = set(basvuru.belgeler.filter(etkin=True).values_list("tur", flat=True))
+        for tur in (Belge.Tur.EK1_PDF, Belge.Tur.EK1_EXCEL):
+            if tur not in etkin_turler:
+                form.add_error(None, f"{tur.label} belgesini yükleyin.")
+        if not (basvuru.firma_adi and basvuru.baslangic_tarihi and basvuru.bitis_tarihi):
+            form.add_error(None, "Başvuru bilgilerini tamamlayın.")
+        if not form.errors:
+            if basvuru.durum == Basvuru.Durum.TASLAK:
+                basvuru.gonder(request.user)
+            else:
+                basvuru.yeniden_gonder(request.user)
+            basvuru.aydinlatma_okuma_zamani = timezone.now()
+            basvuru.save(update_fields=["aydinlatma_okuma_zamani"])
+            return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    return _ayrintiyi_goster(request, basvuru, gonderim_formu=form, durum_kodu=400)
+
+
+@login_required
+@require_safe
+def aydinlatma_metni(request: HttpRequest) -> HttpResponse:
+    return render(request, "basvurular/aydinlatma.html")
+
+
+@never_cache
+@require_safe
+def belge_indir(request: HttpRequest, belge_id: int) -> FileResponse:
+    belge = get_object_or_404(
+        Belge, pk=belge_id, basvuru__in=_gorulebilen_basvurular(request.user)
+    )
+    try:
+        dosya = belge.dosya.open("rb")
+    except FileNotFoundError as hata:
+        raise Http404 from hata
+    excel = belge.tur == Belge.Tur.EK1_EXCEL
+    content_type = (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        if excel
+        else "application/pdf"
+    )
+    goruntule = not excel and request.GET.get("goruntule") == "1"
+    yanit = FileResponse(
+        dosya, as_attachment=not goruntule, filename=belge.ozgun_ad, content_type=content_type
+    )
+    try:
+        BelgeErisimKaydi.objects.create(belge=belge, kullanici=request.user)
+    except Exception:
+        yanit.close()
+        raise
+    return yanit
