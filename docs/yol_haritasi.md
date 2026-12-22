@@ -14,8 +14,8 @@ Bu aşamada şunlar kuruldu: depo, AGENTS.md ve CLAUDE.md, ajan, inceleme ve bir
 | G-02 | Ortak doğrulayıcılar: boş değer, E/H, tarih, e-posta, telefon, TC, öğrenci no, ad soyad | codex sol | G-00 | 1, 2, 3, 4, 11, 13, 14, 15 | ✅ |
 | G-03 | İş günü hesaplayıcı, akademik takvim, teslim süresi | codex astra | G-01, G-02 | 12, 21, 26 | 🔄 |
 | G-04 | Firma ve yetkili kuralları, kaşe istisnası | codex sol | G-02 | 5, 6, 7, 8, 16, 17, 18 | ✅ |
-| G-05 | Alan çıkarım şeması (VLM → JSON), istem şablonları, model maddeleri | codex astra | G-00 | 0, 9, 10, 25 | ⬜ |
-| G-06 | PDF iç yapısı: gömülü resim, imza/kaşe bölgesi, belgeler arası aynı görüntü | codex astra | G-00 | 19, 20, 22 | ⬜ |
+| G-05 | Alan çıkarım şeması (VLM → JSON), istem şablonları, model maddeleri | codex astra | G-00 | 0, 9, 10, 25 | 🔄 |
+| G-06 | PDF iç yapısı: gömülü resim, imza/kaşe bölgesi, belgeler arası aynı görüntü | codex astra | G-00 | 19, 20, 22 | 🔄 |
 | G-07 | Sentetik EK-1 üretici: şablondan doğru/yanlış etiketli varyantlar | gemini | G-01 | — | ⬜ |
 | G-08 | Denetim hattı ve CLI: belge → alanlar → 25 karar → JSON/CSV | codex sol | G-02..G-06 | — | ⬜ |
 | G-09 | Değerlendirme: iki komisyon üyesi ve sistem, uzlaşı filtresi, madde bazında metrikler, kappa, makale tabloları | codex astra | G-08 | — | ⬜ |
