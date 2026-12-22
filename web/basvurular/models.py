@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from enum import Enum
+from pathlib import Path
+from uuid import uuid4
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, router, transaction
 from django.dispatch import receiver
 from django_fsm import (
@@ -156,6 +158,12 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         verbose_name="öğrenci",
     )
     staj_turu = models.CharField("staj türü", max_length=12, choices=StajTuru.choices)
+    firma_adi = models.CharField("firma adı", max_length=255, blank=True)
+    baslangic_tarihi = models.DateField("staj başlangıç tarihi", null=True, blank=True)
+    bitis_tarihi = models.DateField("staj bitiş tarihi", null=True, blank=True)
+    aydinlatma_okuma_zamani = models.DateTimeField(
+        "aydınlatma metninin okunma zamanı", null=True, blank=True, editable=False
+    )
     durum = FSMField(
         "durum", max_length=24, choices=Durum.choices, default=Durum.TASLAK, protected=True
     )
@@ -171,6 +179,19 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
 
     def __str__(self) -> str:
         return f"Başvuru {self.pk} ({self.get_staj_turu_display()})"
+
+    @property
+    def ogrenci_duzenleyebilir(self) -> bool:
+        return self.durum in {self.Durum.TASLAK, self.Durum.DUZELTME_BEKLIYOR}
+
+    def clean(self) -> None:
+        super().clean()
+        if (
+            self.baslangic_tarihi
+            and self.bitis_tarihi
+            and self.bitis_tarihi < self.baslangic_tarihi
+        ):
+            raise ValidationError({"bitis_tarihi": "Bitiş tarihi başlangıçtan önce olamaz."})
 
     def refresh_from_db(
         self,
@@ -338,6 +359,62 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     @transition(field=durum, source=Durum.TAMAMLANDI, target=Durum.AKTARILDI, permission=_is_akisi)
     def aktar(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.aktar, yapan)
+
+
+def belge_yolu(belge: Belge, dosya_adi: str) -> str:
+    return f"basvurular/{belge.basvuru_id}/{uuid4()}{Path(dosya_adi).suffix.lower()}"
+
+
+class Belge(models.Model):
+    class Tur(models.TextChoices):
+        EK1_PDF = "EK1_PDF", "EK-1 PDF"
+        EK1_EXCEL = "EK1_EXCEL", "EK-1 Excel"
+        EK2_PDF = "EK2_PDF", "EK-2 PDF"
+
+    basvuru = models.ForeignKey(
+        Basvuru, on_delete=models.PROTECT, related_name="belgeler", verbose_name="başvuru"
+    )
+    tur = models.CharField("tür", max_length=9, choices=Tur.choices)
+    dosya = models.FileField(upload_to=belge_yolu)
+    ozgun_ad = models.CharField("özgün dosya adı", max_length=255)
+    boyut = models.PositiveIntegerField("boyut (bayt)")
+    sha256 = models.CharField("SHA-256 özeti", max_length=64)
+    yukleme_zamani = models.DateTimeField("yükleme zamanı", auto_now_add=True)
+    yukleyen = models.ForeignKey(
+        Kullanici, on_delete=models.PROTECT, related_name="+", verbose_name="yükleyen"
+    )
+    etkin = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "belge"
+        verbose_name_plural = "belgeler"
+        ordering = ("-yukleme_zamani", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("basvuru", "tur"),
+                condition=models.Q(etkin=True),
+                name="basvuru_tur_tek_etkin_belge",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_tur_display()} ({self.ozgun_ad})"
+
+
+class BelgeErisimKaydi(models.Model):
+    belge = models.ForeignKey(Belge, on_delete=models.PROTECT, verbose_name="belge")
+    kullanici = models.ForeignKey(
+        Kullanici, on_delete=models.PROTECT, related_name="+", verbose_name="kullanıcı"
+    )
+    erisim_zamani = models.DateTimeField("erişim zamanı", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "belge erişim kaydı"
+        verbose_name_plural = "belge erişim kayıtları"
+        ordering = ("-erisim_zamani", "-pk")
+
+    def __str__(self) -> str:
+        return f"Belge {self.belge_id} · erişim {self.pk}"
 
 
 @receiver(pre_create_historical_record, sender=Basvuru.history.model)

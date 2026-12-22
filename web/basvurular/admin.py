@@ -3,10 +3,12 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
+from django.urls import reverse
+from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 from simple_history.manager import HistoryManager
 
-from .models import Basvuru, Kullanici
+from .models import Basvuru, Belge, BelgeErisimKaydi, Kullanici
 
 
 class SaltOkunurGecmisAdmin(SimpleHistoryAdmin):
@@ -76,5 +78,51 @@ class BasvuruAdmin(SaltOkunurGecmisAdmin):
     list_display = ("id", "ogrenci", "staj_turu", "durum", "guncelleme")
     list_filter = ("durum",)
     list_select_related = ("ogrenci",)
-    readonly_fields = ("durum", "olusturma", "guncelleme")
+    readonly_fields = ("durum", "olusturma", "guncelleme", "aydinlatma_okuma_zamani")
     history_list_display = ("durum", "islem_yapan_eposta")
+
+
+class SaltOkunurAdmin(admin.ModelAdmin):
+    def has_view_permission(self, request: HttpRequest, obj: object | None = None) -> bool:
+        return request.user.rol in {
+            Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI
+        } and super().has_view_permission(request, obj)
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: object | None = None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: object | None = None) -> bool:
+        return False
+
+
+@admin.register(Belge)
+class BelgeAdmin(SaltOkunurAdmin):
+    list_display = ("id", "basvuru", "tur", "ozgun_ad", "etkin", "yukleyen", "yukleme_zamani")
+    list_filter = ("tur", "etkin")
+    list_select_related = ("basvuru", "yukleyen")
+    fields = (
+        "basvuru",
+        "tur",
+        "ozgun_ad",
+        "indir",
+        "boyut",
+        "sha256",
+        "etkin",
+        "yukleyen",
+        "yukleme_zamani",
+    )
+    readonly_fields = fields
+
+    @admin.display(description="Dosya")
+    def indir(self, belge: Belge) -> str:
+        return format_html('<a href="{}">İndir</a>', reverse("belge_indir", args=[belge.pk]))
+
+
+@admin.register(BelgeErisimKaydi)
+class BelgeErisimKaydiAdmin(SaltOkunurAdmin):
+    list_display = ("belge", "kullanici", "erisim_zamani")
+    list_select_related = ("belge", "kullanici")
+    readonly_fields = list_display

@@ -8,9 +8,17 @@
 <body>
   <main>
     <h1>{{ baslik }}</h1>
+    {% if yeni_basvuru %}
+      <form action="{% url 'basvuru_yeni' %}">
+        <button type="submit">Yeni başvuru</button>
+      </form>
+    {% endif %}
     <ul>
       {% for basvuru in basvurular %}
-        <li>{{ basvuru }} · {{ basvuru.get_durum_display }}</li>
+        <li>
+          <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">{{ basvuru }}</a>
+          · {{ basvuru.get_durum_display }} · {{ basvuru.olusturma|date:"d.m.Y" }}
+        </li>
       {% empty %}
         <li>Başvuru bulunamadı.</li>
       {% endfor %}

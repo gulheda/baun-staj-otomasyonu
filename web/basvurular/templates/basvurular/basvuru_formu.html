@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}</title>
+</head>
+<body>
+  <main>
+    <h1>{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}</h1>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Kaydet</button>
+    </form>
+    {% if basvuru %}
+      <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
+    {% else %}
+      <a href="{% url 'basvurularim' %}">Başvurularım</a>
+    {% endif %}
+  </main>
+</body>
+</html>
