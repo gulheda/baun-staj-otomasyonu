@@ -48,7 +48,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-17 (22.12.2026) Aşama 2 ertelendi.** Web'in ilk sürümünde EK-2, defter, sicil fişi ve zorunluluk belgesi yalnızca yüklenir ve elle incelenir. Bu belgelerin otomatik kontrolleri web çalıştıktan sonra eklenir.
 
-**K-18 (22.12.2026) Giriş yöntemi.** İlk sürümde e-posta ve şifreyle giriş yapılır. Üniversite Microsoft hesabıyla giriş (SSO) ve çevrim içi Excel'e Graph ile "Aktar" W-08'de eklenir. Bunun için bilgi işleme uygulama kaydı başvurusu şimdiden yapılır (kullanıcı yapar).
+**K-18 (22.12.2026) Giriş yöntemi.** İlk sürümde e-posta ve şifreyle giriş yapılır. Üniversite Microsoft hesabıyla giriş (SSO) ve çevrim içi Excel'e Graph ile "Aktar" W-08'de eklenir. Bilgi işlem başvurusu ve SSO en sona bırakıldı (kullanıcı kararı, 22.12.2026). W-08 en son yapılır.
 
 **K-19 (22.12.2026) Sunucu.** Geliştirme kullanıcının Mac'inde yapılır. Sunucu kararı W-06'dan önce verilir.
 

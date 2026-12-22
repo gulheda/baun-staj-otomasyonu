@@ -30,8 +30,8 @@ TASLAK → ON_KONTROLDE → DUZELTME_BEKLIYOR ⇄ INCELEMEDE → ONAYLANDI → B
 | W-05 | Staj bürosuna toplu gönderim: seçme, birleşik Excel, e-posta (adres ayarlardan); kabul belgesinin geri yüklenmesi | W-04 |
 | W-06 | Staj sonu: defter yükleme, sayfa bazında ret, sicil fişi taraması, onay, "Aktar" (önce Excel indirme) | W-05 |
 | W-07 | E-posta bildirimleri: her durum değişiminde | W-03 |
-| W-08 | Microsoft (üniversite) hesabıyla giriş ve çevrim içi Excel'e Graph ile "Aktar" | K-A11 |
 | W-09 | Soru-cevap botu (RAG, yerel model) | W-01 |
+| W-08 | **En son:** Microsoft (üniversite) hesabıyla giriş ve çevrim içi Excel'e Graph ile "Aktar" (bilgi işlem başvurusu da o zaman yapılır) | K-18 |
 
 ## Kişisel veri (KVKK) kuralları
 - Gerçek belgeler yalnızca sunucuda tutulur. Geliştirmede sentetik veri kullanılır.
