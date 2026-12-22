@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staj otomasyonu · Giriş</title>
+</head>
+<body>
+  <main>
+    <h1>Staj otomasyonuna giriş</h1>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Giriş yap</button>
+    </form>
+  </main>
+</body>
+</html>

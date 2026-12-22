@@ -1,4 +1,4 @@
-.PHONY: test lint format
+.PHONY: test lint format web
 
 test:
 	uv run pytest -q
@@ -8,3 +8,6 @@ lint:
 
 format:
 	uv run ruff format src tests
+
+web:
+	DEBUG=$${DEBUG:-1} uv run python web/manage.py runserver

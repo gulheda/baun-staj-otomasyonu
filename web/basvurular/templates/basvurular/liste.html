@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ baslik }}</title>
+</head>
+<body>
+  <main>
+    <h1>{{ baslik }}</h1>
+    <ul>
+      {% for basvuru in basvurular %}
+        <li>{{ basvuru }} · {{ basvuru.get_durum_display }}</li>
+      {% empty %}
+        <li>Başvuru bulunamadı.</li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'cikis' %}">
+      {% csrf_token %}
+      <button type="submit">Çıkış yap</button>
+    </form>
+  </main>
+</body>
+</html>
