@@ -105,9 +105,16 @@ def test_takvimde_olmayan_tarih(deger: str) -> None:
     assert not sonuc.belirsiz
 
 
-@pytest.mark.parametrize("deger", ["03.08.26", "3 ağustos 26", "29.02.00"])
-def test_iki_haneli_yil_belirsiz_kalir(deger: str) -> None:
-    assert tarih_coz(deger) == TarihSonucu(belirsiz=True)
+@pytest.mark.parametrize(
+    ("deger", "beklenen"),
+    [
+        ("03.08.26", date(2026, 8, 3)),
+        ("3 ağustos 26", date(2026, 8, 3)),
+        ("29.02.00", date(2000, 2, 29)),
+    ],
+)
+def test_iki_haneli_yil_20yy_olarak_okunur(deger: str, beklenen: date) -> None:
+    assert tarih_coz(deger) == TarihSonucu(tarih=beklenen, belirsiz=False)
 
 
 @pytest.mark.parametrize("deger", ["a@example.invalid", "a+b@mail.example.invalid"])

@@ -1,0 +1,62 @@
+from datetime import date
+
+import holidays
+import pytest
+
+from staj_denetim import takvim
+from staj_denetim.takvim import is_gunleri, resmi_tatiller, staj_penceresi
+
+
+@pytest.mark.parametrize(
+    ("yil", "ilk", "son"),
+    [
+        (2023, date(2023, 7, 8), date(2023, 10, 1)),
+        (2024, date(2024, 6, 15), date(2024, 9, 8)),
+        (2025, date(2025, 6, 21), date(2025, 9, 21)),
+        (2026, date(2026, 7, 15), date(2026, 9, 13)),
+        (2027, date(2027, 7, 3), None),
+    ],
+)
+def test_staj_penceresi(yil: int, ilk: date, son: date | None) -> None:
+    assert staj_penceresi(yil) == (ilk, son)
+
+
+def test_iki_uc_dahil_hafta_sonu() -> None:
+    cuma, cumartesi, pazartesi = date(2026, 8, 7), date(2026, 8, 8), date(2026, 8, 10)
+    assert is_gunleri(cuma, pazartesi, False) == [cuma, pazartesi]
+    assert is_gunleri(cuma, pazartesi, True) == [cuma, cumartesi, pazartesi]
+    assert is_gunleri(cuma, cuma, False) == [cuma]
+
+
+def test_yil_degisiminde_tatil() -> None:
+    ilk, son = date(2025, 12, 31), date(2026, 1, 2)
+    assert is_gunleri(ilk, son, False) == [ilk, son]
+
+
+def test_tam_gun_tatiller_her_iki_ayarda_da_haric() -> None:
+    tatiller = resmi_tatiller(2026)
+    assert "Demokrasi" in tatiller[date(2026, 7, 15)]
+    assert "Zafer" in tatiller[date(2026, 8, 30)]
+    for gun in (date(2026, 7, 15), date(2026, 5, 30), date(2026, 10, 29)):
+        assert is_gunleri(gun, gun, True) == []
+        assert is_gunleri(gun, gun, True, yarim_gun_sayilir=True) == []
+
+
+@pytest.mark.parametrize("gun", [date(2026, 3, 19), date(2026, 5, 26), date(2026, 10, 28)])
+def test_yarim_gun_ayri_sayilir(gun: date) -> None:
+    assert gun not in resmi_tatiller(gun.year)
+    assert is_gunleri(gun, gun, False) == []
+    assert is_gunleri(gun, gun, False, yarim_gun_sayilir=True) == [gun]
+
+
+def test_yarim_gun_kategorisi_eksikse_arife_bayramdan_turetilir(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Takvim(dict[date, str]):
+        supported_categories = (holidays.PUBLIC,)
+
+    arife, bayram = date(2031, 6, 4), date(2031, 6, 5)
+    monkeypatch.setattr(takvim, "_tatiller", takvim._tatiller.__wrapped__)
+    monkeypatch.setattr(holidays, "TR", lambda **kwargs: Takvim({bayram: "Kurban Bayramı"}))
+    assert is_gunleri(arife, bayram, True) == []
+    assert is_gunleri(arife, bayram, True, yarim_gun_sayilir=True) == [arife]

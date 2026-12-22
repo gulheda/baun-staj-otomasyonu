@@ -71,18 +71,14 @@ def tarih_coz(deger: str | None) -> TarihSonucu:
             return TarihSonucu(hata="Ay adı Türkçe bir takvim ayı olmalıdır.")
 
     if len(yil) == 3:
-        return TarihSonucu(hata="Yıl dört haneli yazılmalıdır.")
+        return TarihSonucu(hata="Yıl iki veya dört haneli yazılmalıdır.")
 
-    iki_haneli = len(yil) == 2
-    # 2000–2099, iki haneli her yıl için takvimde mümkün olan günleri kapsar.
-    takvim_yili = 2000 + int(yil) if iki_haneli else int(yil)
+    takvim_yili = 2000 + int(yil) if len(yil) == 2 else int(yil)
     try:
         tarih = date(takvim_yili, ay_numarasi, int(gun))
     except ValueError:
         return TarihSonucu(hata="Yazılan tarih takvimde yok.")
 
-    if iki_haneli:
-        return TarihSonucu(belirsiz=True)
     return TarihSonucu(tarih=tarih)
 
 
