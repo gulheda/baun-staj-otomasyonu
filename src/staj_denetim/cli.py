@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from staj_denetim.alanlar import Ek1Alanlari
 from staj_denetim.ayarlar import Ayarlar, GuvenlikHatasi
+from staj_denetim.degerlendirme import degerlendir, sablon_yaz
 from staj_denetim.hat import BelgeGirdisi, etiketten_denetle, toplu_denetle
 from staj_denetim.imza_kase import ImzaKaseOkumasi
 from staj_denetim.model_istemcisi import OpenAIUyumluIstemci
@@ -158,14 +159,58 @@ def _ciktilari_yaz(klasor: Path, belgeler: list[BelgeDenetimSonucu]) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     ayristirici = argparse.ArgumentParser(prog="staj-denetim")
-    alt_komutlar = ayristirici.add_subparsers(required=True)
+    alt_komutlar = ayristirici.add_subparsers(dest="komut", required=True)
     denetle = alt_komutlar.add_parser("denetle", help="EK-1 belgelerini denetle.")
     denetle.add_argument("girdi", type=Path, metavar="PDF_VEYA_KLASÖR")
     denetle.add_argument("--yukleme-tarihleri", type=Path, metavar="CSV")
     denetle.add_argument("--cikti", type=Path, required=True, metavar="KLASÖR")
     denetle.add_argument("--bugun", metavar="YYYY-AA-GG")
     denetle.add_argument("--alan-kaynagi", choices=("model", "etiket"), default="model")
+    sablon = alt_komutlar.add_parser("sablon", help="Boş uye1.csv ve uye2.csv dosyalarını üret.")
+    sablon.add_argument(
+        "--belgeler",
+        required=True,
+        nargs="+",
+        metavar="KİMLİK",
+        help="Boşluk veya virgülle ayrılmış belge kimlikleri.",
+    )
+    sablon.add_argument("--cikti", type=Path, default=Path("."), metavar="KLASÖR")
+    analiz = alt_komutlar.add_parser(
+        "degerlendir", help="Sistemi komisyon uzlaşısıyla karşılaştır."
+    )
+    for ad in ("uye1", "uye2", "sonuclar"):
+        analiz.add_argument(f"--{ad}", type=Path, required=True, metavar="CSV")
+    analiz.add_argument("--cikti", type=Path, required=True, metavar="KLASÖR")
+    analiz.add_argument("--bootstrap", type=int, default=2000, help="Tekrar sayısı (2000).")
+    analiz.add_argument("--seed", type=int, default=42, help="Bootstrap tohumu (42).")
     secenekler = ayristirici.parse_args(argv)
+    if secenekler.komut == "sablon":
+        try:
+            belgeler = [
+                _belge_kimligi(ad.strip()) for grup in secenekler.belgeler for ad in grup.split(",")
+            ]
+            sablon_yaz(belgeler, secenekler.cikti)
+            print(f"{len(belgeler)} belge için uye1.csv ve uye2.csv oluşturuldu.")
+        except (OSError, ValueError, csv.Error) as hata:
+            sablon.error(str(hata))
+        return
+    if secenekler.komut == "degerlendir":
+        try:
+            yollar = secenekler.uye1, secenekler.uye2, secenekler.sonuclar
+            _sentetik_girdileri_dogrula(*yollar)
+            ozet = degerlendir(
+                *yollar, secenekler.cikti, tekrar=secenekler.bootstrap, seed=secenekler.seed
+            )
+            print(
+                f"Belge={ozet['belge_sayisi']}, kapsam dışı={ozet['kapsam_disi']}, "
+                f"uzlaşılan={ozet['n']}, uzlaşılmayan={ozet['uzlasilmayan']}, "
+                f"kapsama={ozet['kapsama']}, doğruluk={ozet['dogruluk']}, "
+                f"katı doğruluk={ozet['kati_dogruluk']}"
+            )
+        except (OSError, ValueError, GuvenlikHatasi, csv.Error) as hata:
+            analiz.error(str(hata))
+        return
+
     etiket_kipi = secenekler.alan_kaynagi == "etiket"
     if not etiket_kipi and secenekler.yukleme_tarihleri is None:
         denetle.error("model kipinde --yukleme-tarihleri zorunludur.")
