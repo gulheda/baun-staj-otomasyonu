@@ -38,6 +38,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-12 (18.12.2026) Madde 18, yetkili kaşesindeki dahili numara.** Kaşe zorunludur, ama yetkili kaşesindeki numara kaşe istisnası için yeterli değildir. Yetkili telefonu alanı boşsa ve yetkili kaşesinde yalnızca dahili numara varsa madde 18 YANLIŞ olur. Firma telefonunun geçerli olması bu sonucu değiştirmez. *Kullanıcının ifadesi:* "b için kaşe zorunlu, kaşe istisnası yok."
 
+**K-13 (22.12.2026) Madde 18, birden fazla numara.** Yetkili telefonu alanında birden fazla numara varsa birinin geçerli olması yeterli değildir: yazılan numaraların **hepsi** geçerli olmalıdır. Dahili numara, K-12 ve madde 18'e göre yalnızca formda ya da firma kaşesinde geçerli bir firma telefonu varsa geçerli sayılır. Bu kural madde 7'den farklıdır; madde 7'de en az bir geçerli numara yeterlidir. *Kullanıcının ifadesi:* "yeterli sayılmasın."
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -45,7 +47,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 **K-A7 İki haneli yıl.** Tarih "03.08.26" biçiminde yazılmışsa ne olacak? Kural belgesi bu durumu tanımlamıyor. Şimdilik sistem BELİRSİZ diyor. *Öneri:* Doğru sayılsın ve yıl 20YY olarak yorumlansın.
 
 **K-A8 Yetkili telefonu (madde 18) belirsizlikleri.**
-- (a) Alana birden fazla numara yazılmışsa ne yapılır? *Öneri:* Madde 7'deki gibi en az birinin geçerli olması yeterli sayılsın.
+- (a) Karara bağlandı, bkz. K-13.
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
 
