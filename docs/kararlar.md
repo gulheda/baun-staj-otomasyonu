@@ -40,11 +40,13 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-13 (22.12.2026) Madde 18, birden fazla numara.** Yetkili telefonu alanında birden fazla numara varsa birinin geçerli olması yeterli değildir: yazılan numaraların **hepsi** geçerli olmalıdır. Dahili numara, K-12 ve madde 18'e göre yalnızca formda ya da firma kaşesinde geçerli bir firma telefonu varsa geçerli sayılır. Bu kural madde 7'den farklıdır; madde 7'de en az bir geçerli numara yeterlidir. *Kullanıcının ifadesi:* "yeterli sayılmasın."
 
+**K-14 (22.12.2026) İki haneli yıl.** "03.08.26" gibi iki haneli bir yıl 20YY olarak yorumlanır (26 → 2026). Tarih biçimi doğru sayılır. *Kullanıcının ifadesi:* "iki haneli yıl 2026 sayılsın."
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
-**K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
+**K-A9 Yarım günler.** Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra tatildir. Madde 26'daki iş günü hesabında bu günler nasıl sayılacak? HTML'deki takvim tablosu 28 Ekim'i (yarım gün) bayramlar arasında gösteriyor. *Öneri:* Yarım gün iş günü sayılmasın; tam tatil gibi işlem görsün. Bu, yalnızca ekime uzayan stajlarda sonucu etkiler. Kod bunu bir ayarla tutar (`yarim_gun_sayilir=False`).
 
-**K-A7 İki haneli yıl.** Tarih "03.08.26" biçiminde yazılmışsa ne olacak? Kural belgesi bu durumu tanımlamıyor. Şimdilik sistem BELİRSİZ diyor. *Öneri:* Doğru sayılsın ve yıl 20YY olarak yorumlansın.
+**K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
 
 **K-A8 Yetkili telefonu (madde 18) belirsizlikleri.**
 - (a) Karara bağlandı, bkz. K-13.
