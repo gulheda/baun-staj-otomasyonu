@@ -46,6 +46,12 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-16 (22.12.2026) Kabul edilen mühendislik alanları.** Yalnızca **Bilgisayar** ve **Yazılım** mühendisliği kabul edilir. Madde 10'da formda belirtilen alanlardan en az biri bu ikisinden biri olmalıdır. Başka bir alan (Elektronik, Makine vb.) tek başına yeterli değildir. Kısaltmalar eş anlamlı sayılır: "Bilg. Müh.", "Bilgisayar Mühendisi", "Yazılım Mühendisi". *Kullanıcının ifadesi:* "bilgisayar ya da yazılım sadece." (K-A5 ve K-A6 bu kararla kapandı.)
 
+**K-17 (22.12.2026) Aşama 2 ertelendi.** Web'in ilk sürümünde EK-2, defter, sicil fişi ve zorunluluk belgesi yalnızca yüklenir ve elle incelenir. Bu belgelerin otomatik kontrolleri web çalıştıktan sonra eklenir.
+
+**K-18 (22.12.2026) Giriş yöntemi.** İlk sürümde e-posta ve şifreyle giriş yapılır. Üniversite Microsoft hesabıyla giriş (SSO) ve çevrim içi Excel'e Graph ile "Aktar" W-08'de eklenir. Bunun için bilgi işleme uygulama kaydı başvurusu şimdiden yapılır (kullanıcı yapar).
+
+**K-19 (22.12.2026) Sunucu.** Geliştirme kullanıcının Mac'inde yapılır. Sunucu kararı W-06'dan önce verilir.
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -54,10 +60,3 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - (a) Karara bağlandı, bkz. K-13.
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
-
-**K-A10 Aşama 2 atlanıyor mu?** Web sistemine G-10'dan sonra geçiliyor. EK-2, defter, sicil fişi ve zorunluluk belgesi için otomatik kontrol (Aşama 2) henüz yazılmadı. *Öneri:* Web'in ilk sürümünde bu belgeler yalnızca yüklenip elle incelensin. Otomatik kontroller web çalıştıktan sonra eklensin.
-
-**K-A11 Giriş yöntemi.** Üniversite Microsoft hesabıyla giriş (SSO), bilgi işlemin uygulama kaydı yapmasını gerektirir. Çevrim içi Excel'e "Aktar" da buna bağlıdır. *Öneri:* İlk sürümde e-posta + şifre kullanılsın. Bilgi işleme şimdiden başvurulsun, SSO W-08'de eklensin.
-
-**K-A12 Sunucu.** Sistem nerede çalışacak: bölüm sunucusu, fakülte sunucusu ya da başka bir yer? Yerel model de aynı makinede mi olacak? *Öneri:* Geliştirme sizin Mac'inizde yapılsın, sunucu kararı W-06'dan önce verilsin.
-
