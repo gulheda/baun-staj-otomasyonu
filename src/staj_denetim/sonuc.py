@@ -26,9 +26,17 @@ class KuralSonucu(BaseModel):
     kanit: dict[str, Any] = Field(default_factory=dict)
 
 
+class DenetimIzi(BaseModel):
+    model_adi: str | None = None
+    sure_saniye: float = 0.0
+    ham_yanitlar: dict[str, str] = Field(default_factory=dict)
+    hata: str | None = None
+
+
 class BelgeDenetimSonucu(BaseModel):
     belge_kimligi: str
     sonuclar: list[KuralSonucu]
+    iz: DenetimIzi = Field(default_factory=DenetimIzi)
 
     def ozet(self) -> dict[str, int]:
         sayimlar = {karar.value: 0 for karar in Karar}
