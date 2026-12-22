@@ -24,6 +24,8 @@ if [[ -n "$soffice_yolu" ]]; then
     --headless --convert-to pdf --outdir "$gecici" "${belgeler[@]}"
   uv run python scripts/sentetik_uret.py --pdf-dizini "$gecici"
 elif [[ "$(uname -s)" == Darwin ]] && command -v osascript >/dev/null; then
+  # Word sandbox içinde çalışır; yalnız kendi kabına yazabilir.
+  gecici="$(mktemp -d "$HOME/Library/Containers/com.microsoft.Word/Data/staj-pdf.XXXXXXXX")"
   durum=0
   for belge in "${belgeler[@]}"; do
     ad="${belge##*/}"
@@ -31,18 +33,14 @@ elif [[ "$(uname -s)" == Darwin ]] && command -v osascript >/dev/null; then
 on run argv
     set p to item 1 of argv
     set cikti to item 2 of argv
-    -- Word'de kaydetme ve kapatma için open komutunun döndürdüğü belgeyi kullan.
+    -- open bir şey döndürmüyor; active document üzerinden çalış, close "document" nesnesiyle olmalı.
     tell application "Microsoft Word"
-        set doc to open file name (POSIX file p as text)
+        open (POSIX file p)
+        delay 1
+        save as active document file name cikti file format format PDF
         try
-            save as doc file name (POSIX file cikti as text) file format format PDF
-        on error errorMessage number errorNumber
-            try
-                close doc saving no
-            end try
-            error errorMessage number errorNumber
+            close (document 1) saving no
         end try
-        close doc saving no
     end tell
 end run
 APPLESCRIPT
