@@ -36,7 +36,8 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-01 | Django iskeleti, roller, giriş, Basvuru durum makinesi, geçmiş | codex astra | G-10 | ✅ |
 | W-02 | Öğrenci başvurusu ve belge yükleme | codex | W-01 | ✅ |
 | W-03 | Otomatik ön kontrol (arka plan işi, belge_denetle) | codex | W-02 | 🔄 |
-| W-04 | Komisyon paneli | codex | W-03 | ⬜ |
+| W-10 | K-22: EK-1 web formu, anlık kural denetimi, PDF üretimi, imzalı nüsha | codex astra | W-03 | ⬜ |
+| W-04 | Komisyon paneli (hoca imza/kaşe kontrolü dahil) | codex | W-03 | ⬜ |
 | W-05 | Staj bürosuna toplu gönderim | codex | W-04 | ⬜ |
 | W-06 | Staj sonu: defter, sicil fişi, Aktar | codex | W-05 | ⬜ |
 | W-07 | E-posta bildirimleri | codex | W-03 | ⬜ |

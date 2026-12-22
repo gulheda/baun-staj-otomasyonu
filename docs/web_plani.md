@@ -20,13 +20,17 @@ TASLAK → ON_KONTROLDE → DUZELTME_BEKLIYOR ⇄ INCELEMEDE → ONAYLANDI → B
   → TAMAMLANDI → AKTARILDI
 ```
 
+## K-22 değişikliği (22.12.2026)
+EK-1 artık web formuyla doldurulur; sistem PDF üretir, öğrenci imzalı/kaşeli nüshayı taratıp yükler, imza-kaşeyi hoca gözle kontrol eder. Bilgi maddeleri formda kesin denetlenir. W-10 bu akışı kurar; W-03'teki model tabanlı ön kontrol web akışında varsayılan olarak kapalıdır.
+
 ## Görevler (MVP sırası)
 | Görev | İş | Bağımlı |
 |---|---|---|
 | W-01 | Django iskeleti, roller (öğrenci, komisyon üyesi, yönetici), giriş (geliştirmede e-posta + şifre), `Basvuru` modeli ve durum makinesi, geçmiş kaydı | G-10 |
 | W-02 | Öğrenci başvurusu: bilgiler, belge yükleme (EK-1 PDF, Excel, isteğe bağlı EK-2), dosya tipi/boyut kontrolü, aydınlatma metni "okudum" (açık rıza değil, kanuni yükümlülük dayanağı; araştırma raporu) | W-01 |
 | W-03 | Otomatik ön kontrol: yükleme sonrası arka plan işi, `belge_denetle`, madde bazında öğrenci mesajları (Gönderimi durdur / Yeniden tara / Uyarı / Kuralı karşılıyor), "imza var" itirazı | W-02 |
-| W-04 | Komisyon paneli: liste ve filtre, PDF ile denetim sonuçları yan yana, onayla / not ile düzeltme iste, geçmiş | W-03 |
+| W-10 | **K-22:** EK-1 web formu, anlık kural denetimi, şablondan PDF üretimi, imzalı nüsha yükleme | W-03 |
+| W-04 | Komisyon paneli (imza/kaşe/onay tarihi için hoca kontrol listesi dahil): liste ve filtre, PDF ile denetim sonuçları yan yana, onayla / not ile düzeltme iste, geçmiş | W-03 |
 | W-05 | Staj bürosuna toplu gönderim: seçme, birleşik Excel, e-posta (adres ayarlardan); kabul belgesinin geri yüklenmesi | W-04 |
 | W-06 | Staj sonu: defter yükleme, sayfa bazında ret, sicil fişi taraması, onay, "Aktar" (önce Excel indirme) | W-05 |
 | W-07 | E-posta bildirimleri: her durum değişiminde | W-03 |
