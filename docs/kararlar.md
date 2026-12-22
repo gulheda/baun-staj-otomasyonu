@@ -55,3 +55,9 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
 
+**K-A10 Aşama 2 atlanıyor mu?** Web sistemine G-10'dan sonra geçiliyor. EK-2, defter, sicil fişi ve zorunluluk belgesi için otomatik kontrol (Aşama 2) henüz yazılmadı. *Öneri:* Web'in ilk sürümünde bu belgeler yalnızca yüklenip elle incelensin. Otomatik kontroller web çalıştıktan sonra eklensin.
+
+**K-A11 Giriş yöntemi.** Üniversite Microsoft hesabıyla giriş (SSO), bilgi işlemin uygulama kaydı yapmasını gerektirir. Çevrim içi Excel'e "Aktar" da buna bağlıdır. *Öneri:* İlk sürümde e-posta + şifre kullanılsın. Bilgi işleme şimdiden başvurulsun, SSO W-08'de eklensin.
+
+**K-A12 Sunucu.** Sistem nerede çalışacak: bölüm sunucusu, fakülte sunucusu ya da başka bir yer? Yerel model de aynı makinede mi olacak? *Öneri:* Geliştirme sizin Mac'inizde yapılsın, sunucu kararı W-06'dan önce verilsin.
+
