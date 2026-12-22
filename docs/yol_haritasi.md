@@ -19,7 +19,7 @@ Bu aşamada şunlar kuruldu: depo, AGENTS.md ve CLAUDE.md, ajan, inceleme ve bir
 | G-07 | Sentetik EK-1 üretici: şablondan doğru/yanlış etiketli varyantlar | gemini | G-01 | — | ✅ |
 | G-08 | Denetim hattı ve CLI: belge → alanlar → 25 karar → JSON/CSV | codex sol | G-02..G-06 | — | ✅ |
 | G-09 | Değerlendirme: iki komisyon üyesi ve sistem, uzlaşı filtresi, madde bazında metrikler, kappa, makale tabloları | codex astra | G-08 | — | ✅ |
-| G-10 | Yerel pilot kılavuzu: Qwen3-VL-8B ile vLLM/Ollama kurulumu ve gerçek veride çalıştırma (kullanıcı yerelde yapar) | gemini | G-08 | — | 🔄 |
+| G-10 | Yerel pilot kılavuzu: Qwen3-VL-8B ile vLLM/Ollama kurulumu ve gerçek veride çalıştırma (kullanıcı yerelde yapar) | gemini | G-08 | — | ✅ |
 
 Paralel yürütülebilecek gruplar: {G-00, G-01}, ardından {G-02, G-05, G-06, G-07}, ardından {G-03, G-04}, en son G-08, G-09 ve G-10.
 
@@ -33,7 +33,7 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 
 | Görev | İş | Ajan | Bağımlı | Durum |
 |---|---|---|---|---|
-| W-01 | Django iskeleti, roller, giriş, Basvuru durum makinesi, geçmiş | codex astra | G-10 | ⬜ |
+| W-01 | Django iskeleti, roller, giriş, Basvuru durum makinesi, geçmiş | codex astra | G-10 | 🔄 |
 | W-02 | Öğrenci başvurusu ve belge yükleme | codex | W-01 | ⬜ |
 | W-03 | Otomatik ön kontrol (arka plan işi, belge_denetle) | codex | W-02 | ⬜ |
 | W-04 | Komisyon paneli | codex | W-03 | ⬜ |
