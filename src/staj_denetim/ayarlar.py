@@ -1,10 +1,10 @@
 from ipaddress import ip_address, ip_network
 from os import environ
 from pathlib import Path
-from typing import Any, Self
+from typing import Any
 
 import httpx
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 _IZINLI_AGLAR = tuple(
     ip_network(ag)
@@ -27,7 +27,7 @@ def sentetik_yollari_dogrula(*yollar: Path | None) -> None:
             )
 
 
-def model_adresini_dogrula(adres: str) -> bool:
+def model_adresini_dogrula(adres: str, *, sentetik_moda_izin_ver: bool = True) -> bool:
     """Model adresini doğrular ve sentetik modun etkin olup olmadığını döndürür."""
     try:
         url = httpx.URL(adres)
@@ -38,7 +38,7 @@ def model_adresini_dogrula(adres: str) -> bool:
         raise GuvenlikHatasi("Model adresi geçerli bir HTTP veya HTTPS adresi olmalıdır.")
 
     sentetik_mod = environ.get("STAJ_SENTETIK_MOD") == "1"
-    if sentetik_mod or _izinli_host(host):
+    if (sentetik_mod and sentetik_moda_izin_ver) or _izinli_host(host):
         return sentetik_mod
     raise GuvenlikHatasi(f"Model sunucusuna izin verilmiyor ({host}).")
 
@@ -57,7 +57,7 @@ def _izinli_host(host: str) -> bool:
 
 
 class Ayarlar(BaseModel):
-    model_url: str = "http://localhost:8000"
+    model_url: str = Field(default="http://localhost:8000", validate_default=True)
     model_adi: str = Field(min_length=1)
     zaman_asimi: float = Field(gt=0, allow_inf_nan=False)
 
@@ -79,7 +79,8 @@ class Ayarlar(BaseModel):
         }
         return ortam_degerleri | degerler
 
-    @model_validator(mode="after")
-    def adresi_dogrula(self) -> Self:
-        model_adresini_dogrula(self.model_url)
-        return self
+    @field_validator("model_url")
+    @classmethod
+    def adresi_dogrula(cls, adres: str) -> str:
+        model_adresini_dogrula(adres)
+        return adres

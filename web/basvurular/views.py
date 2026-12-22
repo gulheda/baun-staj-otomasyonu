@@ -13,8 +13,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .forms import BasvuruFormu, BelgeFormu, GonderimFormu
-from .models import Basvuru, Belge, BelgeErisimKaydi, Kullanici
+from .forms import BasvuruFormu, BelgeFormu, GonderimFormu, ItirazFormu
+from .models import Basvuru, Belge, BelgeErisimKaydi, DenetimIsi, Itiraz, Kullanici, MaddeSonucu
 
 
 def _rol_sayfasi(kullanici: Kullanici) -> str:
@@ -121,19 +121,34 @@ def _ayrintiyi_goster(
     *,
     belge_formu: BelgeFormu | None = None,
     gonderim_formu: GonderimFormu | None = None,
+    itiraz_formu: ItirazFormu | None = None,
     durum_kodu: int = 200,
 ) -> HttpResponse:
+    belgeler = basvuru.belgeler.filter(etkin=True)
+    ek1 = next((belge for belge in belgeler if belge.tur == Belge.Tur.EK1_PDF), None)
+    son_is = ek1.denetim_isleri.order_by("-pk").first() if ek1 else None
+    on_kontrolde = basvuru.durum == Basvuru.Durum.ON_KONTROLDE
+    denetim_hatasi = on_kontrolde and son_is is not None and son_is.durum == DenetimIsi.Durum.HATA
+    maddeler = ()
+    if not on_kontrolde and son_is is not None and son_is.durum == DenetimIsi.Durum.BITTI:
+        maddeler = son_is.sonuc.maddeler.select_related("itiraz")
     return render(
         request,
         "basvurular/ayrinti.html",
         {
             "basvuru": basvuru,
-            "belgeler": basvuru.belgeler.filter(etkin=True),
+            "belgeler": belgeler,
             "duzenlenebilir": (
                 basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
             ),
             "belge_formu": belge_formu if belge_formu is not None else BelgeFormu(),
             "gonderim_formu": gonderim_formu if gonderim_formu is not None else GonderimFormu(),
+            "itiraz_hatalari": itiraz_formu.errors if itiraz_formu is not None else None,
+            "itiraz_edebilir": request.user.pk == basvuru.ogrenci_id
+            and request.user.rol == Kullanici.Rol.OGRENCI,
+            "denetim_suruyor": on_kontrolde and not denetim_hatasi,
+            "denetim_hatasi": denetim_hatasi,
+            "maddeler": maddeler,
             "liste": _rol_sayfasi(request.user),
         },
         status=durum_kodu,
@@ -141,6 +156,7 @@ def _ayrintiyi_goster(
 
 
 @login_required
+@never_cache
 @require_safe
 def basvuru_ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     basvuru = get_object_or_404(_gorulebilen_basvurular(request.user), pk=basvuru_id)
@@ -152,6 +168,7 @@ def basvuru_ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     form = BelgeFormu(request.POST, request.FILES)
     belge = None
+    kayit_yolu = None
     try:
         with transaction.atomic():
             basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
@@ -170,12 +187,17 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     sha256=ozet.hexdigest(),
                     yukleyen=request.user,
                 )
-                belge.dosya.save(dosya.name, dosya, save=False)
+                alan = belge.dosya.field
+                depo = belge.dosya.storage
+                hedef = alan.generate_filename(belge, dosya.name)
+                kayit_yolu = depo.get_available_name(hedef, max_length=alan.max_length)
+                kayit_yolu = depo.save(kayit_yolu, dosya, max_length=alan.max_length)
+                belge.dosya = kayit_yolu
                 basvuru.belgeler.filter(tur=tur, etkin=True).update(etkin=False)
                 belge.save()
     except Exception:
-        if belge is not None and belge.dosya:
-            belge.dosya.delete(save=False)
+        if kayit_yolu is not None:
+            depo.delete(kayit_yolu)
         raise
     if belge is not None:
         return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
@@ -204,6 +226,25 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             basvuru.save(update_fields=["aydinlatma_okuma_zamani"])
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, gonderim_formu=form, durum_kodu=400)
+
+
+@login_required
+@require_POST
+def itiraz_birak(request: HttpRequest, basvuru_id: int, madde_id: int) -> HttpResponse:
+    basvuru = get_object_or_404(_ogrenci_basvurulari(request.user), pk=basvuru_id)
+    madde = get_object_or_404(MaddeSonucu, pk=madde_id, sonuc__belge__basvuru=basvuru)
+    if not madde.itiraz_edilebilir:
+        raise PermissionDenied("Bu madde sonucuna itiraz bırakılamaz.")
+
+    form = ItirazFormu(request.POST)
+    if form.is_valid():
+        _, olusturuldu = Itiraz.objects.get_or_create(
+            madde_sonucu=madde, defaults={"metin": form.cleaned_data["metin"]}
+        )
+        if olusturuldu:
+            return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+        form.add_error("metin", "Bu madde için zaten bir itiraz bıraktınız.")
+    return _ayrintiyi_goster(request, basvuru, itiraz_formu=form, durum_kodu=400)
 
 
 @login_required

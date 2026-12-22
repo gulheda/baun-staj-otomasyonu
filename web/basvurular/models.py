@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +20,8 @@ from django_fsm import (
 )
 from simple_history.models import HistoricalRecords
 from simple_history.signals import pre_create_historical_record
+
+from staj_denetim.sonuc import Karar, KararTuru
 
 
 class KullaniciYoneticisi(BaseUserManager):
@@ -249,6 +252,22 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
                 if not has_transition_perm(getattr(guncel, metod_adi), yapan):
                     raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
                 super().save(using=veritabani, update_fields=update_fields, **kwargs)
+                if metod_adi in {"gonder", "yeniden_gonder"}:
+                    belge_id = (
+                        self.belgeler.using(veritabani)
+                        .filter(etkin=True, tur=Belge.Tur.EK1_PDF)
+                        .values_list("pk", flat=True)
+                        .first()
+                    )
+                    if belge_id is not None:
+                        transaction.on_commit(
+                            partial(
+                                DenetimIsi.objects.using(veritabani).create,
+                                basvuru_id=self.pk,
+                                belge_id=belge_id,
+                            ),
+                            using=veritabani,
+                        )
         finally:
             del self._history_user, self._change_reason
         self._gecis = None
@@ -415,6 +434,100 @@ class BelgeErisimKaydi(models.Model):
 
     def __str__(self) -> str:
         return f"Belge {self.belge_id} · erişim {self.pk}"
+
+
+class DenetimIsi(models.Model):
+    class Durum(models.TextChoices):
+        BEKLIYOR = "BEKLIYOR", "Bekliyor"
+        CALISIYOR = "CALISIYOR", "Çalışıyor"
+        BITTI = "BITTI", "Bitti"
+        HATA = "HATA", "Hata"
+
+    basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT)
+    belge = models.ForeignKey(Belge, on_delete=models.PROTECT, related_name="denetim_isleri")
+    durum = models.CharField(max_length=9, choices=Durum.choices, default=Durum.BEKLIYOR)
+    deneme_sayisi = models.PositiveSmallIntegerField(default=0)
+    hata_metni = models.TextField(blank=True)
+    olusturma = models.DateTimeField(auto_now_add=True)
+    guncelleme = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "denetim işi"
+        verbose_name_plural = "denetim işleri"
+        indexes = [models.Index(fields=["durum", "id"], name="denetim_isi_durum_id")]
+
+    def __str__(self) -> str:
+        return f"Denetim işi {self.pk}"
+
+
+class DenetimSonucu(models.Model):
+    denetim_isi = models.OneToOneField(DenetimIsi, on_delete=models.PROTECT, related_name="sonuc")
+    belge = models.ForeignKey(Belge, on_delete=models.PROTECT)
+    olusturma = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "denetim sonucu"
+        verbose_name_plural = "denetim sonuçları"
+
+    def __str__(self) -> str:
+        return f"Denetim sonucu {self.pk}"
+
+
+class MaddeSonucu(models.Model):
+    class Etiket(Enum):
+        KARSILIYOR = "Kuralı karşılıyor"
+        DURDUR = "Gönderimi durdur"
+        UYARI = "Uyarı"
+        YENIDEN_TARA = "Yeniden tara"
+        KAPSAM_DISI = "Kapsam dışı"
+
+    sonuc = models.ForeignKey(DenetimSonucu, on_delete=models.PROTECT, related_name="maddeler")
+    madde = models.PositiveSmallIntegerField()
+    baslik = models.CharField(max_length=255)
+    karar = models.CharField(max_length=11, choices=[(k.value, k.value) for k in Karar])
+    karar_turu = models.CharField(max_length=9, choices=[(k.value, k.value) for k in KararTuru])
+    gerekce = models.TextField()
+    kanit = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "madde sonucu"
+        verbose_name_plural = "madde sonuçları"
+        ordering = ("madde",)
+        constraints = [
+            models.UniqueConstraint(fields=("sonuc", "madde"), name="sonuc_tek_madde")
+        ]
+
+    def __str__(self) -> str:
+        return f"Madde {self.madde} · sonuç {self.sonuc_id}"
+
+    @property
+    def etiket(self) -> Etiket:
+        if self.karar == Karar.YANLIS:
+            return self.Etiket.DURDUR if self.karar_turu == KararTuru.KURAL else self.Etiket.UYARI
+        return {
+            Karar.DOGRU: self.Etiket.KARSILIYOR,
+            Karar.BELIRSIZ: self.Etiket.YENIDEN_TARA,
+            Karar.KAPSAM_DISI: self.Etiket.KAPSAM_DISI,
+        }[self.karar]
+
+    @property
+    def itiraz_edilebilir(self) -> bool:
+        return self.madde in {19, 20, 22} and self.etiket is self.Etiket.UYARI
+
+
+class Itiraz(models.Model):
+    madde_sonucu = models.OneToOneField(
+        MaddeSonucu, on_delete=models.PROTECT, related_name="itiraz"
+    )
+    metin = models.CharField(max_length=500)
+    olusturma = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "itiraz"
+        verbose_name_plural = "itirazlar"
+
+    def __str__(self) -> str:
+        return f"İtiraz {self.pk}"
 
 
 @receiver(pre_create_historical_record, sender=Basvuru.history.model)

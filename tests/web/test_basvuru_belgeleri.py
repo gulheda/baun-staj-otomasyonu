@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 from basvurular.models import Basvuru, Belge, BelgeErisimKaydi, Kullanici, OtomatikIslem
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse
@@ -283,6 +284,29 @@ def test_basarisiz_yukleme_onceki_belgeyi_korur(
     assert eski_pdf.etkin
     assert basvuru.belgeler.count() == 2
     assert list(tmp_path.rglob("*.pdf")) == [Path(eski_pdf.dosya.path)]
+
+
+def test_depolama_yarida_kalirsa_yetim_dosya_silinir(
+    client: Client, basvuru: Basvuru, zorunlu_belgeler: tuple[Belge, Belge],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    eski_pdf, _ = zorunlu_belgeler
+    depo = eski_pdf.dosya.storage
+    asil_yaz = depo._save
+
+    def yarim_yaz(ad: str, dosya: ContentFile) -> str:
+        asil_yaz(ad, ContentFile(dosya.read(8)))
+        assert (tmp_path / ad).is_file()
+        raise OSError("Test yazma hatası")
+
+    monkeypatch.setattr(depo, "_save", yarim_yaz)
+    with pytest.raises(OSError, match="Test yazma hatası"):
+        _yukle(client, basvuru, Belge.Tur.EK1_PDF, "yeni.pdf", PDF + b" yeni")
+    eski_pdf.refresh_from_db()
+    assert eski_pdf.etkin
+    assert basvuru.belgeler.count() == 2
+    assert list(tmp_path.rglob("*.pdf")) == [Path(eski_pdf.dosya.path)]
+    assert Path(eski_pdf.dosya.path).read_bytes() == PDF
 
 
 def test_admin_belgeler_ve_erisim_kayitlari_salt_okunur(
