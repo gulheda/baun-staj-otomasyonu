@@ -8,11 +8,19 @@ from staj_denetim import cli
 from staj_denetim.degerlendirme import degerlendir
 
 type Girdiler = tuple[Path, Path, Path]
+MADDELER = (*range(23), 25, 26)
 
 
 def _csv(yol: Path) -> list[dict[str, str]]:
-    with yol.open(encoding="utf-8", newline="") as dosya:
+    with yol.open(encoding="utf-8-sig", newline="") as dosya:
         return list(csv.DictReader(dosya))
+
+
+def _yaz(yol: Path, satirlar: list[dict[str, str]]) -> None:
+    with yol.open("w", encoding="utf-8", newline="") as dosya:
+        yazici = csv.DictWriter(dosya, fieldnames=list(satirlar[0]))
+        yazici.writeheader()
+        yazici.writerows(satirlar)
 
 
 @pytest.fixture
@@ -23,8 +31,13 @@ def girdiler(tmp_path: Path) -> Girdiler:
         (0, "Belge", "MODEL", ("DDD", "DDD", "DDD")),
         (1, "Numara", "KURAL", ("YYY", "DDY", "YDD")),
         (2, "Ad & soyad", "KURAL", ("DDD", "YYD", "YYY")),
+        (3, "Kimlik", "KURAL", ("DDD", "YYD", "DDD")),
         (19, "Kaşe_1 | %", "MODEL_PDF", ("YYB", "DDD", "YYD")),
     ]
+    for m in MADDELER:
+        if m not in (0, 1, 2, 3, 19):
+            tur = "MODEL" if m in (9, 10, 25) else "MODEL_PDF" if m in (20, 22) else "KURAL"
+            ornek.append((m, f"Madde {m}", tur, ("DDD", "DDD", "DDD")))
     bir, iki, sistem = (tmp_path / ad for ad in ("uye1.csv", "uye2.csv", "sonuclar.csv"))
     uyeler: list[list[str]] = [[], []]
     with sistem.open("w", encoding="utf-8", newline="") as dosya:
@@ -45,54 +58,46 @@ def test_elle_hesaplanan_genel_olcutler(girdiler: Girdiler, tmp_path: Path) -> N
     cikti = tmp_path / "rapor"
     sonuc = degerlendir(*girdiler, cikti)
     assert sonuc == json.loads((cikti / "genel.json").read_text(encoding="utf-8"))
-    # Üyelerin YANLIS sayıları 6 ve 5, beklenen uyum 1/2.
-    # Sistemin beklenen uyumu kesin kararlarda 54/100, katı değerlendirmede 63/121.
+    # Üyeler için beklenen uyum (7×6 + 68×69)/75².
+    # Kapsanan kararlarda beklenen uyum (5×3 + 68×70)/73².
     assert sonuc == {
         "belge_sayisi": 3,
         "kapsam_disi": 0,
         "bootstrap_tekrar": 2000,
         "seed": 42,
-        "uye_n": 12,
-        "uye_uyum_yuzdesi": 100 * 11 / 12,
-        "uye_kappa": 5 / 6,
+        "uye_n": 75,
+        "uye_uyum_yuzdesi": 100 * 74 / 75,
+        "uye_kappa": 816 / 891,
         "uye_kappa_nedeni": "",
         "uzlasilmayan": 1,
-        "n": 11,
-        "kararli_n": 10,
+        "n": 74,
+        "kararli_n": 73,
         "belirsiz": 1,
-        "kapsama": 10 / 11,
+        "kapsama": 73 / 74,
         "tp": 2,
-        "fn": 2,
+        "fn": 3,
         "fp": 1,
-        "tn": 5,
-        "dogruluk": 7 / 10,
+        "tn": 67,
+        "dogruluk": 69 / 73,
         "precision": 2 / 3,
-        "recall": 2 / 4,
-        "f1": 4 / 7,
-        "kappa": 8 / 23,
-        "kappa_nedeni": "",
-        "ga95_alt": 1 / 2,
+        "recall": 2 / 5,
+        "f1": 4 / 8,
+        "kapsanan_kappa": 262 / 554,
+        "kapsanan_kappa_nedeni": "",
+        "ga95_alt": pytest.approx(22 / 25),
         "ga95_ust": 1,
-        "kati_tp": 2,
-        "kati_fn": 3,
-        "kati_fp": 1,
-        "kati_tn": 5,
-        "kati_dogruluk": 7 / 11,
-        "kati_precision": 2 / 3,
-        "kati_recall": 2 / 5,
-        "kati_f1": 1 / 2,
-        "kati_kappa": 7 / 29,
-        "kati_kappa_nedeni": "",
-        "kati_ga95_alt": 1 / 2,
-        "kati_ga95_ust": 3 / 4,
+        "kati_dogruluk": 69 / 74,
+        "kati_ga95_alt": pytest.approx(22 / 25),
+        "kati_ga95_ust": pytest.approx(24 / 25),
     }
 
 
 def test_uzlasma_maddeye_ozel_ve_turler_birlesik(girdiler: Girdiler, tmp_path: Path) -> None:
     degerlendir(*girdiler, tmp_path, tekrar=200)
-    belge, no, ad, kase = _csv(tmp_path / "madde_bazinda.csv")
-    assert [s["madde"] for s in (belge, no, ad, kase)] == ["0", "1", "2", "19"]
-    for onek in ("uye_", "", "kati_"):
+    maddeler = _csv(tmp_path / "madde_bazinda.csv")
+    assert tuple(int(s["madde"]) for s in maddeler) == MADDELER
+    belge, no, ad, kase = (maddeler[m] for m in (0, 1, 2, 19))
+    for onek in ("uye_", "kapsanan_"):
         assert belge[onek + "kappa"] == "tanımsız"
         assert "Tek sınıf" in belge[onek + "kappa_nedeni"]
     assert [s["n"] for s in (belge, no, ad, kase)] == ["3", "2", "3", "3"]
@@ -100,59 +105,94 @@ def test_uzlasma_maddeye_ozel_ve_turler_birlesik(girdiler: Girdiler, tmp_path: P
     assert float(no["uye_kappa"]) == 2 / 5
     assert float(no["dogruluk"]) == 1 / 2
     assert float(ad["f1"]) == 2 / 3
-    assert float(ad["kappa"]) == 2 / 5
+    assert float(ad["kapsanan_kappa"]) == 2 / 5
     assert float(kase["kapsama"]) == 2 / 3
     assert float(kase["dogruluk"]) == 1 / 2
     assert float(kase["kati_dogruluk"]) == 1 / 3
     turler = {s["karar_turu"]: s for s in _csv(tmp_path / "tur_bazinda.csv")}
-    assert turler["MODEL_PDF"] == {k: v for k, v in kase.items() if k not in ("madde", "baslik")}
-    assert turler["MODEL"]["n"] == "3"
+    assert float(turler["MODEL_PDF"]["dogruluk"]) == 7 / 8
+    assert float(turler["MODEL_PDF"]["kati_dogruluk"]) == 7 / 9
+    assert turler["MODEL"]["n"] == "12"
     kural = turler["KURAL"]
-    assert [int(kural[k]) for k in ("n", "tp", "fn", "fp", "tn")] == [5, 2, 1, 1, 1]
-    assert float(kural["dogruluk"]) == 3 / 5
-    assert float(kural["f1"]) == 2 / 3
-    assert float(kural["kappa"]) == 1 / 6
+    assert [int(kural[k]) for k in ("n", "tp", "fn", "fp", "tn")] == [53, 2, 2, 1, 48]
+    assert float(kural["dogruluk"]) == 50 / 53
+    assert float(kural["f1"]) == 4 / 7
+    assert float(kural["kapsanan_kappa"]) == 188 / 347
+    for satir in (kase, kural):
+        assert {k for k in satir if k.startswith("kati_")} == {
+            "kati_dogruluk",
+            "kati_ga95_alt",
+            "kati_ga95_ust",
+        }
+
+
+def test_madde_ve_tur_precision_recall_ve_guven_araligi(
+    girdiler: Girdiler, tmp_path: Path
+) -> None:
+    degerlendir(*girdiler, tmp_path, tekrar=2, seed=42)
+    maddeler = _csv(tmp_path / "madde_bazinda.csv")
+    turler = {s["karar_turu"]: s for s in _csv(tmp_path / "tur_bazinda.csv")}
+    ad, kural = maddeler[2], turler["KURAL"]
+    # Tohum 42 ile BAA ve ACC seçilir. Madde 2 isabetleri A, B, C için 1, 0, 1.
+    # KURAL isabetleri 18/18, 15/18, 17/17. İki örneğin doğruluğu 51/54 ve 52/52.
+    assert float(ad["precision"]) == 1
+    assert float(ad["recall"]) == 1 / 2
+    assert float(ad["ga95_alt"]) == pytest.approx(2 / 3 + 0.025 / 3)
+    assert float(ad["ga95_ust"]) == pytest.approx(1 - 0.025 / 3)
+    assert float(kural["precision"]) == 2 / 3
+    assert float(kural["recall"]) == 2 / 4
+    assert float(kural["ga95_alt"]) == pytest.approx(51 / 54 + 0.025 * 3 / 54)
+    assert float(kural["ga95_ust"]) == pytest.approx(1 - 0.025 * 3 / 54)
+    # A/19 belirsiz. Katı doğruluk BAA ve ACC için maddede 1/3 ve 0, türde 7/9 ve 6/9.
+    kase, pdf = maddeler[19], turler["MODEL_PDF"]
+    assert float(kase["kati_ga95_alt"]) == pytest.approx(0.025 / 3)
+    assert float(kase["kati_ga95_ust"]) == pytest.approx(0.975 / 3)
+    assert float(pdf["kati_ga95_alt"]) == pytest.approx(6 / 9 + 0.025 / 9)
+    assert float(pdf["kati_ga95_ust"]) == pytest.approx(7 / 9 - 0.025 / 9)
 
 
 def test_kapsam_disi_tum_belgeyi_iki_uyumdan_da_cikarir(girdiler: Girdiler, tmp_path: Path) -> None:
     beklenen = degerlendir(*girdiler, tmp_path, tekrar=10)
-    with girdiler[2].open("a", encoding="utf-8") as dosya:
-        dosya.write("X,1,Numara,YANLIS,KURAL,-\nX,2,Ad & soyad,KAPSAM_DISI,KURAL,-\n")
-        dosya.write("X,0,Belge,KAPSAM_DISI,MODEL,-\n")
-    for yol in girdiler[:2]:
-        with yol.open("a", encoding="utf-8") as dosya:
-            dosya.write("X,0,DOGRU\nX,1,DOGRU\nX,2,\n")
+    for yol in girdiler:
+        satirlar = _csv(yol)
+        ek = [{**s, "belge": "X"} for s in satirlar if s["belge"] == "A"]
+        for s in ek:
+            if yol == girdiler[2] and s["madde"] == "0":
+                s["karar"] = "KAPSAM_DISI"
+            elif yol != girdiler[2]:
+                s["karar"] = ""
+        _yaz(yol, satirlar + ek)
     assert degerlendir(*girdiler, tmp_path, tekrar=10) == {**beklenen, "kapsam_disi": 1}
 
 
 def test_bootstrap_belgeleri_butun_olarak_tekrar_ornekler(
     girdiler: Girdiler, tmp_path: Path
 ) -> None:
-    # Tohum 42 ile ilk iki çekiliş BAA ve ACC. Belge isabetleri 3/3, 2/4, 2/3.
+    # Tohum 42 ile ilk iki çekiliş BAA ve ACC. Belge isabetleri 24/24, 22/25, 23/24.
     ilk = degerlendir(*girdiler, tmp_path, tekrar=2, seed=42)
     assert ilk == degerlendir(*girdiler, tmp_path, tekrar=2, seed=42)
-    alt, ust = 7 / 9, 8 / 10
+    alt, ust = 70 / 73, 70 / 72
     assert ilk["ga95_alt"] == pytest.approx(alt + 0.025 * (ust - alt))
     assert ilk["ga95_ust"] == pytest.approx(ust - 0.025 * (ust - alt))
     assert degerlendir(*girdiler, tmp_path, tekrar=2, seed=7)["ga95_alt"] != ilk["ga95_alt"]
 
 
 def test_belirsiz_ve_uzlasmasiz_maddeler(girdiler: Girdiler, tmp_path: Path) -> None:
-    bir, iki, sistem = girdiler
-    bir.write_text("belge,madde,karar\nA,1,DOGRU\nA,2,DOGRU\n", encoding="utf-8")
-    iki.write_text("belge,madde,karar\nA,1,DOGRU\nA,2,YANLIS\n", encoding="utf-8")
-    sistem.write_text(
-        "belge,madde,baslik,karar,karar_turu,gerekce\n"
-        "A,1,Numara,BELIRSIZ,KURAL,-\nA,2,Ad,DOGRU,KURAL,-\n",
-        encoding="utf-8",
-    )
+    for i, yol in enumerate(girdiler):
+        satirlar = _csv(yol)
+        for s in satirlar:
+            s["karar"] = ("DOGRU", "DOGRU", "BELIRSIZ")[i]
+            if i == 1 and s["madde"] == "2":
+                s["karar"] = "YANLIS"
+        _yaz(yol, satirlar)
     sonuc = degerlendir(*girdiler, tmp_path, tekrar=1)
     assert sonuc["kararli_n"] == sonuc["kapsama"] == sonuc["kati_dogruluk"] == 0
-    assert sonuc["dogruluk"] == sonuc["kappa"] == sonuc["ga95_alt"] == "tanımsız"
-    assert sonuc["kati_fp"] == 1
+    assert sonuc["dogruluk"] == sonuc["kapsanan_kappa"] == sonuc["ga95_alt"] == "tanımsız"
+    assert sonuc["belirsiz"] == 72
+    assert sonuc["tp"] == sonuc["fn"] == sonuc["fp"] == sonuc["tn"] == 0
     assert sonuc["kati_ga95_ust"] == 0
-    _, ad = _csv(tmp_path / "madde_bazinda.csv")
-    assert ad["n"] == "0" and ad["uzlasilmayan"] == "1"
+    ad = _csv(tmp_path / "madde_bazinda.csv")[2]
+    assert ad["n"] == "0" and ad["uzlasilmayan"] == "3"
     assert ad["kapsama"] == ad["kati_dogruluk"] == "tanımsız"
 
 
@@ -169,7 +209,7 @@ def test_sablon_iki_uyeye_etkin_maddeleri_yazar_ve_kararlari_korur(
         == [
             {"belge": belge, "madde": str(madde), "karar": ""}
             for belge in ("001", "002", "003")
-            for madde in (*range(23), 25, 26)
+            for madde in MADDELER
         ]
     )
     bir.write_text("belge,madde,karar\n001,0,DOGRU\n", encoding="utf-8")
@@ -202,7 +242,7 @@ def test_degerlendir_komutu_ve_makale_tablolari(
             "7",
         ]
     )
-    assert "uzlaşılan=11" in capsys.readouterr().out
+    assert "uzlaşılan=74" in capsys.readouterr().out
     assert {p.name for p in cikti.iterdir()} == {
         "genel.json",
         "madde_bazinda.csv",
@@ -213,23 +253,50 @@ def test_degerlendir_komutu_ve_makale_tablolari(
     assert json.loads((cikti / "genel.json").read_text(encoding="utf-8"))["seed"] == 7
     md = (cikti / "tablolar.md").read_text(encoding="utf-8")
     tex = (cikti / "tablolar.tex").read_text(encoding="utf-8")
-    assert "| Genel | 10 | 0.700 [0.500, 1.000] | 0.571 | 0.348 |" in md
-    assert "| Genel | 11 | 0.636 [0.500, 0.750] | 0.500 | 0.241 |" in md
-    assert "| Genel | 12 | 91.667 | 0.833 |" in md
+    assert "| Genel | 73 | 0.945 [0.880, 1.000] | 0.500 | 0.473 |" in md
+    assert "| Genel | 74 | 0.932 [0.880, 0.960] | 0.986 |" in md
+    assert "| Genel | 75 | 98.667 | 0.916 |" in md
     assert r"Kaşe_1 \| %" in md
     assert r"Kaşe\_1 | \%" in tex and r"Ad \& soyad" in tex and r"MODEL\_PDF" in tex
     assert tex.count(r"\begin{longtable}") == tex.count(r"\end{longtable}") == 3
-    assert r"Genel & 10 & 0.700 [0.500, 1.000] & 0.571 & 0.348 \\" in tex
+    assert r"Genel & 73 & 0.945 [0.880, 1.000] & 0.500 & 0.473 \\" in tex
+    assert r"Genel & 74 & 0.932 [0.880, 0.960] & 0.986 \\" in tex
     for tablo in (md, tex):
+        assert "Kappa (kapsanan)" in tablo
+        kati = tablo.split("katı değerlendirme")[1].split("İki komisyon")[0]
+        assert "Kapsama" in kati and "Kappa" not in kati and "F1" not in kati
         assert "tanımsız" in tablo and "tek sınıf" in tablo
         assert "Örnek, gerekçe" not in tablo
+
+
+@pytest.mark.parametrize("dosyalar", [(0,), (1,), (2,), (0, 1, 2)])
+@pytest.mark.parametrize("madde", ["0", "26"])
+def test_eksik_madde_raporu_durdurur(
+    girdiler: Girdiler, tmp_path: Path, dosyalar: tuple[int, ...], madde: str
+) -> None:
+    for i in dosyalar:
+        yol = girdiler[i]
+        _yaz(yol, [s for s in _csv(yol) if (s["belge"], s["madde"]) != ("B", madde)])
+    with pytest.raises(ValueError, match=rf"B için madde {madde} eksik") as hata:
+        degerlendir(*girdiler, tmp_path / "rapor")
+    assert any(girdiler[i].name in str(hata.value) for i in dosyalar)
+    assert not (tmp_path / "rapor").exists()
+
+
+def test_kapsam_disi_belgede_de_tum_maddeler_aranir(girdiler: Girdiler, tmp_path: Path) -> None:
+    bir, _, sistem = girdiler
+    veri = sistem.read_text(encoding="utf-8").replace("A,0,Belge,DOGRU", "A,0,Belge,KAPSAM_DISI")
+    sistem.write_text(veri, encoding="utf-8")
+    _yaz(bir, [s for s in _csv(bir) if (s["belge"], s["madde"]) != ("A", "19")])
+    with pytest.raises(ValueError, match="A için madde 19 eksik"):
+        degerlendir(*girdiler, tmp_path)
 
 
 @pytest.mark.parametrize(
     ("ek", "hata"),
     [
         ("A,1,DOGRU", "tekrarlı"),
-        ("X,1,YANLIS", "eşleşmiyor"),
+        ("X,1,YANLIS", "X için madde 0 eksik"),
         ("X,1,BELIRSIZ", "geçersiz karar"),
         ("X,1,", "geçersiz karar"),
         ("X,23,DOGRU", "geçersiz madde"),
@@ -263,7 +330,7 @@ def test_tumu_kapsam_disi_ise_bos_rapor(girdiler: Girdiler, tmp_path: Path) -> N
     sonuc = degerlendir(*girdiler, tmp_path)
     assert sonuc["kapsam_disi"] == 3
     assert sonuc["belge_sayisi"] == sonuc["uye_n"] == sonuc["n"] == 0
-    assert sonuc["kappa"] == sonuc["kati_kappa"] == sonuc["uye_kappa"] == "tanımsız"
+    assert sonuc["kapsanan_kappa"] == sonuc["uye_kappa"] == "tanımsız"
     assert _csv(tmp_path / "madde_bazinda.csv") == []
 
 

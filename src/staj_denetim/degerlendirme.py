@@ -60,6 +60,7 @@ def _oku(
     yol: Path, sutunlar: tuple[str, ...], maddeler: list[int], dislanan: set[str]
 ) -> dict[_Anahtar, dict[str, str]]:
     kayitlar = {}
+    gecerli_kararlar = (Karar.DOGRU, Karar.YANLIS) if sutunlar == _UYE else Karar
     with yol.open(encoding="utf-8-sig", newline="") as dosya:
         okuyucu = csv.DictReader(dosya, skipinitialspace=True, strict=True)
         if sorted(okuyucu.fieldnames or []) != sorted(sutunlar):
@@ -69,8 +70,6 @@ def _oku(
             if None in satir or None in satir.values() or not satir["belge"].strip():
                 raise ValueError(f"{konum} geçersiz CSV kaydı.")
             belge = satir["belge"].strip()
-            if belge in dislanan:
-                continue
             no = satir["madde"].strip()
             if not no.isdecimal() or int(no) not in maddeler:
                 raise ValueError(f"{konum} geçersiz madde ({no}).")
@@ -78,9 +77,7 @@ def _oku(
             if anahtar in kayitlar:
                 raise ValueError(f"{konum} tekrarlı belge ve madde ({belge}, {no}).")
             karar = satir["karar"].strip()
-            if karar not in Karar or (
-                sutunlar == _UYE and karar not in (Karar.DOGRU, Karar.YANLIS)
-            ):
+            if belge not in dislanan and karar not in gecerli_kararlar:
                 raise ValueError(f"{konum} geçersiz karar ({karar}).")
             if sutunlar == _SISTEM and satir["karar_turu"].strip() not in KararTuru:
                 raise ValueError(f"{konum} geçersiz karar türü.")
@@ -92,19 +89,22 @@ def _girdiler(uye1: Path, uye2: Path, sonuclar: Path) -> tuple[list[_Gozlem], in
     maddeler = _etkin_maddeler()
     sistem = _oku(sonuclar, _SISTEM, maddeler, set())
     dislanan = {b for (b, m), s in sistem.items() if m == 0 and s["karar"] == Karar.KAPSAM_DISI}
-    sistem = {k: v for k, v in sistem.items() if k[0] not in dislanan}
     bir = _oku(uye1, _UYE, maddeler, dislanan)
     iki = _oku(uye2, _UYE, maddeler, dislanan)
-    for yol, uye in ((uye1, bir), (uye2, iki)):
-        fark = sistem.keys() ^ uye.keys()
-        if fark:
-            belge, madde = min(fark)
-            raise ValueError(f"{yol} ile sistem kayıtları eşleşmiyor ({belge}, {madde}).")
+    girdiler = ((sonuclar, sistem), (uye1, bir), (uye2, iki))
+    belgeler = {belge for _, kayitlar in girdiler for belge, _ in kayitlar}
+    for belge in sorted(belgeler):
+        for madde in maddeler:
+            for yol, kayitlar in girdiler:
+                if (belge, madde) not in kayitlar:
+                    raise ValueError(f"{yol} dosyasında {belge} için madde {madde} eksik.")
 
     gozlemler = []
     bilgiler = {}
     for anahtar in sorted(sistem):
         belge, madde = anahtar
+        if belge in dislanan:
+            continue
         satir = sistem[anahtar]
         karar = Karar(satir["karar"])
         if karar == Karar.KAPSAM_DISI:
@@ -179,14 +179,8 @@ def _guven_araligi(
     return sinirlar[0], sinirlar[-1]
 
 
-def _sistem_olcutleri(gozlemler: list[_Gozlem], tekrar: int, seed: int) -> _Satir:
-    # Katı değerlendirmede belirsizler, referans sınıfının karşısındaki hata hücresine girer.
-    def tahmin(g: _Gozlem) -> Karar:
-        if g.sistem == Karar.BELIRSIZ:
-            return Karar.DOGRU if g.uye1 == Karar.YANLIS else Karar.YANLIS
-        return g.sistem
-
-    m = _Matris.say((g.uye1, tahmin(g)) for g in gozlemler)
+def _kapsanan_olcutler(gozlemler: list[_Gozlem], tekrar: int, seed: int) -> _Satir:
+    m = _Matris.say((g.uye1, g.sistem) for g in gozlemler)
     kappa, neden = m.kappa()
     alt, ust = _guven_araligi(gozlemler, tekrar, seed)
     return {
@@ -200,8 +194,8 @@ def _sistem_olcutleri(gozlemler: list[_Gozlem], tekrar: int, seed: int) -> _Sati
         "precision": _oran(m.tp, m.tp + m.fp),
         "recall": _oran(m.tp, m.tp + m.fn),
         "f1": _oran(2 * m.tp, 2 * m.tp + m.fp + m.fn),
-        "kappa": kappa,
-        "kappa_nedeni": neden,
+        "kapsanan_kappa": kappa,
+        "kapsanan_kappa_nedeni": neden,
     }
 
 
@@ -210,8 +204,10 @@ def _olcutler(gozlemler: list[_Gozlem], tekrar: int, seed: int) -> _Satir:
     kappa, neden = uyeler.kappa()
     uzlasilan = [g for g in gozlemler if g.uye1 == g.uye2]
     kararli = [g for g in uzlasilan if g.sistem != Karar.BELIRSIZ]
-    kesin = _sistem_olcutleri(kararli, tekrar, seed)
-    kati = kesin if len(kararli) == len(uzlasilan) else _sistem_olcutleri(uzlasilan, tekrar, seed)
+    kesin = _kapsanan_olcutler(kararli, tekrar, seed)
+    alt, ust = kesin["ga95_alt"], kesin["ga95_ust"]
+    if len(kararli) != len(uzlasilan):
+        alt, ust = _guven_araligi(uzlasilan, tekrar, seed)
     return {
         "uye_n": len(gozlemler),
         "uye_uyum_yuzdesi": _oran(100 * len(uzlasilan), len(gozlemler)),
@@ -223,7 +219,9 @@ def _olcutler(gozlemler: list[_Gozlem], tekrar: int, seed: int) -> _Satir:
         "belirsiz": len(uzlasilan) - len(kararli),
         "kapsama": _oran(len(kararli), len(uzlasilan)),
         **kesin,
-        **{f"kati_{ad}": deger for ad, deger in kati.items()},
+        "kati_dogruluk": _oran(sum(g.uye1 == g.sistem for g in uzlasilan), len(uzlasilan)),
+        "kati_ga95_alt": alt,
+        "kati_ga95_ust": ust,
     }
 
 
@@ -240,8 +238,8 @@ def _tablolari_yaz(cikti: Path, satirlar: list[_Satir], tekrar: int, seed: int) 
     notlar = (
         "Pozitif sınıf YANLIS. Doğruluk için %95 güven aralıkları belge düzeyinde "
         f"bootstrap ile hesaplandı ({tekrar} tekrar, tohum {seed}). "
-        "Katı değerlendirmede belirsiz karar, referans YANLIS ise yanlış negatif, "
-        "DOGRU ise yanlış pozitif sayıldı. "
+        "Kapsanan kararlarda sistem DOGRU veya YANLIS yanıtı verdi. "
+        "Katı doğruluk hesabında BELIRSIZ hata sayıldı. "
         "Kappa tek sınıfta veya karşılaştırılabilir çift yoksa tanımsızdır. "
         "Paydası sıfır olan oranlar da tanımsızdır."
     )
@@ -254,13 +252,17 @@ def _tablolari_yaz(cikti: Path, satirlar: list[_Satir], tekrar: int, seed: int) 
         _tex(notlar) + r"\par",
     ]
     for onek, baslik in (
-        ("", "Sistem ve komisyon uzlaşısı (yalnızca kesin kararlar)"),
+        ("", "Sistem ve komisyon uzlaşısı (kapsanan kararlar)"),
         ("kati_", "Sistem ve komisyon uzlaşısı (katı değerlendirme, BELIRSIZ hata sayılır)"),
         ("uye_", "İki komisyon üyesinin uzlaşma filtresi öncesindeki uyumu"),
     ):
-        uyeler = onek == "uye_"
         sutunlar = ["Madde", "Başlık", "n"]
-        sutunlar += ["Uyum (%)", "Kappa"] if uyeler else ["Doğruluk [%95 GA]", "F1", "Kappa"]
+        if onek == "uye_":
+            sutunlar += ["Uyum (%)", "Kappa"]
+        elif onek == "kati_":
+            sutunlar += ["Doğruluk [%95 GA]", "Kapsama"]
+        else:
+            sutunlar += ["Doğruluk [%95 GA]", "F1", "Kappa (kapsanan)"]
         md.extend(
             [
                 f"## {baslik}",
@@ -280,16 +282,21 @@ def _tablolari_yaz(cikti: Path, satirlar: list[_Satir], tekrar: int, seed: int) 
         )
         for s in satirlar:
             degerler = [str(s.get("madde", "")), " ".join(str(s["baslik"]).split())]
-            if uyeler:
-                degerler.extend([str(s["uye_n"]), _metin(s["uye_uyum_yuzdesi"])])
+            if onek == "uye_":
+                degerler.extend(
+                    [str(s["uye_n"]), _metin(s["uye_uyum_yuzdesi"]), _metin(s["uye_kappa"])]
+                )
             else:
                 n = s["n"] if onek else s["kararli_n"]
                 dogruluk = _metin(s[onek + "dogruluk"])
                 if n:
                     alt, ust = _metin(s[onek + "ga95_alt"]), _metin(s[onek + "ga95_ust"])
                     dogruluk += f" [{alt}, {ust}]"
-                degerler.extend([str(n), dogruluk, _metin(s[onek + "f1"])])
-            degerler.append(_metin(s[onek + "kappa"]))
+                degerler.extend([str(n), dogruluk])
+                if onek == "kati_":
+                    degerler.append(_metin(s["kapsama"]))
+                else:
+                    degerler.extend([_metin(s["f1"]), _metin(s["kapsanan_kappa"])])
             md.append("| " + " | ".join(d.replace("|", r"\|") for d in degerler) + " |")
             tex.append(" & ".join(map(_tex, degerler)) + r" \\")
         md.append("")
