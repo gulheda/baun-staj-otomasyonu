@@ -1,0 +1,130 @@
+import re
+from importlib.resources import files
+from unicodedata import normalize
+
+import yaml
+
+from staj_denetim.alanlar import BaslikKutusu
+from staj_denetim.dogrulayicilar import bos_mu
+from staj_denetim.kurallar.temel import sonuc
+from staj_denetim.sonuc import Karar, KuralSonucu
+
+_VERI = files("staj_denetim").joinpath("veri")
+_TURKCE = str.maketrans("ıçğöşü", "icgosu")
+
+
+def _normallestir(metin: str) -> str:
+    metin = normalize("NFC", metin).replace("İ", "i").casefold().translate(_TURKCE)
+    return " ".join(metin.split())
+
+
+def _kabul_alanlarini_yukle() -> set[str]:
+    with _VERI.joinpath("kabul_muhendislik_alanlari.yaml").open(encoding="utf-8") as dosya:
+        alanlar = yaml.safe_load(dosya)
+    return {
+        _normallestir(ad)
+        for alan, es_anlamlilar in alanlar.items()
+        for ad in (alan, *es_anlamlilar)
+    }
+
+
+def _surumleri_yukle() -> dict[str, dict[str, str]]:
+    with _VERI.joinpath("ek1_kurallar.yaml").open(encoding="utf-8") as dosya:
+        kurallar = yaml.safe_load(dosya)["kurallar"]
+    tablo = next(kural["tablo"] for kural in kurallar if kural["madde"] == 25)
+    return {
+        surum: {satir[0]: satir[i] for satir in tablo["satirlar"]}
+        for i, surum in enumerate(tablo["sutunlar"][1:], start=1)
+    }
+
+
+_KABUL_ALANLARI = _kabul_alanlarini_yukle()
+_SURUMLER = _surumleri_yukle()
+
+
+def madde_0(sag_ust_ibare: str | None, baslik_metni: str | None) -> KuralSonucu:
+    kanit = {"sag_ust_ibare": sag_ust_ibare, "baslik_metni": baslik_metni}
+    if sag_ust_ibare is None or baslik_metni is None:
+        return sonuc(0, Karar.BELIRSIZ, "Sağ üst ibare veya form başlığı okunamadı.", kanit)
+
+    ibare = _normallestir(sag_ust_ibare)
+    baslik = _normallestir(baslik_metni)
+    metin = f"{ibare}\n{baslik}"
+    if re.search(r"\b(ek-1a|donem ici)\b", metin):
+        if re.search(r"\b(ek-1|yaz staji)\b", metin):
+            gerekce = f"Belge türü ibareleri çelişiyor ({sag_ust_ibare}, {baslik_metni})."
+            return sonuc(0, Karar.YANLIS, gerekce, kanit)
+        return sonuc(0, Karar.KAPSAM_DISI, "Belgede EK-1A veya Dönem İçi yazıyor.", kanit)
+    if re.search(r"\bek-1\b", ibare) and "zorunlu staj kabul formu (yaz staji)" in baslik:
+        return sonuc(0, Karar.DOGRU, "Sağ üstte EK-1 ve başlıkta yaz stajı formu var.", kanit)
+    gerekce = "Sağ üstte EK-1 ve başlıkta ZORUNLU STAJ KABUL FORMU (Yaz stajı) birlikte bulunamadı."
+    return sonuc(0, Karar.YANLIS, gerekce, kanit)
+
+
+def madde_9(calisan_sayisi: str | None, calisan_sayisi_deger: int | None) -> KuralSonucu:
+    kanit = {"calisan_sayisi": calisan_sayisi, "calisan_sayisi_deger": calisan_sayisi_deger}
+    if calisan_sayisi is None:
+        return sonuc(9, Karar.BELIRSIZ, "Çalışan sayısı okunamadı.", kanit)
+    if bos_mu(calisan_sayisi):
+        return sonuc(9, Karar.YANLIS, "Çalışan sayısı alanı boş.", kanit)
+    if calisan_sayisi_deger is None:
+        return sonuc(9, Karar.YANLIS, f"{calisan_sayisi!r} bir sayı belirtmiyor.", kanit)
+    if calisan_sayisi_deger <= 0:
+        gerekce = f"Çalışan sayısı {calisan_sayisi_deger}, sıfırdan büyük olmalıdır."
+        return sonuc(9, Karar.YANLIS, gerekce, kanit)
+    return sonuc(9, Karar.DOGRU, f"Çalışan sayısı {calisan_sayisi_deger}, sıfırdan büyük.", kanit)
+
+
+def madde_10(
+    muhendis_sayisi_alani: str | None,
+    muhendis_sayisi_deger: int | None,
+    muhendis_alanlari: list[str],
+) -> KuralSonucu:
+    kanit = {
+        "muhendis_sayisi_alani": muhendis_sayisi_alani,
+        "muhendis_sayisi_deger": muhendis_sayisi_deger,
+        "muhendis_alanlari": muhendis_alanlari,
+    }
+    if muhendis_sayisi_alani is None:
+        return sonuc(10, Karar.BELIRSIZ, "Mühendis sayısı ve alanları okunamadı.", kanit)
+    if bos_mu(muhendis_sayisi_alani):
+        return sonuc(10, Karar.YANLIS, "Mühendis sayısı alanı boş.", kanit)
+    if muhendis_sayisi_deger is None or muhendis_sayisi_deger <= 0:
+        gerekce = f"{muhendis_sayisi_alani!r} sıfırdan büyük bir mühendis sayısı belirtmiyor."
+        return sonuc(10, Karar.YANLIS, gerekce, kanit)
+    alanlar = [alan for alan in muhendis_alanlari if not bos_mu(alan)]
+    if not alanlar:
+        return sonuc(10, Karar.YANLIS, "Mühendislik alanı belirtilmemiş.", kanit)
+    for alan in alanlar:
+        if _normallestir(alan) in _KABUL_ALANLARI:
+            gerekce = f"Mühendis sayısı {muhendis_sayisi_deger}, {alan!r} kabul listesinde."
+            return sonuc(10, Karar.DOGRU, gerekce, kanit)
+    gerekce = f"Belirtilen mühendislik alanları ({', '.join(alanlar)}) kabul listesinde yok."
+    return sonuc(10, Karar.YANLIS, gerekce, kanit)
+
+
+def madde_25(baslik_kutusu: BaslikKutusu) -> KuralSonucu:
+    kanit = baslik_kutusu.model_dump()
+    alanlar = {
+        "Doküman No": baslik_kutusu.dokuman_no,
+        "İlk Yayın Tarihi": baslik_kutusu.ilk_yayin_tarihi,
+        "Revizyon Tarihi": baslik_kutusu.revizyon_tarihi,
+        "Revizyon No": baslik_kutusu.revizyon_no,
+        "Sayfa No": baslik_kutusu.sayfa_no,
+    }
+    okunamayan = [ad for ad, deger in alanlar.items() if deger is None]
+    if okunamayan:
+        return sonuc(25, Karar.BELIRSIZ, f"{', '.join(okunamayan)} okunamadı.", kanit)
+
+    uyusmazliklar = []
+    for surum, beklenen in _SURUMLER.items():
+        farklar = []
+        for ad, deger in alanlar.items():
+            hedef = beklenen[ad]
+            uyuyor = bos_mu(deger) if hedef == "boş" else deger == hedef
+            if not uyuyor:
+                farklar.append(f"{ad} {deger!r} (beklenen {hedef})")
+        if not farklar:
+            return sonuc(25, Karar.DOGRU, f"{surum} ile beş alan da eşleşiyor.", kanit)
+        uyusmazliklar.append(f"{surum} ile şu alanlar uyuşmuyor ({', '.join(farklar)}).")
+    return sonuc(25, Karar.YANLIS, " ".join(uyusmazliklar), kanit)
