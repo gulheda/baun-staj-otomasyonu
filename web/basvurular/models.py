@@ -1,0 +1,348 @@
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from enum import Enum
+
+from django.contrib.auth.base_user import BaseUserManager
+from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import PermissionDenied
+from django.db import models, router, transaction
+from django.dispatch import receiver
+from django_fsm import (
+    ConcurrentTransition,
+    ConcurrentTransitionMixin,
+    FSMField,
+    has_transition_perm,
+    transition,
+)
+from simple_history.models import HistoricalRecords
+from simple_history.signals import pre_create_historical_record
+
+
+class KullaniciYoneticisi(BaseUserManager):
+    use_in_migrations = True
+
+    @classmethod
+    def normalize_email(cls, email: str) -> str:
+        return super().normalize_email(email).lower()
+
+    def get_by_natural_key(self, email: str) -> Kullanici:
+        return super().get_by_natural_key(self.normalize_email(email))
+
+    async def aget_by_natural_key(self, email: str) -> Kullanici:
+        return await super().aget_by_natural_key(self.normalize_email(email))
+
+    def create_user(self, email: str, password: str | None = None, **alanlar: object) -> Kullanici:
+        if not email or not email.strip():
+            raise ValueError("E-posta adresi zorunludur.")
+        kullanici = self.model(email=self.normalize_email(email), **alanlar)
+        kullanici.set_password(password)
+        kullanici.save(using=self._db)
+        return kullanici
+
+    def create_superuser(
+        self, email: str, password: str | None = None, **alanlar: object
+    ) -> Kullanici:
+        alanlar.setdefault("is_staff", True)
+        alanlar.setdefault("is_superuser", True)
+        alanlar.setdefault("rol", Kullanici.Rol.YONETICI)
+        if (
+            alanlar["is_staff"] is not True
+            or alanlar["is_superuser"] is not True
+            or alanlar["rol"] != Kullanici.Rol.YONETICI
+        ):
+            raise ValueError("Üst kullanıcı yönetici rolünde ve admin yetkili olmalıdır.")
+        return self.create_user(email, password, **alanlar)
+
+
+class Kullanici(AbstractUser):
+    class Rol(models.TextChoices):
+        OGRENCI = "OGRENCI", "Öğrenci"
+        KOMISYON = "KOMISYON", "Komisyon"
+        YONETICI = "YONETICI", "Yönetici"
+
+    username = None
+    email = models.EmailField("e-posta adresi", unique=True)
+    rol = models.CharField("rol", max_length=8, choices=Rol.choices, default=Rol.OGRENCI)
+    ogrenci_no = models.CharField("öğrenci numarası", max_length=32, blank=True)
+    history = HistoricalRecords(excluded_fields=["password"])
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = []
+    objects = KullaniciYoneticisi()
+
+    class Meta:
+        verbose_name = "kullanıcı"
+        verbose_name_plural = "kullanıcılar"
+
+    def clean(self) -> None:
+        super().clean()
+        self.email = self.__class__.objects.normalize_email(self.email)
+
+    def save(self, **kwargs: object) -> None:
+        self.email = self.__class__.objects.normalize_email(self.email)
+        super().save(**kwargs)
+
+
+class OtomatikIslem(Enum):
+    ON_KONTROL = "Ön kontrol sistemi"
+    IS_AKISI = "İş akışı sistemi"
+
+
+type IslemYapan = Kullanici | OtomatikIslem
+
+
+def _kendi_basvurusu(basvuru: Basvuru, yapan: IslemYapan) -> bool:
+    return (
+        isinstance(yapan, Kullanici)
+        and yapan.is_active
+        and yapan.pk is not None
+        and yapan.rol == Kullanici.Rol.OGRENCI
+        and yapan.pk == basvuru.ogrenci_id
+    )
+
+
+def _komisyon(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
+    return (
+        isinstance(yapan, Kullanici)
+        and yapan.is_active
+        and yapan.pk is not None
+        and yapan.rol == Kullanici.Rol.KOMISYON
+    )
+
+
+def _on_kontrol(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
+    return yapan is OtomatikIslem.ON_KONTROL
+
+
+def _is_akisi(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
+    # Kullanıcı yetkisi sonraki görevlerde tanımlanacak iç geçişler.
+    return yapan is OtomatikIslem.IS_AKISI
+
+
+class BasvuruGecmisAlanlari(models.Model):
+    islem_yapan_eposta = models.EmailField("işlemi yapanın e-postası", blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class Basvuru(ConcurrentTransitionMixin, models.Model):
+    class StajTuru(models.TextChoices):
+        ZORUNLU_1 = "ZORUNLU_1", "Zorunlu staj 1"
+        ZORUNLU_2 = "ZORUNLU_2", "Zorunlu staj 2"
+        ISTEGE_BAGLI = "ISTEGE_BAGLI", "İsteğe bağlı staj"
+
+    class Durum(models.TextChoices):
+        TASLAK = "TASLAK", "Taslak"
+        ON_KONTROLDE = "ON_KONTROLDE", "Ön kontrolde"
+        DUZELTME_BEKLIYOR = "DUZELTME_BEKLIYOR", "Düzeltme bekliyor"
+        INCELEMEDE = "INCELEMEDE", "İncelemede"
+        ONAYLANDI = "ONAYLANDI", "Onaylandı"
+        BUROYA_GONDERILDI = "BUROYA_GONDERILDI", "Büroya gönderildi"
+        KABUL_BELGESI_YUKLENDI = "KABUL_BELGESI_YUKLENDI", "Kabul belgesi yüklendi"
+        STAJDA = "STAJDA", "Stajda"
+        DEFTER_YUKLENDI = "DEFTER_YUKLENDI", "Defter yüklendi"
+        DEFTER_DUZELTME = "DEFTER_DUZELTME", "Defter düzeltme bekliyor"
+        SICIL_YUKLENDI = "SICIL_YUKLENDI", "Sicil fişi yüklendi"
+        TAMAMLANDI = "TAMAMLANDI", "Tamamlandı"
+        AKTARILDI = "AKTARILDI", "Aktarıldı"
+
+    ogrenci = models.ForeignKey(
+        Kullanici,
+        on_delete=models.PROTECT,
+        related_name="basvurular",
+        limit_choices_to={"rol": Kullanici.Rol.OGRENCI},
+        verbose_name="öğrenci",
+    )
+    staj_turu = models.CharField("staj türü", max_length=12, choices=StajTuru.choices)
+    durum = FSMField(
+        "durum", max_length=24, choices=Durum.choices, default=Durum.TASLAK, protected=True
+    )
+    olusturma = models.DateTimeField("oluşturma", auto_now_add=True)
+    guncelleme = models.DateTimeField("güncelleme", auto_now=True)
+    history = HistoricalRecords(bases=(BasvuruGecmisAlanlari,), use_base_model_db=True)
+    _gecis: tuple[IslemYapan, str, str, int] | None = None
+
+    class Meta:
+        verbose_name = "başvuru"
+        verbose_name_plural = "başvurular"
+        ordering = ("-olusturma", "-pk")
+
+    def __str__(self) -> str:
+        return f"Başvuru {self.pk} ({self.get_staj_turu_display()})"
+
+    def refresh_from_db(
+        self,
+        using: str | None = None,
+        fields: Iterable[str] | None = None,
+        from_queryset: models.QuerySet[Basvuru] | None = None,
+    ) -> None:
+        if self._gecis is not None and fields is not None:
+            # Bekleyen geçişi bırakırken hem durumu hem eşzamanlılık kaydını yenile.
+            fields = {*fields, "durum"}
+        super().refresh_from_db(using=using, fields=fields, from_queryset=from_queryset)
+        self._gecis = None
+
+    def _gecisi_hazirla(self, metod: Callable[[IslemYapan], None], yapan: IslemYapan) -> None:
+        # django-fsm, permission ayarını doğrudan yöntem çağrısında denetlemez.
+        if not has_transition_perm(metod, yapan):
+            raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
+        if self._gecis is not None:
+            raise ValueError("Yeni bir geçişten önce başvuruyu kaydedin.")
+        if self._state.adding:
+            raise ValueError("Geçişten önce başvuruyu kaydedin.")
+        veritabani = router.db_for_write(type(self), instance=self)
+        basvurular = type(self).objects.using(veritabani)
+        if not basvurular.filter(pk=self.pk, ogrenci_id=self.ogrenci_id).exists():
+            raise PermissionDenied("Başvurunun sahibi değişti veya başvuru artık mevcut değil.")
+        self._gecis = yapan, self.durum, metod.__name__, self.ogrenci_id
+
+    def save(
+        self,
+        *,
+        using: str | None = None,
+        update_fields: Iterable[str] | None = None,
+        **kwargs: object,
+    ) -> None:
+        if self._gecis is None:
+            super().save(using=using, update_fields=update_fields, **kwargs)
+            return
+
+        yapan, eski_durum, metod_adi, ogrenci_id = self._gecis
+        if update_fields is not None:
+            update_fields = {*update_fields, "durum", "guncelleme"}
+        self._history_user = yapan if isinstance(yapan, Kullanici) else None
+        self._change_reason = f"{eski_durum} → {self.durum}"
+        if isinstance(yapan, OtomatikIslem):
+            self._change_reason += f" ({yapan.value})"
+        veritabani = using or router.db_for_write(type(self), instance=self)
+        try:
+            with transaction.atomic(using=veritabani):
+                # Geçiş çağrısı ile kayıt arasında başvuru devredilmiş olabilir.
+                guncel = type(self).objects.using(veritabani).select_for_update().get(pk=self.pk)
+                if guncel.ogrenci_id != ogrenci_id or self.ogrenci_id != ogrenci_id:
+                    raise PermissionDenied("Başvurunun sahibi değişti.")
+                if guncel.durum != eski_durum:
+                    raise ConcurrentTransition("Başvurunun durumu değişti.")
+                if not has_transition_perm(getattr(guncel, metod_adi), yapan):
+                    raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
+                super().save(using=veritabani, update_fields=update_fields, **kwargs)
+        finally:
+            del self._history_user, self._change_reason
+        self._gecis = None
+
+    @transition(
+        field=durum, source=Durum.TASLAK, target=Durum.ON_KONTROLDE, permission=_kendi_basvurusu
+    )
+    def gonder(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.gonder, yapan)
+
+    @transition(
+        field=durum,
+        source=Durum.ON_KONTROLDE,
+        target=Durum.DUZELTME_BEKLIYOR,
+        permission=_on_kontrol,
+    )
+    def on_kontrol_duzeltme(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.on_kontrol_duzeltme, yapan)
+
+    @transition(
+        field=durum, source=Durum.ON_KONTROLDE, target=Durum.INCELEMEDE, permission=_on_kontrol
+    )
+    def on_kontrol_temiz(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.on_kontrol_temiz, yapan)
+
+    @transition(
+        field=durum,
+        source=Durum.DUZELTME_BEKLIYOR,
+        target=Durum.ON_KONTROLDE,
+        permission=_kendi_basvurusu,
+    )
+    def yeniden_gonder(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.yeniden_gonder, yapan)
+
+    @transition(
+        field=durum, source=Durum.DUZELTME_BEKLIYOR, target=Durum.INCELEMEDE, permission=_komisyon
+    )
+    def incelemeye_al(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.incelemeye_al, yapan)
+
+    @transition(
+        field=durum, source=Durum.INCELEMEDE, target=Durum.DUZELTME_BEKLIYOR, permission=_komisyon
+    )
+    def duzeltme_iste(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.duzeltme_iste, yapan)
+
+    @transition(field=durum, source=Durum.INCELEMEDE, target=Durum.ONAYLANDI, permission=_komisyon)
+    def onayla(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.onayla, yapan)
+
+    @transition(
+        field=durum, source=Durum.ONAYLANDI, target=Durum.BUROYA_GONDERILDI, permission=_komisyon
+    )
+    def buroya_gonder(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.buroya_gonder, yapan)
+
+    @transition(
+        field=durum,
+        source=Durum.BUROYA_GONDERILDI,
+        target=Durum.KABUL_BELGESI_YUKLENDI,
+        permission=_is_akisi,
+    )
+    def kabul_belgesi_yuklendi(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.kabul_belgesi_yuklendi, yapan)
+
+    @transition(
+        field=durum, source=Durum.KABUL_BELGESI_YUKLENDI, target=Durum.STAJDA, permission=_is_akisi
+    )
+    def staji_baslat(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.staji_baslat, yapan)
+
+    @transition(
+        field=durum, source=Durum.STAJDA, target=Durum.DEFTER_YUKLENDI, permission=_kendi_basvurusu
+    )
+    def defter_yukle(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.defter_yukle, yapan)
+
+    @transition(
+        field=durum,
+        source=Durum.DEFTER_YUKLENDI,
+        target=Durum.DEFTER_DUZELTME,
+        permission=_komisyon,
+    )
+    def defter_duzeltme_iste(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.defter_duzeltme_iste, yapan)
+
+    @transition(
+        field=durum,
+        source=Durum.DEFTER_DUZELTME,
+        target=Durum.DEFTER_YUKLENDI,
+        permission=_kendi_basvurusu,
+    )
+    def defteri_yeniden_yukle(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.defteri_yeniden_yukle, yapan)
+
+    @transition(
+        field=durum, source=Durum.DEFTER_DUZELTME, target=Durum.SICIL_YUKLENDI, permission=_komisyon
+    )
+    def defteri_onayla(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.defteri_onayla, yapan)
+
+    @transition(
+        field=durum, source=Durum.SICIL_YUKLENDI, target=Durum.TAMAMLANDI, permission=_is_akisi
+    )
+    def tamamla(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.tamamla, yapan)
+
+    @transition(field=durum, source=Durum.TAMAMLANDI, target=Durum.AKTARILDI, permission=_is_akisi)
+    def aktar(self, yapan: IslemYapan) -> None:
+        self._gecisi_hazirla(self.aktar, yapan)
+
+
+@receiver(pre_create_historical_record, sender=Basvuru.history.model)
+def basvuru_gecmisine_eposta_kaydet(
+    history_instance: BasvuruGecmisAlanlari, history_user: Kullanici | None, **kwargs: object
+) -> None:
+    if history_user is not None:
+        history_instance.islem_yapan_eposta = history_user.email
