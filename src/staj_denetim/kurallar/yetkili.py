@@ -38,11 +38,24 @@ def madde_18(
 ) -> KuralSonucu:
     if bos_mu(yetkili_telefonu):
         return bos_iletisim_sonucu(18, yetkili_telefonu, "yetkili", "telefon", yetkili_kasesi)
-    if telefon_turu(yetkili_telefonu) != "gecersiz":
-        return alan_sonucu(18, yetkili_telefonu, Karar.DOGRU, "Numara telefon biçimine uyuyor.")
-    if not dahili_mi(yetkili_telefonu):
-        gerekce = "Cep, sabit, 850, 444 veya 2 ila 6 haneli bir dahili numara gerekir."
+
+    numaralar = telefonlari_ayir(yetkili_telefonu)
+    if not numaralar:
+        gerekce = "Yetkili telefon alanında numara bulunamadı."
         return alan_sonucu(18, yetkili_telefonu, Karar.YANLIS, gerekce)
+
+    bicime_uymayanlar = [numara for numara in numaralar if telefon_turu(numara) == "gecersiz"]
+    if not bicime_uymayanlar:
+        gerekce = "Yazılan her numara telefon biçimine uyuyor."
+        return alan_sonucu(18, yetkili_telefonu, Karar.DOGRU, gerekce)
+
+    for numara in bicime_uymayanlar:
+        if not dahili_mi(numara):
+            gerekce = (
+                f"{numara!r} geçersiz. "
+                "Cep, sabit, 850, 444 veya 2 ila 6 haneli bir dahili numara gerekir."
+            )
+            return alan_sonucu(18, yetkili_telefonu, Karar.YANLIS, gerekce)
 
     firma_numarasi = ilk_gecerli_telefon(telefonlari_ayir(firma_telefonu))
     if firma_numarasi is not None:
@@ -57,6 +70,7 @@ def madde_18(
         return alan_sonucu(18, yetkili_telefonu, Karar.DOGRU, gerekce)
 
     gerekce = (
+        f"{bicime_uymayanlar[0]!r} dahili numarası kabul edilemedi. "
         "Dahili numara için firma telefon alanında veya firma kaşesinde geçerli numara gerekir."
     )
     return alan_sonucu(18, yetkili_telefonu, Karar.YANLIS, gerekce)
