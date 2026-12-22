@@ -24,7 +24,7 @@ TASLAK → ON_KONTROLDE → DUZELTME_BEKLIYOR ⇄ INCELEMEDE → ONAYLANDI → B
 | Görev | İş | Bağımlı |
 |---|---|---|
 | W-01 | Django iskeleti, roller (öğrenci, komisyon üyesi, yönetici), giriş (geliştirmede e-posta + şifre), `Basvuru` modeli ve durum makinesi, geçmiş kaydı | G-10 |
-| W-02 | Öğrenci başvurusu: bilgiler, belge yükleme (EK-1 PDF, Excel, isteğe bağlı EK-2), dosya tipi/boyut kontrolü, aydınlatma metni "okudum" (K-17 önerisi) | W-01 |
+| W-02 | Öğrenci başvurusu: bilgiler, belge yükleme (EK-1 PDF, Excel, isteğe bağlı EK-2), dosya tipi/boyut kontrolü, aydınlatma metni "okudum" (açık rıza değil, kanuni yükümlülük dayanağı; araştırma raporu) | W-01 |
 | W-03 | Otomatik ön kontrol: yükleme sonrası arka plan işi, `belge_denetle`, madde bazında öğrenci mesajları (Gönderimi durdur / Yeniden tara / Uyarı / Kuralı karşılıyor), "imza var" itirazı | W-02 |
 | W-04 | Komisyon paneli: liste ve filtre, PDF ile denetim sonuçları yan yana, onayla / not ile düzeltme iste, geçmiş | W-03 |
 | W-05 | Staj bürosuna toplu gönderim: seçme, birleşik Excel, e-posta (adres ayarlardan); kabul belgesinin geri yüklenmesi | W-04 |
