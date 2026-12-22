@@ -3,6 +3,7 @@
 import argparse
 import csv
 from datetime import date
+from os import environ
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -15,6 +16,7 @@ from staj_denetim.model_istemcisi import OpenAIUyumluIstemci
 from staj_denetim.sonuc import BelgeDenetimSonucu, Karar
 
 _ETIKET_UZANTISI = ".etiket.json"
+_SONUC_CSV_ADI = "sonuclar.csv"
 _CSV_SUTUNLARI = ("belge", "madde", "baslik", "karar", "karar_turu", "gerekce")
 
 
@@ -79,6 +81,27 @@ def _girdileri_bul(yol: Path, etiket_kipi: bool) -> list[Path]:
     raise ValueError(f"Denetim girdisi bulunamadı veya dosya uzantısı geçersiz ({yol}).")
 
 
+def _sentetik_girdileri_dogrula(*yollar: Path | None) -> None:
+    if environ.get("STAJ_SENTETIK_MOD") != "1":
+        return
+    for yol in yollar:
+        if yol is not None and ("gercek" in yol.parts or "gercek" in yol.resolve().parts):
+            raise GuvenlikHatasi(
+                f"Sentetik modda gercek klasöründeki girdilere izin verilmiyor ({yol})."
+            )
+
+
+def _cikti_cakismasini_dogrula(csv_yolu: Path, klasor: Path, girdiler: list[Path]) -> None:
+    tarih_dosyasi = csv_yolu.resolve()
+    cikti_adlari = [_SONUC_CSV_ADI, *(f"{_belge_kimligi(yol.name)}.json" for yol in girdiler)]
+    for ad in cikti_adlari:
+        cikti_yolu = klasor / ad
+        if cikti_yolu.resolve() == tarih_dosyasi:
+            raise ValueError(
+                f"Yükleme tarihleri dosyası çıktı dosyasıyla çakışıyor ({cikti_yolu})."
+            )
+
+
 def _etiketleri_denetle(
     yollar: list[Path], tarihler: dict[str, date], bugun: date
 ) -> list[BelgeDenetimSonucu]:
@@ -116,7 +139,7 @@ def _modellerle_denetle(
 
 def _ciktilari_yaz(klasor: Path, belgeler: list[BelgeDenetimSonucu]) -> None:
     klasor.mkdir(parents=True, exist_ok=True)
-    with (klasor / "sonuclar.csv").open("w", encoding="utf-8", newline="") as dosya:
+    with (klasor / _SONUC_CSV_ADI).open("w", encoding="utf-8", newline="") as dosya:
         yazici = csv.writer(dosya)
         yazici.writerow(_CSV_SUTUNLARI)
         for belge in belgeler:
@@ -149,9 +172,14 @@ def main(argv: list[str] | None = None) -> None:
 
     try:
         bugun = date.today() if secenekler.bugun is None else _tarih(secenekler.bugun)
-        yollar = _girdileri_bul(secenekler.girdi, etiket_kipi)
         csv_yolu = secenekler.yukleme_tarihleri
-        tarihler = _yukleme_tarihleri(csv_yolu) if csv_yolu is not None else {}
+        _sentetik_girdileri_dogrula(secenekler.girdi, csv_yolu)
+        yollar = _girdileri_bul(secenekler.girdi, etiket_kipi)
+        _sentetik_girdileri_dogrula(*yollar)
+        tarihler = {}
+        if csv_yolu is not None:
+            _cikti_cakismasini_dogrula(csv_yolu, secenekler.cikti, yollar)
+            tarihler = _yukleme_tarihleri(csv_yolu)
         denetim = _etiketleri_denetle if etiket_kipi else _modellerle_denetle
         _ciktilari_yaz(secenekler.cikti, denetim(yollar, tarihler, bugun))
     except (OSError, ValueError, GuvenlikHatasi, csv.Error) as hata:

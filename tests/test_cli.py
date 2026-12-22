@@ -187,3 +187,72 @@ def test_model_kipi_dis_adres_korumasini_kullanir(
     assert "Model sunucusuna izin verilmiyor" in capsys.readouterr().err
     istek.assert_not_called()
     assert not cikti.exists()
+
+
+@pytest.mark.parametrize("girdi_turu", ["dogrudan", "sembolik_bag", "tarih_csv"])
+def test_sentetik_mod_gercek_klasorundeki_girdiyi_reddeder(
+    girdi_turu: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gercek = tmp_path / "gercek"
+    gercek.mkdir()
+    pdf = (tmp_path if girdi_turu == "tarih_csv" else gercek) / "x.pdf"
+    pdf.write_bytes(_pdf())
+    girdi = pdf
+    if girdi_turu == "sembolik_bag":
+        girdi = tmp_path / "sentetik"
+        girdi.mkdir()
+        (girdi / pdf.name).symlink_to(pdf)
+    tarihler = (gercek if girdi_turu == "tarih_csv" else tmp_path) / "tarihler.csv"
+    tarihler.write_text("belge,tarih\nx,2026-07-10\n", encoding="utf-8")
+    cikti = tmp_path / "cikti"
+    monkeypatch.setenv("STAJ_SENTETIK_MOD", "1")
+    monkeypatch.setenv("STAJ_MODEL_URL", "https://model.example.test")
+    monkeypatch.setenv("STAJ_MODEL_ADI", "ornek-model")
+    monkeypatch.setenv("STAJ_ZAMAN_ASIMI", "12.5")
+    istemci = Mock(side_effect=AssertionError("Model istemcisi kuruldu."))
+    monkeypatch.setattr(cli, "OpenAIUyumluIstemci", istemci)
+
+    with pytest.raises(SystemExit) as hata:
+        cli.main(
+            ["denetle", str(girdi), "--yukleme-tarihleri", str(tarihler), "--cikti", str(cikti)]
+        )
+
+    assert hata.value.code == 2
+    assert "Sentetik modda gercek klasöründeki girdilere izin verilmiyor" in capsys.readouterr().err
+    istemci.assert_not_called()
+    assert not cikti.exists()
+
+
+@pytest.mark.parametrize(("cikti_adi", "sembolik_bag"), [("sonuclar.csv", False), ("x.json", True)])
+def test_yukleme_tarihleriyle_ayni_yola_cozulen_cikti_reddedilir(
+    cikti_adi: str,
+    sembolik_bag: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    pdf = tmp_path / "x.pdf"
+    pdf.write_bytes(_pdf())
+    cikti = tmp_path / "cikti"
+    cikti.mkdir()
+    cakisan_yol = cikti / cikti_adi
+    icerik = "belge,tarih\nx,2026-07-10\n"
+    cakisan_yol.write_text(icerik, encoding="utf-8")
+    tarihler = cakisan_yol
+    if sembolik_bag:
+        tarihler = tmp_path / "tarihler.csv"
+        tarihler.symlink_to(cakisan_yol)
+    denetim = Mock(side_effect=AssertionError("Denetim başlatıldı."))
+    monkeypatch.setattr(cli, "_modellerle_denetle", denetim)
+
+    with pytest.raises(SystemExit) as hata:
+        cli.main(["denetle", str(pdf), "--yukleme-tarihleri", str(tarihler), "--cikti", str(cikti)])
+
+    assert hata.value.code == 2
+    assert "Yükleme tarihleri dosyası çıktı dosyasıyla çakışıyor" in capsys.readouterr().err
+    denetim.assert_not_called()
+    assert {yol.name for yol in cikti.iterdir()} == {cikti_adi}
+    assert cakisan_yol.read_text(encoding="utf-8") == icerik

@@ -226,19 +226,36 @@ def test_toplu_tekrar_yalniz_ilgili_kutuda_kanit_olur(
             assert belge.madde(tekrarli_madde).karar is Karar.YANLIS
 
 
-def test_gorsel_iz_yokken_tekrar_kaniti_korunur(
+@pytest.mark.parametrize(
+    ("kase", "imza", "tekrarli_madde"),
+    [(False, False, 19), (True, False, 19), (False, True, 20), (None, None, 19)],
+)
+def test_yetkili_kutusundaki_tekrar_kaniti_tek_ogeye_uygulanir(
+    kase: bool | None,
+    imza: bool | None,
+    tekrarli_madde: int,
     okumalar: tuple[Ek1Alanlari, ImzaKaseOkumasi],
 ) -> None:
     alan, okuma = okumalar
+    okuma = okuma.model_copy(
+        update={
+            "yetkili_kase": okuma.yetkili_kase.model_copy(update={"yapistirilmis_gorunum": kase}),
+            "yetkili_imza": okuma.yetkili_imza.model_copy(update={"yapistirilmis_gorunum": imza}),
+        }
+    )
     belgeler = [
         hat.BelgeGirdisi(_pdf(konum=(120, 352)), kimlik, _YUKLEME) for kimlik in ("001", "002")
     ]
     istemci = SahteIstemci([alan.model_dump_json(), okuma.model_dump_json()] * 2)
     for belge in hat.toplu_denetle(belgeler, istemci, _BUGUN):
-        assert belge.madde(19).karar is Karar.YANLIS
-        kaynaklar = belge.madde(19).kanit["yapistirilmamis"]["kaynaklar"]
-        assert kaynaklar["tekrar_var"] is True
-        assert kaynaklar["pdf_yapistirma"] is False
+        for madde, gorunum in ((19, kase), (20, imza)):
+            tekrar_var = madde == tekrarli_madde
+            pdf_kaniti = gorunum is not False
+            sonuc = belge.madde(madde)
+            assert sonuc.karar is (Karar.YANLIS if tekrar_var or pdf_kaniti else Karar.DOGRU)
+            kaynaklar = sonuc.kanit["yapistirilmamis"]["kaynaklar"]
+            assert kaynaklar["tekrar_var"] is tekrar_var
+            assert kaynaklar["pdf_yapistirma"] is pdf_kaniti
 
 
 def test_bozuk_pdf_toplu_denetimi_durdurmaz(okumalar: tuple[Ek1Alanlari, ImzaKaseOkumasi]) -> None:

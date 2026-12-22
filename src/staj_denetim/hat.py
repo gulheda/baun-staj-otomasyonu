@@ -124,17 +124,24 @@ def imza_kase_maddeleri(
     yetkili_pdf = kutudaki_yapistirma(inceleme, "yetkili")
     yetkili_tekrar = kutudaki_yapistirma(tekrar_incelemesi, "yetkili") is True
 
-    def yetkili_kaniti(oge: KutuOkumasi, diger_oge: KutuOkumasi) -> tuple[bool | None, bool]:
-        if oge.yapistirilmis_gorunum is False:
-            # İki öğede de görsel iz yoksa tekrarın hangi öğeye ait olduğu belirlenemez.
-            tekrar = yetkili_tekrar and diger_oge.yapistirilmis_gorunum is False
-            return False if yetkili_pdf is True else yetkili_pdf, tekrar
-        return yetkili_pdf, yetkili_tekrar
+    def yetkili_pdf_kaniti(oge: KutuOkumasi) -> bool | None:
+        if yetkili_pdf is True and oge.yapistirilmis_gorunum is False:
+            return False
+        return yetkili_pdf
 
     kase, imza = okuma.yetkili_kase, okuma.yetkili_imza
+    # İki öğede de görsel iz yoksa ortak kutudaki tekrar kaşeye atanır.
+    kase_tekrari = yetkili_tekrar and (
+        kase.yapistirilmis_gorunum is not False or imza.yapistirilmis_gorunum is False
+    )
+    imza_tekrari = (
+        yetkili_tekrar
+        and imza.yapistirilmis_gorunum is True
+        and kase.yapistirilmis_gorunum is False
+    )
     return {
-        19: madde_19(kase, *yetkili_kaniti(kase, imza)),
-        20: madde_20(imza, *yetkili_kaniti(imza, kase)),
+        19: madde_19(kase, yetkili_pdf_kaniti(kase), kase_tekrari),
+        20: madde_20(imza, yetkili_pdf_kaniti(imza), imza_tekrari),
         22: madde_22(
             okuma.ogrenci_imza,
             kutudaki_yapistirma(inceleme, "ogrenci"),
