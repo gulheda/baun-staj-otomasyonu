@@ -7,10 +7,12 @@ dependencies = [
     "pyyaml",
     "holidays",
     "httpx",
+    "pdfplumber",
+    "pillow",
 ]
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "ruff", "reportlab"]
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
