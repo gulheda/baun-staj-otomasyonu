@@ -1,1 +1,0 @@
-- W-02 incelemesi: depolama yazma hatasında yetim dosya temizliği (views.py ~173) — W-03 düzeltme notuna eklenecek.
