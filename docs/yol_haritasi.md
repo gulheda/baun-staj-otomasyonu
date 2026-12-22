@@ -33,7 +33,7 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 
 | Görev | İş | Ajan | Bağımlı | Durum |
 |---|---|---|---|---|
-| W-01 | Django iskeleti, roller, giriş, Basvuru durum makinesi, geçmiş | codex astra | G-10 | 🔄 |
+| W-01 | Django iskeleti, roller, giriş, Basvuru durum makinesi, geçmiş | codex astra | G-10 | ✅ |
 | W-02 | Öğrenci başvurusu ve belge yükleme | codex | W-01 | ⬜ |
 | W-03 | Otomatik ön kontrol (arka plan işi, belge_denetle) | codex | W-02 | ⬜ |
 | W-04 | Komisyon paneli | codex | W-03 | ⬜ |
