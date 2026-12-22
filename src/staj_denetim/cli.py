@@ -14,6 +14,11 @@ from staj_denetim.degerlendirme import degerlendir, sablon_yaz
 from staj_denetim.hat import BelgeGirdisi, etiketten_denetle, toplu_denetle
 from staj_denetim.imza_kase import ImzaKaseOkumasi
 from staj_denetim.model_istemcisi import OpenAIUyumluIstemci
+from staj_denetim.pilot_olcum import (
+    VARSAYILAN_DIKKAT_ESIK,
+    VARSAYILAN_GUVENILIR_ESIK,
+    pilot_karsilastir,
+)
 from staj_denetim.sonuc import BelgeDenetimSonucu, Karar
 
 _ETIKET_UZANTISI = ".etiket.json"
@@ -183,7 +188,42 @@ def main(argv: list[str] | None = None) -> None:
     analiz.add_argument("--cikti", type=Path, required=True, metavar="KLASÖR")
     analiz.add_argument("--bootstrap", type=int, default=2000, help="Tekrar sayısı (2000).")
     analiz.add_argument("--seed", type=int, default=42, help="Bootstrap tohumu (42).")
+    pilot = alt_komutlar.add_parser(
+        "pilot-karsilastir", help="Sentetik pilotta model ve etiket kararlarını karşılaştır."
+    )
+    for ad in ("model", "etiket", "cikti"):
+        pilot.add_argument(f"--{ad}", type=Path, required=True, metavar="KLASÖR")
+    pilot.add_argument(
+        "--guvenilir-esik",
+        type=float,
+        default=VARSAYILAN_GUVENILIR_ESIK,
+        help="Güvenilir sınıfı için asgari uyum (0.95).",
+    )
+    pilot.add_argument(
+        "--dikkat-esik",
+        type=float,
+        default=VARSAYILAN_DIKKAT_ESIK,
+        help="Dikkat sınıfı için asgari uyum (0.80).",
+    )
     secenekler = ayristirici.parse_args(argv)
+    if secenekler.komut == "pilot-karsilastir":
+        try:
+            _sentetik_girdileri_dogrula(
+                secenekler.model / _SONUC_CSV_ADI,
+                secenekler.etiket / _SONUC_CSV_ADI,
+                secenekler.cikti,
+            )
+            pilot_karsilastir(
+                secenekler.model,
+                secenekler.etiket,
+                secenekler.cikti,
+                guvenilir_esik=secenekler.guvenilir_esik,
+                dikkat_esik=secenekler.dikkat_esik,
+            )
+            print(f"Pilot ölçümleri {secenekler.cikti} klasörüne yazıldı.")
+        except (OSError, ValueError, GuvenlikHatasi, csv.Error) as hata:
+            pilot.error(str(hata))
+        return
     if secenekler.komut == "sablon":
         try:
             belgeler = [
