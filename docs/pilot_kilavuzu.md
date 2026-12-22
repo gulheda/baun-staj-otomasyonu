@@ -57,17 +57,17 @@ Betiğin her adımını `evet` yazarak başlatın. Betik aşağıdaki sırayı i
 3. Etiket JSON’larındaki `yukleme_tarihi` alanlarından `belge,tarih` başlıklı `yukleme_tarihleri.csv` dosyasını hazırlar. Ardından aynı belge kümesini model ve etiket kiplerinde çalıştırır.
 
    ```bash
-   uv run staj-denetim denetle veri/sentetik/uretilen --alan-kaynagi model \
+   STAJ_SENTETIK_MOD=1 uv run staj-denetim denetle veri/sentetik/uretilen --alan-kaynagi model \
      --yukleme-tarihleri veri/sentetik/uretilen/yukleme_tarihleri.csv \
      --cikti veri/sentetik/deneme_cikti/model
-   uv run staj-denetim denetle veri/sentetik/uretilen --alan-kaynagi etiket \
+   STAJ_SENTETIK_MOD=1 uv run staj-denetim denetle veri/sentetik/uretilen --alan-kaynagi etiket \
      --cikti veri/sentetik/deneme_cikti/etiket
    ```
 
 4. İki `sonuclar.csv` dosyasını karşılaştırır. Eşikleri değiştirmek isterseniz oluşan çıktılarla ölçüm komutunu yeniden çalıştırabilirsiniz.
 
    ```bash
-   uv run staj-denetim pilot-karsilastir --model veri/sentetik/deneme_cikti/model \
+   STAJ_SENTETIK_MOD=1 uv run staj-denetim pilot-karsilastir --model veri/sentetik/deneme_cikti/model \
      --etiket veri/sentetik/deneme_cikti/etiket --cikti veri/sentetik/deneme_cikti/olcum \
      --guvenilir-esik 0.95 --dikkat-esik 0.80
    ```
@@ -96,7 +96,7 @@ Varsayılan sınıflar %95 ve üzerinde **güvenilir**, %80 ile %95 arasında **
    bash scripts/pilot.sh b
    ```
 
-4. Betik PDF adlarını `sablon` komutuna vererek `veri/gercek/cikti/` altında `uye1.csv` ve `uye2.csv` dosyalarını üretir. Her üye kendi CSV’sini diğer üyenin ve sistemin kararlarını görmeden `DOGRU` veya `YANLIS` ile doldurur. İki dosya da hazır olduğunda Terminal’de `evet` yazın. Daha sonra devam etmek için betiği yeniden başlatabilirsiniz. Mevcut iki üye dosyası kullanılır.
+4. Betik her PDF adını ayrı bir `--belge` seçeneğiyle `sablon` komutuna verir ve `veri/gercek/cikti/` altında `uye1.csv` ve `uye2.csv` dosyalarını üretir. Kimlik virgül içeriyorsa yükleme tarihleri CSV’sinde belge alanını çift tırnak içine alın. Her üye kendi CSV’sini diğer üyenin ve sistemin kararlarını görmeden `DOGRU` veya `YANLIS` ile doldurur. İki dosya da hazır olduğunda Terminal’de `evet` yazın. Daha sonra devam etmek için betiği yeniden başlatabilirsiniz. Mevcut iki üye dosyası kullanılır.
 5. Betik PDF’leri model kipinde denetler. Son onayınızdan sonra aşağıdaki değerlendirmeyi çalıştırır. `genel.json` ile madde ve karar türü tabloları aynı klasöre yazılır.
 
    ```bash

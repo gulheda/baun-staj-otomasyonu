@@ -2,11 +2,14 @@ import csv
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from staj_denetim.ayarlar import GuvenlikHatasi
 from staj_denetim.cli import main
+from staj_denetim.pilot_olcum import pilot_karsilastir
 
 _BETIK = Path(__file__).resolve().parents[1] / "scripts" / "pilot.sh"
 
@@ -145,6 +148,37 @@ def test_pilot_gecersiz_girdide_rapor_yazmaz(
     assert not cikti.exists()
 
 
+@pytest.mark.parametrize(
+    ("dizin", "ad"),
+    [
+        ("model", "sonuclar.csv"),
+        ("etiket", "sonuclar.csv"),
+        ("model", "A.json"),
+        ("olcum", "pilot_madde.csv"),
+        ("olcum", "pilot_ozet.md"),
+    ],
+)
+def test_sentetik_pilot_gercek_dosyaya_giden_bagi_reddeder(
+    karsilastirma: tuple[list[str], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    dizin: str,
+    ad: str,
+) -> None:
+    _, cikti = karsilastirma
+    yol = tmp_path / dizin / ad
+    yol.parent.mkdir(exist_ok=True)
+    yol.unlink(missing_ok=True)
+    # Hedef mevcut olmasa da çözülmüş yol engellenmeli.
+    yol.symlink_to(tmp_path / "gercek" / ad)
+    monkeypatch.setenv("STAJ_SENTETIK_MOD", "1")
+
+    with pytest.raises(GuvenlikHatasi, match="gercek klasöründeki"):
+        pilot_karsilastir(tmp_path / "model", tmp_path / "etiket", cikti)
+    assert not (cikti / "pilot_madde.csv").exists()
+    assert not (cikti / "pilot_ozet.md").exists()
+
+
 def test_pilot_betigi_sozdizimi_ve_yardim(tmp_path: Path) -> None:
     subprocess.run(["/bin/bash", "-n", _BETIK], check=True)
     sonuc = subprocess.run(
@@ -188,3 +222,245 @@ def test_pilot_betigi_onay_ve_adres_kapilari(
     assert mesaj in sonuc.stderr
     assert "Gerekli araçlar" not in sonuc.stderr
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.fixture
+def sahte_pilot(tmp_path: Path) -> tuple[Path, dict[str, str], Path]:
+    betik = tmp_path / "scripts" / "pilot.sh"
+    betik.parent.mkdir()
+    betik.write_bytes(_BETIK.read_bytes())
+    araclar = tmp_path / "bin"
+    araclar.mkdir()
+    gunluk = tmp_path / "komutlar.jsonl"
+    sahte_arac = tmp_path / "sahte_arac.py"
+    sahte_arac.write_text(
+        """
+import json
+import os
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+arac, *argumanlar = sys.argv[1:]
+with Path(os.environ["PILOT_TEST_GUNLUK"]).open("a", encoding="utf-8") as dosya:
+    print(json.dumps([arac, *argumanlar]), file=dosya)
+
+if arac == "fdesetup":
+    print("FileVault is On.")
+elif arac == "bash" and argumanlar == ["scripts/docx_pdf.sh"]:
+    if hedef := os.environ.get("PILOT_TEST_ETIKET_HEDEFI"):
+        Path("veri/sentetik/uretilen/002.etiket.json").symlink_to(hedef)
+elif arac == "uv":
+    if argumanlar[:3] == ["run", "python", "-"] and len(argumanlar) > 3:
+        sys.argv = argumanlar[2:]
+        exec(compile(sys.stdin.read(), "<pilot.sh>", "exec"))
+    elif argumanlar[:2] == ["run", "staj-denetim"]:
+        komut = argumanlar[2]
+        if komut == "sablon" or (komut == "denetle" and argumanlar[3] == "veri/gercek"):
+            from staj_denetim import cli
+            from staj_denetim.sonuc import BelgeDenetimSonucu, Karar, KararTuru, KuralSonucu
+
+            def sahte_denetim(girdiler, istemci, bugun):
+                return [
+                    BelgeDenetimSonucu(
+                        belge_kimligi=girdi.belge_kimligi,
+                        sonuclar=[KuralSonucu(
+                            madde=1, baslik="Örnek", karar=Karar.DOGRU,
+                            karar_turu=KararTuru.KURAL, gerekce="Sentetik sonuç.",
+                        )],
+                    )
+                    for girdi in girdiler
+                ]
+
+            assert "STAJ_SENTETIK_MOD" not in os.environ
+            with patch.object(cli, "toplu_denetle", sahte_denetim), patch.object(
+                cli, "OpenAIUyumluIstemci"
+            ):
+                cli.main(argumanlar[2:])
+else:
+    raise SystemExit(f"Beklenmeyen araç çağrısı {arac}")
+""",
+        encoding="utf-8",
+    )
+    for ad in ("uv", "ollama", "fdesetup", "soffice", "bash"):
+        yol = araclar / ad
+        yol.write_text(
+            '#!/bin/sh\nexec "$PILOT_TEST_PYTHON" "$PILOT_TEST_ARAC" "${0##*/}" "$@"\n',
+            encoding="utf-8",
+        )
+        yol.chmod(0o755)
+    ortam = {
+        "PATH": f"{araclar}:/bin:/usr/bin",
+        "PILOT_TEST_PYTHON": sys.executable,
+        "PILOT_TEST_ARAC": str(sahte_arac),
+        "PILOT_TEST_GUNLUK": str(gunluk),
+        "STAJ_MODEL_URL": "http://localhost:11434",
+        "STAJ_MODEL_ADI": "ornek-model",
+        "STAJ_SENTETIK_MOD": "1",
+        "LC_ALL": "C",
+    }
+    return betik, ortam, gunluk
+
+
+def _pilotu_calistir(
+    betik: Path, ortam: dict[str, str], asama: str, onay_sayisi: int
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["/bin/bash", betik, asama],
+        cwd=betik.parent.parent,
+        env=ortam,
+        input="evet\n" * onay_sayisi,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+
+
+def _komutlar(gunluk: Path) -> list[list[str]]:
+    return [json.loads(satir) for satir in gunluk.read_text(encoding="utf-8").splitlines()]
+
+
+_ARAC_KONTROLLERI = [
+    ["uv", "run", "staj-denetim", "--help"],
+    ["fdesetup", "status"],
+    ["uv", "run", "python", "-"],
+]
+_SENTETIK_GIRDI = "veri/sentetik/uretilen"
+_SENTETIK_CIKTI = "veri/sentetik/deneme_cikti"
+_YOL_KONTROLU = ["uv", "run", "python", "-", _SENTETIK_GIRDI, _SENTETIK_CIKTI]
+_URETIM_KOMUTU = [
+    "uv", "run", "python", "scripts/sentetik_uret.py", "--adet", "40", "--tohum", "42",
+]
+
+
+@pytest.mark.parametrize(("asama", "onay_sayisi"), [("a", 2), ("b", 3)])
+def test_pilot_belge_islemeye_onaydan_once_baslamaz(
+    tmp_path: Path, sahte_pilot: tuple[Path, dict[str, str], Path], asama: str, onay_sayisi: int
+) -> None:
+    betik, ortam, gunluk = sahte_pilot
+
+    sonuc = _pilotu_calistir(betik, ortam, asama, onay_sayisi)
+
+    assert sonuc.returncode == 1
+    assert "Onay verilmedi" in sonuc.stderr
+    assert _komutlar(gunluk) == _ARAC_KONTROLLERI
+    assert not (tmp_path / "veri").exists()
+
+
+def test_asama_a_onaydan_sonra_komutlari_sirayla_calistirir(
+    tmp_path: Path, sahte_pilot: tuple[Path, dict[str, str], Path]
+) -> None:
+    betik, ortam, gunluk = sahte_pilot
+    girdi = tmp_path / _SENTETIK_GIRDI
+    girdi.mkdir(parents=True)
+    (girdi / "001.etiket.json").write_text('{"yukleme_tarihi": "2026-07-10"}', encoding="utf-8")
+    tarih_csv = f"{_SENTETIK_GIRDI}/yukleme_tarihleri.csv"
+
+    sonuc = _pilotu_calistir(betik, ortam, "a", 7)
+
+    assert sonuc.returncode == 0, sonuc.stderr
+    assert (tmp_path / tarih_csv).read_text(encoding="utf-8") == "belge,tarih\n001,2026-07-10\n"
+    assert _komutlar(gunluk) == [
+        *_ARAC_KONTROLLERI,
+        [*_YOL_KONTROLU, "kontrol"],
+        _URETIM_KOMUTU,
+        [*_YOL_KONTROLU, "kontrol"],
+        ["bash", "scripts/docx_pdf.sh"],
+        [*_YOL_KONTROLU, "tarihleri-yaz"],
+        [
+            "uv", "run", "staj-denetim", "denetle", _SENTETIK_GIRDI, "--alan-kaynagi", "model",
+            "--yukleme-tarihleri", tarih_csv, "--cikti", f"{_SENTETIK_CIKTI}/model",
+        ],
+        [
+            "uv", "run", "staj-denetim", "denetle", _SENTETIK_GIRDI, "--alan-kaynagi", "etiket",
+            "--cikti", f"{_SENTETIK_CIKTI}/etiket",
+        ],
+        [
+            "uv", "run", "staj-denetim", "pilot-karsilastir", "--model", f"{_SENTETIK_CIKTI}/model",
+            "--etiket", f"{_SENTETIK_CIKTI}/etiket", "--cikti", f"{_SENTETIK_CIKTI}/olcum",
+        ],
+    ]
+
+
+@pytest.mark.parametrize(
+    "bag", ["etiket", "docx", "pdf", "sablon", "tarih_csv", "girdi", "yeni_etiket"]
+)
+def test_asama_a_guvensiz_dosyalardan_once_durur(
+    tmp_path: Path, sahte_pilot: tuple[Path, dict[str, str], Path], bag: str
+) -> None:
+    betik, ortam, gunluk = sahte_pilot
+    girdi = tmp_path / _SENTETIK_GIRDI
+    girdi.parent.mkdir(parents=True)
+    gercek = tmp_path / "gercek"
+    tarih_csv = girdi / "yukleme_tarihleri.csv"
+    if bag == "girdi":
+        girdi.symlink_to(gercek, target_is_directory=True)
+    elif bag == "sablon":
+        sablon = tmp_path / "sablonlar" / "KDYS.FR.0296.docx"
+        sablon.parent.mkdir()
+        sablon.symlink_to(gercek / sablon.name)
+    else:
+        girdi.mkdir()
+        if bag == "tarih_csv":
+            # Sentetik bir konuma yönlenen bağ da CSV hedefi olamaz.
+            tarih_csv.symlink_to(tmp_path / "dokunulmamali.csv")
+        elif bag == "yeni_etiket":
+            ortam["PILOT_TEST_ETIKET_HEDEFI"] = str(gercek / "etiket.json")
+        else:
+            uzanti = "etiket.json" if bag == "etiket" else bag
+            (girdi / f"001.{uzanti}").symlink_to(gercek / f"hedef.{uzanti}")
+
+    sonuc = _pilotu_calistir(betik, ortam, "a", 7)
+
+    assert sonuc.returncode == 1
+    mesaj = (
+        "yukleme_tarihleri.csv sembolik bağ olamaz" if bag == "tarih_csv" else "gercek klasöründeki"
+    )
+    assert mesaj in sonuc.stderr
+    assert not tarih_csv.exists()
+    if bag == "yeni_etiket":
+        assert _komutlar(gunluk)[-1] == [*_YOL_KONTROLU, "tarihleri-yaz"]
+    else:
+        assert _komutlar(gunluk) == [*_ARAC_KONTROLLERI, [*_YOL_KONTROLU, "kontrol"]]
+
+
+def test_asama_b_onaydan_sonra_komut_sirasi_ve_belge_kimlikleri(
+    tmp_path: Path, sahte_pilot: tuple[Path, dict[str, str], Path]
+) -> None:
+    betik, ortam, gunluk = sahte_pilot
+    girdi = "veri/gercek"
+    cikti = f"{girdi}/cikti"
+    tarih_csv = f"{girdi}/yukleme_tarihleri.csv"
+    kimlikler = ["-002, örnek", "003 belge"]
+    pdfler = [f"{kimlik}.PDF" for kimlik in kimlikler]
+    (tmp_path / girdi).mkdir(parents=True)
+    for ad in pdfler:
+        (tmp_path / girdi / ad).touch()
+    with (tmp_path / tarih_csv).open("w", encoding="utf-8", newline="") as dosya:
+        yazici = csv.writer(dosya)
+        yazici.writerow(("belge", "tarih"))
+        yazici.writerows((ad, "2026-07-10") for ad in pdfler)
+
+    sonuc = _pilotu_calistir(betik, ortam, "b", 6)
+
+    assert sonuc.returncode == 0, sonuc.stderr
+    assert _komutlar(gunluk) == [
+        *_ARAC_KONTROLLERI,
+        [
+            "uv", "run", "staj-denetim", "sablon", *(f"--belge={ad}" for ad in pdfler),
+            "--cikti", cikti,
+        ],
+        [
+            "uv", "run", "staj-denetim", "denetle", girdi, "--alan-kaynagi", "model",
+            "--yukleme-tarihleri", tarih_csv, "--cikti", cikti,
+        ],
+        [
+            "uv", "run", "staj-denetim", "degerlendir", "--uye1", f"{cikti}/uye1.csv",
+            "--uye2", f"{cikti}/uye2.csv", "--sonuclar", f"{cikti}/sonuclar.csv", "--cikti", cikti,
+        ],
+    ]
+    for ad in ("uye1.csv", "uye2.csv", "sonuclar.csv"):
+        with (tmp_path / cikti / ad).open(encoding="utf-8", newline="") as dosya:
+            csv_kimlikleri = dict.fromkeys(satir["belge"] for satir in csv.DictReader(dosya))
+            assert list(csv_kimlikleri) == kimlikler

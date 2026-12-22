@@ -93,31 +93,54 @@ print("Yerel sunucu, seçilen model kimliğini listeliyor.")
 PY
 }
 
+sentetik_dosyalari_hazirla() {
+  uv run python - "$@" <<'PY'
+import csv
+import json
+import sys
+from pathlib import Path
+
+from staj_denetim.ayarlar import GuvenlikHatasi, sentetik_yollari_dogrula
+
+girdi, cikti = map(Path, sys.argv[1:3])
+sablon = Path("sablonlar/KDYS.FR.0296.docx")
+tarih_csv = girdi / "yukleme_tarihleri.csv"
+try:
+    sentetik_yollari_dogrula(girdi, sablon, cikti / "model", cikti / "etiket", cikti / "olcum")
+    if tarih_csv.is_symlink():
+        raise GuvenlikHatasi("yukleme_tarihleri.csv sembolik bağ olamaz.")
+    etiketler = sorted(girdi.glob("*.etiket.json"))
+    sentetik_yollari_dogrula(
+        tarih_csv, *girdi.glob("*.docx"), *girdi.glob("*.pdf", case_sensitive=False), *etiketler
+    )
+except GuvenlikHatasi as hata:
+    raise SystemExit(str(hata)) from None
+
+if sys.argv[3] == "tarihleri-yaz":
+    satirlar = []
+    for yol in etiketler:
+        etiket = json.loads(yol.read_text(encoding="utf-8"))
+        satirlar.append((yol.name.removesuffix(".etiket.json"), etiket["yukleme_tarihi"]))
+    with tarih_csv.open("w", encoding="utf-8", newline="") as dosya:
+        yazici = csv.writer(dosya)
+        yazici.writerow(("belge", "tarih"))
+        yazici.writerows(satirlar)
+PY
+}
+
 sentetik_pilot() {
   local girdi=veri/sentetik/uretilen
   local cikti=veri/sentetik/deneme_cikti
   export STAJ_SENTETIK_MOD=1
 
   onayla '40 sentetik DOCX ve etiket üretilecek. Önceki sentetik üretim yenilenecek.'
+  sentetik_dosyalari_hazirla "$girdi" "$cikti" kontrol
   uv run python scripts/sentetik_uret.py --adet 40 --tohum 42
   onayla 'Sentetik DOCX dosyaları PDF’e çevrilecek.'
+  sentetik_dosyalari_hazirla "$girdi" "$cikti" kontrol
   bash scripts/docx_pdf.sh
   onayla 'Sentetik yükleme tarihleri hazırlanacak ve PDF’ler yerel modelle denetlenecek.'
-  uv run python - "$girdi" <<'PY'
-import csv
-import json
-import sys
-from pathlib import Path
-
-girdi = Path(sys.argv[1])
-etiketler = sorted(girdi.glob("*.etiket.json"))
-with (girdi / "yukleme_tarihleri.csv").open("w", encoding="utf-8", newline="") as dosya:
-    yazici = csv.writer(dosya)
-    yazici.writerow(("belge", "tarih"))
-    for yol in etiketler:
-        etiket = json.loads(yol.read_text(encoding="utf-8"))
-        yazici.writerow((yol.name.removesuffix(".etiket.json"), etiket["yukleme_tarihi"]))
-PY
+  sentetik_dosyalari_hazirla "$girdi" "$cikti" tarihleri-yaz
   uv run staj-denetim denetle "$girdi" --alan-kaynagi model \
     --yukleme-tarihleri "$girdi/yukleme_tarihleri.csv" --cikti "$cikti/model"
   onayla 'Aynı belgelere ait etiketler kâhin kipinde denetlenecek.'
@@ -142,14 +165,14 @@ gercek_degerlendirme() {
     [[ ! -L "$yol" ]] || dur 'Aşama B klasörlerinde sembolik bağ yerine yerel dosya kullanın.'
   done
   for yol in "$girdi"/*.pdf; do
-    [[ -f "$yol" && "${yol##*/}" != .[pP][dD][fF] ]] && belgeler+=("${yol##*/}")
+    [[ -f "$yol" && "${yol##*/}" != .[pP][dD][fF] ]] && belgeler+=("--belge=${yol##*/}")
   done
   (( ${#belgeler[@]} > 0 )) || dur 'veri/gercek/ altında PDF bulunamadı.'
   [[ -f "$girdi/yukleme_tarihleri.csv" ]] || dur 'yukleme_tarihleri.csv dosyasını hazırlayın.'
   if [[ -f "$cikti/uye1.csv" && -f "$cikti/uye2.csv" ]]; then
     printf '%s\n' 'Mevcut komisyon CSV’leri kullanılacak.'
   else
-    uv run staj-denetim sablon --belgeler "${belgeler[@]}" --cikti "$cikti"
+    uv run staj-denetim sablon "${belgeler[@]}" --cikti "$cikti"
   fi
   onayla 'İki üye CSV’lerini bağımsız doldurduysa yerel model denetimi başlayacak.'
   uv run staj-denetim denetle "$girdi" --alan-kaynagi model \

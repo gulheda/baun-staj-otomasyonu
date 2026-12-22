@@ -3,13 +3,12 @@
 import argparse
 import csv
 from datetime import date
-from os import environ
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from staj_denetim.alanlar import Ek1Alanlari
-from staj_denetim.ayarlar import Ayarlar, GuvenlikHatasi
+from staj_denetim.ayarlar import Ayarlar, GuvenlikHatasi, sentetik_yollari_dogrula
 from staj_denetim.degerlendirme import degerlendir, sablon_yaz
 from staj_denetim.hat import BelgeGirdisi, etiketten_denetle, toplu_denetle
 from staj_denetim.imza_kase import ImzaKaseOkumasi
@@ -87,16 +86,6 @@ def _girdileri_bul(yol: Path, etiket_kipi: bool) -> list[Path]:
     raise ValueError(f"Denetim girdisi bulunamadı veya dosya uzantısı geçersiz ({yol}).")
 
 
-def _sentetik_girdileri_dogrula(*yollar: Path | None) -> None:
-    if environ.get("STAJ_SENTETIK_MOD") != "1":
-        return
-    for yol in yollar:
-        if yol is not None and ("gercek" in yol.parts or "gercek" in yol.resolve().parts):
-            raise GuvenlikHatasi(
-                f"Sentetik modda gercek klasöründeki girdilere izin verilmiyor ({yol})."
-            )
-
-
 def _cikti_cakismasini_dogrula(csv_yolu: Path, klasor: Path, girdiler: list[Path]) -> None:
     tarih_dosyasi = csv_yolu.resolve()
     cikti_adlari = [_SONUC_CSV_ADI, *(f"{_belge_kimligi(yol.name)}.json" for yol in girdiler)]
@@ -172,12 +161,18 @@ def main(argv: list[str] | None = None) -> None:
     denetle.add_argument("--bugun", metavar="YYYY-AA-GG")
     denetle.add_argument("--alan-kaynagi", choices=("model", "etiket"), default="model")
     sablon = alt_komutlar.add_parser("sablon", help="Boş uye1.csv ve uye2.csv dosyalarını üret.")
-    sablon.add_argument(
+    belge_secenekleri = sablon.add_mutually_exclusive_group(required=True)
+    belge_secenekleri.add_argument(
         "--belgeler",
-        required=True,
         nargs="+",
         metavar="KİMLİK",
         help="Boşluk veya virgülle ayrılmış belge kimlikleri.",
+    )
+    belge_secenekleri.add_argument(
+        "--belge",
+        action="append",
+        metavar="KİMLİK",
+        help="Tek belge kimliği veya dosya adı. Her belge için bir kez kullanılır.",
     )
     sablon.add_argument("--cikti", type=Path, default=Path("."), metavar="KLASÖR")
     analiz = alt_komutlar.add_parser(
@@ -208,11 +203,6 @@ def main(argv: list[str] | None = None) -> None:
     secenekler = ayristirici.parse_args(argv)
     if secenekler.komut == "pilot-karsilastir":
         try:
-            _sentetik_girdileri_dogrula(
-                secenekler.model / _SONUC_CSV_ADI,
-                secenekler.etiket / _SONUC_CSV_ADI,
-                secenekler.cikti,
-            )
             pilot_karsilastir(
                 secenekler.model,
                 secenekler.etiket,
@@ -226,9 +216,10 @@ def main(argv: list[str] | None = None) -> None:
         return
     if secenekler.komut == "sablon":
         try:
-            belgeler = [
-                _belge_kimligi(ad.strip()) for grup in secenekler.belgeler for ad in grup.split(",")
-            ]
+            adlar = secenekler.belge
+            if adlar is None:
+                adlar = [ad.strip() for grup in secenekler.belgeler for ad in grup.split(",")]
+            belgeler = [_belge_kimligi(ad) for ad in adlar]
             sablon_yaz(belgeler, secenekler.cikti)
             print(f"{len(belgeler)} belge için uye1.csv ve uye2.csv oluşturuldu.")
         except (OSError, ValueError, csv.Error) as hata:
@@ -237,7 +228,7 @@ def main(argv: list[str] | None = None) -> None:
     if secenekler.komut == "degerlendir":
         try:
             yollar = secenekler.uye1, secenekler.uye2, secenekler.sonuclar
-            _sentetik_girdileri_dogrula(*yollar)
+            sentetik_yollari_dogrula(*yollar)
             ozet = degerlendir(
                 *yollar, secenekler.cikti, tekrar=secenekler.bootstrap, seed=secenekler.seed
             )
@@ -258,9 +249,9 @@ def main(argv: list[str] | None = None) -> None:
     try:
         bugun = date.today() if secenekler.bugun is None else _tarih(secenekler.bugun)
         csv_yolu = secenekler.yukleme_tarihleri
-        _sentetik_girdileri_dogrula(secenekler.girdi, csv_yolu)
+        sentetik_yollari_dogrula(secenekler.girdi, csv_yolu)
         yollar = _girdileri_bul(secenekler.girdi, etiket_kipi)
-        _sentetik_girdileri_dogrula(*yollar)
+        sentetik_yollari_dogrula(*yollar)
         tarihler = {}
         if csv_yolu is not None:
             _cikti_cakismasini_dogrula(csv_yolu, secenekler.cikti, yollar)

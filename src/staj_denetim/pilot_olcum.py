@@ -8,6 +8,7 @@ from math import isfinite
 from pathlib import Path
 from statistics import mean
 
+from staj_denetim.ayarlar import sentetik_yollari_dogrula
 from staj_denetim.sonuc import Karar
 
 VARSAYILAN_GUVENILIR_ESIK = 0.95
@@ -68,6 +69,7 @@ def _model_sureleri(klasor: Path, belgeler: set[str]) -> list[float]:
     sureler = []
     for belge in sorted(belgeler):
         yol = klasor / f"{belge}.json"
+        sentetik_yollari_dogrula(yol)
         try:
             kayit = json.loads(yol.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -102,8 +104,13 @@ def pilot_karsilastir(
     if not 0 <= dikkat_esik <= guvenilir_esik <= 1:
         raise ValueError("Eşikler 0 ≤ dikkat ≤ güvenilir ≤ 1 koşulunu sağlamalıdır.")
 
-    model_kararlari = _kararlari_oku(model / "sonuclar.csv")
-    etiket_kararlari = _kararlari_oku(etiket / "sonuclar.csv")
+    model_csv = model / "sonuclar.csv"
+    etiket_csv = etiket / "sonuclar.csv"
+    madde_csv = cikti / "pilot_madde.csv"
+    ozet_md = cikti / "pilot_ozet.md"
+    sentetik_yollari_dogrula(model_csv, etiket_csv, madde_csv, ozet_md)
+    model_kararlari = _kararlari_oku(model_csv)
+    etiket_kararlari = _kararlari_oku(etiket_csv)
     for kip, eksik in (
         ("Model", etiket_kararlari.keys() - model_kararlari.keys()),
         ("Etiket", model_kararlari.keys() - etiket_kararlari.keys()),
@@ -179,7 +186,7 @@ def pilot_karsilastir(
     ozet.extend(["", "Uyuşmayan kararlar ve gerekçeleri `pilot_madde.csv` dosyasındadır."])
 
     cikti.mkdir(parents=True, exist_ok=True)
-    with (cikti / "pilot_madde.csv").open("w", encoding="utf-8", newline="") as dosya:
+    with madde_csv.open("w", encoding="utf-8", newline="") as dosya:
         yazici = csv.writer(dosya)
         yazici.writerow(_CIKTI_SUTUNLARI)
         for satir in satirlar:
@@ -193,4 +200,4 @@ def pilot_karsilastir(
                     json.dumps(satir.uyusmazliklar, ensure_ascii=False),
                 )
             )
-    (cikti / "pilot_ozet.md").write_text("\n".join(ozet) + "\n", encoding="utf-8")
+    ozet_md.write_text("\n".join(ozet) + "\n", encoding="utf-8")
