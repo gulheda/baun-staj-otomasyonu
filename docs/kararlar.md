@@ -44,6 +44,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-15 (22.12.2026) Yarım günler.** Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra, madde 26'daki iş günü hesabında iş günü sayılmaz (`yarim_gun_sayilir=False`). *Kullanıcının ifadesi:* "yarım gün iş günü sayılmasın."
 
+**K-16 (22.12.2026) Kabul edilen mühendislik alanları.** Yalnızca **Bilgisayar** ve **Yazılım** mühendisliği kabul edilir. Madde 10'da formda belirtilen alanlardan en az biri bu ikisinden biri olmalıdır. Başka bir alan (Elektronik, Makine vb.) tek başına yeterli değildir. Kısaltmalar eş anlamlı sayılır: "Bilg. Müh.", "Bilgisayar Mühendisi", "Yazılım Mühendisi". *Kullanıcının ifadesi:* "bilgisayar ya da yazılım sadece." (K-A5 ve K-A6 bu kararla kapandı.)
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -53,6 +55,3 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
 
-**K-A5 Kabul listesi.** Hangi mühendislik alanları kabul ediliyor? Örnek: Bilgisayar, Yazılım, Elektrik-Elektronik, Elektronik ve Haberleşme, Kontrol ve Otomasyon, Mekatronik. Bu liste ve yazım farkları (ör. "Bilg. Müh.") için eşleştirme kuralı netleşmeli.
-
-**K-A6 Bilgisayar mühendisi şartı.** Bilgisayar mühendisinin bulunması şart mı? Yoksa listedeki alanlardan herhangi biri yeterli mi?
