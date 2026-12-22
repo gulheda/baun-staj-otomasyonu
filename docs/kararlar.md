@@ -42,9 +42,9 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-14 (22.12.2026) İki haneli yıl.** "03.08.26" gibi iki haneli bir yıl 20YY olarak yorumlanır (26 → 2026). Tarih biçimi doğru sayılır. *Kullanıcının ifadesi:* "iki haneli yıl 2026 sayılsın."
 
-## Açık sorular (kullanıcı kararı bekliyor)
+**K-15 (22.12.2026) Yarım günler.** Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra, madde 26'daki iş günü hesabında iş günü sayılmaz (`yarim_gun_sayilir=False`). *Kullanıcının ifadesi:* "yarım gün iş günü sayılmasın."
 
-**K-A9 Yarım günler.** Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra tatildir. Madde 26'daki iş günü hesabında bu günler nasıl sayılacak? HTML'deki takvim tablosu 28 Ekim'i (yarım gün) bayramlar arasında gösteriyor. *Öneri:* Yarım gün iş günü sayılmasın; tam tatil gibi işlem görsün. Bu, yalnızca ekime uzayan stajlarda sonucu etkiler. Kod bunu bir ayarla tutar (`yarim_gun_sayilir=False`).
+## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
 
