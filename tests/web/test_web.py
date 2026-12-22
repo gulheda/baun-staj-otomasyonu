@@ -109,6 +109,33 @@ def test_admin_kullanici_ekleme_ve_gecmis(client: Client) -> None:
     assert client.post(ayrinti).status_code == 405
 
 
+def test_admin_rol_degisikliginde_komisyon_yetkileri_guncellenir(
+    client: Client, ogrenci: Kullanici,
+) -> None:
+    client.force_login(Kullanici.objects.create_superuser("yonetici@ornek.test"))
+    adres = reverse("admin:basvurular_kullanici_change", args=[ogrenci.pk])
+    alanlar = {
+        "email": ogrenci.email,
+        "is_active": "on",
+        "date_joined_0": "2026-01-01",
+        "date_joined_1": "12:00:00",
+    }
+    assert client.post(adres, {**alanlar, "rol": Kullanici.Rol.KOMISYON}).status_code == 302
+    komisyon = Kullanici.objects.get(pk=ogrenci.pk)
+    assert komisyon.is_staff
+    assert komisyon.has_perm("basvurular.view_itiraz")
+    grup = komisyon.groups.get(name=Kullanici.KOMISYON_GRUBU)
+
+    yanit = client.post(adres, {
+        **alanlar, "rol": Kullanici.Rol.OGRENCI, "is_staff": "on", "groups": [grup.pk],
+    })
+    assert yanit.status_code == 302
+    ogrenci = Kullanici.objects.get(pk=ogrenci.pk)
+    assert not ogrenci.is_staff
+    assert not ogrenci.has_perm("basvurular.view_itiraz")
+    assert not ogrenci.groups.filter(pk=grup.pk).exists()
+
+
 def test_admin_basvuru_durum_filtresi_ve_gecmis(client: Client, ogrenci: Kullanici) -> None:
     yonetici = Kullanici.objects.create_superuser("yonetici@ornek.test", SIFRE)
     client.force_login(yonetici)
@@ -152,7 +179,7 @@ def test_silinen_komisyon_uyesi_basvuru_gecmisinde_gorunur(
     assert eposta in yanit.content.decode()
 
 
-def test_ornek_veri_komutu_tekrar_calistirilabilir() -> None:
+def test_ornek_veri_komutu_tekrar_calistirilabilir(client: Client) -> None:
     ilk_cikti = StringIO()
     call_command("ornek_veri", stdout=ilk_cikti)
     ilk_kullanicilar = list(Kullanici.objects.order_by("pk").values_list("pk", "password"))
@@ -170,3 +197,7 @@ def test_ornek_veri_komutu_tekrar_calistirilabilir() -> None:
         email, sifre = satir.split(" — geçici şifre: ")
         assert email.endswith("@ornek.test")
         assert authenticate(email=email, password=sifre) is not None
+
+    komisyon = Kullanici.objects.get(rol=Kullanici.Rol.KOMISYON)
+    client.force_login(komisyon)
+    assert client.get(reverse("admin:basvurular_itiraz_changelist")).status_code == 200

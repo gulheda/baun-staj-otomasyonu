@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from django.contrib.auth.base_user import BaseUserManager
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, router, transaction
 from django.dispatch import receiver
@@ -66,6 +66,8 @@ class Kullanici(AbstractUser):
         KOMISYON = "KOMISYON", "Komisyon"
         YONETICI = "YONETICI", "Yönetici"
 
+    KOMISYON_GRUBU = "Komisyon"
+
     username = None
     email = models.EmailField("e-posta adresi", unique=True)
     rol = models.CharField("rol", max_length=8, choices=Rol.choices, default=Rol.OGRENCI)
@@ -84,9 +86,36 @@ class Kullanici(AbstractUser):
         super().clean()
         self.email = self.__class__.objects.normalize_email(self.email)
 
-    def save(self, **kwargs: object) -> None:
+    def save(
+        self,
+        *,
+        update_fields: Iterable[str] | None = None,
+        using: str | None = None,
+        **kwargs: object,
+    ) -> None:
         self.email = self.__class__.objects.normalize_email(self.email)
-        super().save(**kwargs)
+        alanlar = None if update_fields is None else frozenset(update_fields)
+        if alanlar is not None and alanlar.isdisjoint({"rol", "is_staff"}):
+            super().save(using=using, update_fields=alanlar, **kwargs)
+            return
+
+        veritabani = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=veritabani):
+            rol = self.rol
+            if alanlar is not None and "rol" not in alanlar:
+                kullanicilar = type(self).objects.using(veritabani).select_for_update()
+                rol = kullanicilar.values_list("rol", flat=True).get(pk=self.pk)
+            if rol in {self.Rol.KOMISYON, self.Rol.OGRENCI}:
+                self.is_staff = rol == self.Rol.KOMISYON
+                if alanlar is not None:
+                    alanlar |= {"is_staff"}
+            super().save(using=veritabani, update_fields=alanlar, **kwargs)
+
+            if rol == self.Rol.KOMISYON:
+                grup = Group.objects.using(veritabani).get(name=self.KOMISYON_GRUBU)
+                self.groups.add(grup)
+            else:
+                self.groups.remove(*self.groups.filter(name=self.KOMISYON_GRUBU))
 
 
 class OtomatikIslem(Enum):
@@ -448,6 +477,7 @@ class DenetimIsi(models.Model):
     durum = models.CharField(max_length=9, choices=Durum.choices, default=Durum.BEKLIYOR)
     deneme_sayisi = models.PositiveSmallIntegerField(default=0)
     hata_metni = models.TextField(blank=True)
+    alinma_zamani = models.DateTimeField(null=True, blank=True)
     olusturma = models.DateTimeField(auto_now_add=True)
     guncelleme = models.DateTimeField(auto_now=True)
 

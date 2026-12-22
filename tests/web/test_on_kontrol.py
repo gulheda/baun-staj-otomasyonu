@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from random import Random
@@ -11,7 +11,6 @@ import httpx
 import pytest
 from basvurular import denetim
 from basvurular.models import Basvuru, Belge, DenetimIsi, DenetimSonucu, Itiraz, Kullanici
-from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.db import connections, transaction
 from django.test import Client
@@ -247,9 +246,6 @@ def test_baglanti_hatasi_uc_deneme_ve_admin_yeniden_kuyruk(
     _kuyrugu_isle()
     assert denemeler == [1, 2, 3]
 
-    komisyon.is_staff = True
-    komisyon.save()
-    komisyon.user_permissions.add(Permission.objects.get(codename="view_denetimisi"))
     client.force_login(komisyon)
     liste = reverse("admin:basvurular_denetimisi_changelist")
     ayrinti = reverse("admin:basvurular_denetimisi_change", args=[is_.pk])
@@ -282,7 +278,8 @@ def test_model_yeniden_erisilebilir_oldugunda_ayni_is_tamamlanir(
     assert is_.sonuc.maddeler.count() == 25
 
 
-@pytest.mark.django_db(transaction=True)
+# Temizlik sırasında veri migrasyonunun oluşturduğu auth kayıtlarını koru.
+@pytest.mark.django_db(transaction=True, available_apps=["basvurular", "django.contrib.sessions"])
 def test_iki_isci_ayni_isi_islemez(
     client: Client, basvuru: Basvuru, istemci_fabrikasi: Mock,
 ) -> None:
@@ -314,6 +311,89 @@ def test_iki_isci_ayni_isi_islemez(
     is_ = DenetimIsi.objects.get()
     assert is_.durum == DenetimIsi.Durum.BITTI and is_.deneme_sayisi == 1
     assert DenetimSonucu.objects.count() == 1
+
+
+@pytest.mark.parametrize("zaman_asimi", [None, 4])
+def test_isci_suresi_dolan_isleri_deneme_sinirina_gore_kurtarir(
+    client: Client, basvuru: Basvuru, istemci_fabrikasi: Mock, django_capture_on_commit_callbacks,
+    monkeypatch: pytest.MonkeyPatch, settings, zaman_asimi: int | None,
+) -> None:
+    if zaman_asimi is not None:
+        settings.DENETIM_IS_ZAMAN_ASIMI_DAKIKA = zaman_asimi
+    with django_capture_on_commit_callbacks(execute=True):
+        _gonder(client, basvuru)
+    ilk = denetim.bekleyen_isi_al()
+    assert ilk is not None and ilk.alinma_zamani is not None
+    sinir = timedelta(minutes=zaman_asimi or 15)
+    simdi = ilk.alinma_zamani + sinir + timedelta(seconds=1)
+    monkeypatch.setattr(denetim.timezone, "now", lambda: simdi)
+    taze = DenetimIsi.objects.create(
+        basvuru=basvuru, belge=ilk.belge, durum=DenetimIsi.Durum.CALISIYOR,
+        deneme_sayisi=1, alinma_zamani=simdi - sinir,
+    )
+    son_deneme = DenetimIsi.objects.create(
+        basvuru=basvuru, belge=ilk.belge, durum=DenetimIsi.Durum.CALISIYOR,
+        deneme_sayisi=3, alinma_zamani=ilk.alinma_zamani,
+    )
+
+    _kuyrugu_isle()
+
+    ilk.refresh_from_db()
+    taze.refresh_from_db()
+    son_deneme.refresh_from_db()
+    assert (ilk.durum, ilk.deneme_sayisi, ilk.alinma_zamani) == (DenetimIsi.Durum.BITTI, 2, None)
+    assert ilk.sonuc.maddeler.count() == 25
+    assert (taze.durum, taze.deneme_sayisi) == (DenetimIsi.Durum.CALISIYOR, 1)
+    assert (son_deneme.durum, son_deneme.deneme_sayisi, son_deneme.alinma_zamani) == (
+        DenetimIsi.Durum.HATA, 3, None,
+    )
+    assert "zaman aşımı" in son_deneme.hata_metni
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.ON_KONTROLDE
+    istemci_fabrikasi.assert_called_once()
+
+
+@pytest.mark.parametrize("hatali_yanit", [False, True])
+def test_admin_calisan_isi_yeniden_kuyruga_alir_ve_eski_isci_kaydi_degistiremez(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, istemci_fabrikasi: Mock,
+    django_capture_on_commit_callbacks, monkeypatch: pytest.MonkeyPatch, hatali_yanit: bool,
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        _gonder(client, basvuru)
+    ilk = denetim.bekleyen_isi_al()
+    assert ilk is not None and ilk.alinma_zamani is not None
+    simdi = ilk.alinma_zamani + timedelta(seconds=1)
+    monkeypatch.setattr(denetim.timezone, "now", lambda: simdi)
+    client.force_login(komisyon)
+    liste = reverse("admin:basvurular_denetimisi_changelist")
+    yeni = None
+
+    def fabrika(_ayarlar: denetim.WebAyarlar) -> SahteIstemci:
+        nonlocal yeni
+        islem = {"action": "yeniden_kuyruga_al", "_selected_action": ilk.pk}
+        assert client.post(liste, islem).status_code == 302
+        is_ = DenetimIsi.objects.get(pk=ilk.pk)
+        assert (is_.durum, is_.deneme_sayisi, is_.alinma_zamani) == (
+            DenetimIsi.Durum.BEKLIYOR, 0, None,
+        )
+        yeni = denetim.bekleyen_isi_al()
+        if hatali_yanit:
+            raise RuntimeError("Örnek istemci hatası")
+        return SahteIstemci(_yanitlar())
+
+    istemci_fabrikasi.side_effect = fabrika
+    denetim.isi_yurut(ilk)
+    is_ = DenetimIsi.objects.get(pk=ilk.pk)
+    assert yeni is not None and yeni.pk == ilk.pk
+    assert (is_.durum, is_.deneme_sayisi, is_.alinma_zamani, is_.hata_metni) == (
+        DenetimIsi.Durum.CALISIYOR, 1, simdi, "",
+    )
+    assert not DenetimSonucu.objects.exists()
+    istemci_fabrikasi.side_effect = lambda _: SahteIstemci(_yanitlar())
+    denetim.isi_yurut(yeni)
+    is_.refresh_from_db()
+    assert (is_.durum, is_.deneme_sayisi, is_.alinma_zamani) == (DenetimIsi.Durum.BITTI, 1, None)
+    assert is_.sonuc.maddeler.count() == 25
 
 
 @pytest.mark.parametrize("sentetik_mod", ["0", "1"])
@@ -379,8 +459,9 @@ def test_yalniz_sahibi_uyari_olan_imza_ve_kaseye_bir_kez_itiraz_eder(
     assert basvuru.history.count() == 3
 
 
-def test_denetim_sonucu_ve_itiraz_admin_salt_okunur(
+def test_komisyon_admin_listelerini_ve_salt_okunur_itirazlari_gorur(
     client: Client, basvuru: Basvuru, istemci_fabrikasi: Mock, django_capture_on_commit_callbacks,
+    komisyon: Kullanici, ogrenci: Kullanici,
 ) -> None:
     with django_capture_on_commit_callbacks(execute=True):
         _gonder(client, basvuru)
@@ -388,7 +469,11 @@ def test_denetim_sonucu_ve_itiraz_admin_salt_okunur(
     sonuc = DenetimSonucu.objects.get()
     madde = sonuc.maddeler.get(madde=19)
     itiraz = Itiraz.objects.create(madde_sonucu=madde, metin="Kaşe belgenin üzerinde.")
-    client.force_login(Kullanici.objects.create_superuser("yonetici@ornek.test"))
+    client.force_login(komisyon)
+    for model in ("basvuru", "belge", "denetimisi", "denetimsonucu", "itiraz"):
+        assert client.get(reverse(f"admin:basvurular_{model}_changelist")).status_code == 200
+    liste = reverse("admin:basvurular_itiraz_changelist")
+    assert list(client.get(liste).context["cl"].result_list) == [itiraz]
     for admin_ad, pk, gosterilen in (
         ("denetimsonucu", sonuc.pk, madde.gerekce),
         ("itiraz", itiraz.pk, itiraz.metin),
@@ -399,6 +484,9 @@ def test_denetim_sonucu_ve_itiraz_admin_salt_okunur(
         assert client.post(ayrinti).status_code == 403
         assert client.get(reverse(f"{admin_ad}_add")).status_code == 403
         assert client.post(reverse(f"{admin_ad}_delete", args=[pk])).status_code == 403
+
+    client.force_login(ogrenci)
+    assert client.get(liste).url == f"{reverse('admin:login')}?next={liste}"
 
 
 def test_imza_maddesinde_dogru_veya_belirsiz_sonuca_itiraz_edilemez(

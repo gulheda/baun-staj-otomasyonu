@@ -1,8 +1,9 @@
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.utils import timezone
 from django.utils.module_loading import import_string
 from pydantic import field_validator
@@ -55,23 +56,54 @@ def _istemciyi_olustur() -> ModelIstemcisi:
 
 
 def bekleyen_isi_al() -> DenetimIsi | None:
-    bekleyenler = DenetimIsi.objects.filter(durum=DenetimIsi.Durum.BEKLIYOR)
+    simdi = timezone.now()
+    zaman_asimi = timedelta(minutes=settings.DENETIM_IS_ZAMAN_ASIMI_DAKIKA)
+    takilanlar = DenetimIsi.objects.filter(
+        durum=DenetimIsi.Durum.CALISIYOR, alinma_zamani__lt=simdi - zaman_asimi
+    )
+    takilanlar.filter(deneme_sayisi__lt=_DENEME_SINIRI).update(
+        durum=DenetimIsi.Durum.BEKLIYOR, alinma_zamani=None, guncelleme=simdi
+    )
+    takilanlar.filter(deneme_sayisi__gte=_DENEME_SINIRI).update(
+        durum=DenetimIsi.Durum.HATA,
+        hata_metni="Son denetim denemesi zaman aşımına uğradı.",
+        alinma_zamani=None,
+        guncelleme=simdi,
+    )
+    bekleyenler = DenetimIsi.objects.filter(
+        durum=DenetimIsi.Durum.BEKLIYOR, deneme_sayisi__lt=_DENEME_SINIRI
+    )
     while (is_id := bekleyenler.order_by("pk").values_list("pk", flat=True).first()) is not None:
-        # Koşullu UPDATE işi PostgreSQL ve SQLite'ta tek bir işçiye verir.
-        if bekleyenler.filter(pk=is_id).update(
-            durum=DenetimIsi.Durum.CALISIYOR,
-            deneme_sayisi=F("deneme_sayisi") + 1,
-            guncelleme=timezone.now(),
-        ):
-            return DenetimIsi.objects.select_related("belge").get(pk=is_id)
+        with transaction.atomic():
+            # Koşullu UPDATE işi PostgreSQL ve SQLite'ta tek bir işçiye verir.
+            alinma = timezone.now()
+            if bekleyenler.filter(pk=is_id).update(
+                durum=DenetimIsi.Durum.CALISIYOR,
+                deneme_sayisi=F("deneme_sayisi") + 1,
+                alinma_zamani=alinma,
+                guncelleme=alinma,
+            ):
+                return DenetimIsi.objects.select_related("belge").get(pk=is_id)
     return None
+
+
+def _aktif_deneme(is_: DenetimIsi) -> QuerySet[DenetimIsi]:
+    # Yeniden kuyruğa alınan işin eski denemesi durum veya sonuç yazamaz.
+    return DenetimIsi.objects.filter(
+        pk=is_.pk,
+        durum=DenetimIsi.Durum.CALISIYOR,
+        deneme_sayisi=is_.deneme_sayisi,
+        alinma_zamani=is_.alinma_zamani,
+    )
 
 
 @transaction.atomic
 def _sonucu_kaydet(is_: DenetimIsi, denetim: BelgeDenetimSonucu) -> None:
+    if not _aktif_deneme(is_).update(
+        durum=DenetimIsi.Durum.BITTI, hata_metni="", alinma_zamani=None, guncelleme=timezone.now()
+    ):
+        return
     is_.durum = DenetimIsi.Durum.BITTI
-    is_.hata_metni = ""
-    is_.save(update_fields=["durum", "hata_metni", "guncelleme"])
     sonuc = DenetimSonucu.objects.create(denetim_isi=is_, belge=is_.belge)
     maddeler = [
         MaddeSonucu(sonuc=sonuc, **madde.model_dump(mode="json")) for madde in denetim.sonuclar
@@ -110,10 +142,13 @@ def isi_yurut(is_: DenetimIsi) -> None:
         _sonucu_kaydet(is_, denetim)
     except Exception as hata:
         if isinstance(hata, GuvenlikHatasi) or is_.deneme_sayisi >= _DENEME_SINIRI:
-            is_.durum = DenetimIsi.Durum.HATA
+            durum = DenetimIsi.Durum.HATA
         else:
-            is_.durum = DenetimIsi.Durum.BEKLIYOR
-        is_.hata_metni = type(hata).__name__
+            durum = DenetimIsi.Durum.BEKLIYOR
+        hata_metni = type(hata).__name__
         if isinstance(hata, (GuvenlikHatasi, ModelCagrisiHatasi)):
-            is_.hata_metni += f": {hata}"
-        is_.save(update_fields=["durum", "hata_metni", "guncelleme"])
+            hata_metni += f": {hata}"
+        if _aktif_deneme(is_).update(
+            durum=durum, hata_metni=hata_metni, alinma_zamani=None, guncelleme=timezone.now()
+        ):
+            is_.durum = durum
