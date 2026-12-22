@@ -15,13 +15,19 @@ DONEM = "ZORUNLU STAJ KABUL FORMU (Dönem İçi)"
     ("ibare", "baslik", "beklenen"),
     [
         ("EK-1", YAZ, Karar.DOGRU),
+        ("EK 1", YAZ, Karar.DOGRU),
+        ("ek-1", YAZ, Karar.DOGRU),
+        ("  EK  –  1  ", YAZ, Karar.DOGRU),
         ("EK-1A", DONEM, Karar.KAPSAM_DISI),
         ("EK-1", DONEM, Karar.YANLIS),
+        ("EK 1", DONEM, Karar.YANLIS),
         ("EK-1A", YAZ, Karar.YANLIS),
         ("ek-1", "zorunlu STAJ kabul\nformu (YAZ STAJI)", Karar.DOGRU),
         ("ek-1a", "Zorunlu Staj Kabul Formu (DONEM ICI)", Karar.KAPSAM_DISI),
         ("", "EK-1A", Karar.KAPSAM_DISI),
         ("DÖNEM İÇİ", "", Karar.KAPSAM_DISI),
+        ("EK-1-B", YAZ, Karar.YANLIS),
+        ("EK-1B", YAZ, Karar.YANLIS),
         ("EK-10", YAZ, Karar.YANLIS),
         ("EK-1", "Yaz stajı", Karar.YANLIS),
         ("", YAZ, Karar.YANLIS),
@@ -153,6 +159,20 @@ def test_okunamayan_revizyon_tarihi_bos_sayilmaz() -> None:
     sonuc = madde_25(kutu("00", None))
     assert sonuc.karar == Karar.BELIRSIZ
     assert "Revizyon Tarihi" in sonuc.gerekce
+
+
+def test_dokuman_no_okunamasa_da_karisik_surum_yanlis() -> None:
+    sonuc = madde_25(kutu("01", "").model_copy(update={"dokuman_no": None}))
+    assert sonuc.karar == Karar.YANLIS
+    ilk, guncel = sonuc.gerekce.split("Güncel sürüm")
+    assert "Revizyon No" in ilk
+    assert "Revizyon Tarihi" in guncel
+
+
+def test_dokuman_no_okunamiyorsa_guncel_surum_belirsiz() -> None:
+    sonuc = madde_25(kutu("01", "08.07.2026").model_copy(update={"dokuman_no": None}))
+    assert sonuc.karar == Karar.BELIRSIZ
+    assert "Doküman No" in sonuc.gerekce
 
 
 def test_model_maddeleri_yaml_bilgilerini_ve_kaniti_tasir() -> None:

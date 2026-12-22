@@ -48,14 +48,16 @@ def madde_0(sag_ust_ibare: str | None, baslik_metni: str | None) -> KuralSonucu:
         return sonuc(0, Karar.BELIRSIZ, "Sağ üst ibare veya form başlığı okunamadı.", kanit)
 
     ibare = _normallestir(sag_ust_ibare)
+    ibare = re.sub(r"\s*[-‐‑‒–—―−]\s*", "-", ibare).replace("ek 1", "ek-1")
+    ek1 = ibare == "ek-1"
     baslik = _normallestir(baslik_metni)
     metin = f"{ibare}\n{baslik}"
     if re.search(r"\b(ek-1a|donem ici)\b", metin):
-        if re.search(r"\b(ek-1|yaz staji)\b", metin):
+        if ek1 or re.search(r"\bek-1\b", baslik) or re.search(r"\byaz staji\b", metin):
             gerekce = f"Belge türü ibareleri çelişiyor ({sag_ust_ibare}, {baslik_metni})."
             return sonuc(0, Karar.YANLIS, gerekce, kanit)
         return sonuc(0, Karar.KAPSAM_DISI, "Belgede EK-1A veya Dönem İçi yazıyor.", kanit)
-    if re.search(r"\bek-1\b", ibare) and "zorunlu staj kabul formu (yaz staji)" in baslik:
+    if ek1 and "zorunlu staj kabul formu (yaz staji)" in baslik:
         return sonuc(0, Karar.DOGRU, "Sağ üstte EK-1 ve başlıkta yaz stajı formu var.", kanit)
     gerekce = "Sağ üstte EK-1 ve başlıkta ZORUNLU STAJ KABUL FORMU (Yaz stajı) birlikte bulunamadı."
     return sonuc(0, Karar.YANLIS, gerekce, kanit)
@@ -113,18 +115,20 @@ def madde_25(baslik_kutusu: BaslikKutusu) -> KuralSonucu:
         "Sayfa No": baslik_kutusu.sayfa_no,
     }
     okunamayan = [ad for ad, deger in alanlar.items() if deger is None]
-    if okunamayan:
-        return sonuc(25, Karar.BELIRSIZ, f"{', '.join(okunamayan)} okunamadı.", kanit)
 
     uyusmazliklar = []
     for surum, beklenen in _SURUMLER.items():
         farklar = []
         for ad, deger in alanlar.items():
+            if deger is None:
+                continue
             hedef = beklenen[ad]
             uyuyor = bos_mu(deger) if hedef == "boş" else deger == hedef
             if not uyuyor:
                 farklar.append(f"{ad} {deger!r} (beklenen {hedef})")
         if not farklar:
+            if okunamayan:
+                return sonuc(25, Karar.BELIRSIZ, f"{', '.join(okunamayan)} okunamadı.", kanit)
             return sonuc(25, Karar.DOGRU, f"{surum} ile beş alan da eşleşiyor.", kanit)
         uyusmazliklar.append(f"{surum} ile şu alanlar uyuşmuyor ({', '.join(farklar)}).")
     return sonuc(25, Karar.YANLIS, " ".join(uyusmazliklar), kanit)
