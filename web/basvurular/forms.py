@@ -59,3 +59,7 @@ class GonderimFormu(forms.Form):
         label="Aydınlatma metnini okudum",
         error_messages={"required": "Aydınlatma metnini okuduğunuzu işaretleyin."},
     )
+
+
+class ItirazFormu(forms.Form):
+    metin = forms.CharField(label="İtiraz açıklaması", max_length=500)

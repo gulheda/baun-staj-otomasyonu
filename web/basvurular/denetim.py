@@ -1,0 +1,154 @@
+from datetime import timedelta
+from typing import Any
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models import F, QuerySet
+from django.utils import timezone
+from django.utils.module_loading import import_string
+from pydantic import field_validator
+
+from staj_denetim.ayarlar import Ayarlar, GuvenlikHatasi, model_adresini_dogrula
+from staj_denetim.hat import belge_denetle
+from staj_denetim.model_istemcisi import ModelIstemcisi, OpenAIUyumluIstemci
+from staj_denetim.sonuc import BelgeDenetimSonucu, Karar
+
+from .models import Basvuru, DenetimIsi, DenetimSonucu, MaddeSonucu, OtomatikIslem
+
+_DENEME_SINIRI = 3
+
+
+class WebAyarlar(Ayarlar):
+    @field_validator("model_url")
+    @classmethod
+    def adresi_dogrula(cls, adres: str) -> str:
+        model_adresini_dogrula(adres, sentetik_moda_izin_ver=False)
+        return adres
+
+
+class ModelCagrisiHatasi(Exception):
+    """Motorun belirsiz sonuç olarak ele aldığı istemci hatalarını işçiye taşır."""
+
+
+class IsciIstemcisi:
+    def __init__(self, istemci: ModelIstemcisi) -> None:
+        self.istemci = istemci
+
+    def tamamla(
+        self,
+        istem: str,
+        goruntuler: list[bytes] | None = None,
+        json_semasi: dict[str, Any] | None = None,
+    ) -> str:
+        try:
+            return self.istemci.tamamla(istem, goruntuler=goruntuler, json_semasi=json_semasi)
+        except GuvenlikHatasi:
+            raise
+        except Exception as hata:
+            raise ModelCagrisiHatasi(type(hata).__name__) from hata
+
+
+def _istemciyi_olustur() -> ModelIstemcisi:
+    ayarlar = WebAyarlar()
+    fabrika_yolu = getattr(settings, "DENETIM_ISTEMCI_FABRIKASI", None)
+    fabrika = import_string(fabrika_yolu) if fabrika_yolu else OpenAIUyumluIstemci
+    return IsciIstemcisi(fabrika(ayarlar))
+
+
+def bekleyen_isi_al() -> DenetimIsi | None:
+    simdi = timezone.now()
+    zaman_asimi = timedelta(minutes=settings.DENETIM_IS_ZAMAN_ASIMI_DAKIKA)
+    takilanlar = DenetimIsi.objects.filter(
+        durum=DenetimIsi.Durum.CALISIYOR, alinma_zamani__lt=simdi - zaman_asimi
+    )
+    takilanlar.filter(deneme_sayisi__lt=_DENEME_SINIRI).update(
+        durum=DenetimIsi.Durum.BEKLIYOR, alinma_zamani=None, guncelleme=simdi
+    )
+    takilanlar.filter(deneme_sayisi__gte=_DENEME_SINIRI).update(
+        durum=DenetimIsi.Durum.HATA,
+        hata_metni="Son denetim denemesi zaman aşımına uğradı.",
+        alinma_zamani=None,
+        guncelleme=simdi,
+    )
+    bekleyenler = DenetimIsi.objects.filter(
+        durum=DenetimIsi.Durum.BEKLIYOR, deneme_sayisi__lt=_DENEME_SINIRI
+    )
+    while (is_id := bekleyenler.order_by("pk").values_list("pk", flat=True).first()) is not None:
+        with transaction.atomic():
+            # Koşullu UPDATE işi PostgreSQL ve SQLite'ta tek bir işçiye verir.
+            alinma = timezone.now()
+            if bekleyenler.filter(pk=is_id).update(
+                durum=DenetimIsi.Durum.CALISIYOR,
+                deneme_sayisi=F("deneme_sayisi") + 1,
+                alinma_zamani=alinma,
+                guncelleme=alinma,
+            ):
+                return DenetimIsi.objects.select_related("belge").get(pk=is_id)
+    return None
+
+
+def _aktif_deneme(is_: DenetimIsi) -> QuerySet[DenetimIsi]:
+    # Yeniden kuyruğa alınan işin eski denemesi durum veya sonuç yazamaz.
+    return DenetimIsi.objects.filter(
+        pk=is_.pk,
+        durum=DenetimIsi.Durum.CALISIYOR,
+        deneme_sayisi=is_.deneme_sayisi,
+        alinma_zamani=is_.alinma_zamani,
+    )
+
+
+@transaction.atomic
+def _sonucu_kaydet(is_: DenetimIsi, denetim: BelgeDenetimSonucu) -> None:
+    if not _aktif_deneme(is_).update(
+        durum=DenetimIsi.Durum.BITTI, hata_metni="", alinma_zamani=None, guncelleme=timezone.now()
+    ):
+        return
+    is_.durum = DenetimIsi.Durum.BITTI
+    sonuc = DenetimSonucu.objects.create(denetim_isi=is_, belge=is_.belge)
+    maddeler = [
+        MaddeSonucu(sonuc=sonuc, **madde.model_dump(mode="json")) for madde in denetim.sonuclar
+    ]
+    MaddeSonucu.objects.bulk_create(maddeler)
+
+    basvuru = Basvuru.objects.select_for_update().get(pk=is_.basvuru_id)
+    if (
+        basvuru.durum != Basvuru.Durum.ON_KONTROLDE
+        or not basvuru.belgeler.filter(pk=is_.belge_id, etkin=True).exists()
+        or DenetimIsi.objects.filter(basvuru=basvuru, pk__gt=is_.pk).exists()
+    ):
+        return
+    if any(
+        madde.etiket is MaddeSonucu.Etiket.DURDUR
+        or (madde.madde == 0 and madde.karar == Karar.KAPSAM_DISI)
+        for madde in maddeler
+    ):
+        basvuru.on_kontrol_duzeltme(OtomatikIslem.ON_KONTROL)
+    else:
+        basvuru.on_kontrol_temiz(OtomatikIslem.ON_KONTROL)
+    basvuru.save(update_fields=["durum"])
+
+
+def isi_yurut(is_: DenetimIsi) -> None:
+    try:
+        istemci = _istemciyi_olustur()
+        with is_.belge.dosya.open("rb") as pdf:
+            denetim = belge_denetle(
+                pdf=pdf.read(),
+                belge_kimligi=str(is_.belge_id),
+                yukleme_tarihi=timezone.localdate(is_.belge.yukleme_zamani),
+                istemci=istemci,
+                bugun=timezone.localdate(),
+            )
+        _sonucu_kaydet(is_, denetim)
+    except Exception as hata:
+        if isinstance(hata, GuvenlikHatasi) or is_.deneme_sayisi >= _DENEME_SINIRI:
+            durum = DenetimIsi.Durum.HATA
+        else:
+            durum = DenetimIsi.Durum.BEKLIYOR
+        hata_metni = type(hata).__name__
+        if isinstance(hata, (GuvenlikHatasi, ModelCagrisiHatasi)):
+            hata_metni += f": {hata}"
+        if _aktif_deneme(is_).update(
+            durum=durum, hata_metni=hata_metni, alinma_zamani=None, guncelleme=timezone.now()
+        ):
+            is_.durum = durum

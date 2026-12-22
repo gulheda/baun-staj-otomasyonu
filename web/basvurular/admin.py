@@ -1,14 +1,25 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.contrib.auth.models import Group
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 from simple_history.manager import HistoryManager
 
-from .models import Basvuru, Belge, BelgeErisimKaydi, Kullanici
+from .models import (
+    Basvuru,
+    Belge,
+    BelgeErisimKaydi,
+    DenetimIsi,
+    DenetimSonucu,
+    Itiraz,
+    Kullanici,
+    MaddeSonucu,
+)
 
 
 class SaltOkunurGecmisAdmin(SimpleHistoryAdmin):
@@ -33,6 +44,17 @@ class KullaniciEklemeFormu(AdminUserCreationForm):
 class KullaniciDuzenlemeFormu(UserChangeForm):
     class Meta(UserChangeForm.Meta):
         model = Kullanici
+
+    def clean(self) -> dict:
+        alanlar = super().clean()
+        gruplar, rol = alanlar.get("groups"), alanlar.get("rol")
+        if gruplar is not None and rol is not None:
+            grup_adi = Kullanici.KOMISYON_GRUBU
+            if rol == Kullanici.Rol.KOMISYON:
+                alanlar["groups"] = gruplar | Group.objects.filter(name=grup_adi)
+            else:
+                alanlar["groups"] = gruplar.exclude(name=grup_adi)
+        return alanlar
 
 
 @admin.register(Kullanici)
@@ -126,3 +148,53 @@ class BelgeErisimKaydiAdmin(SaltOkunurAdmin):
     list_display = ("belge", "kullanici", "erisim_zamani")
     list_select_related = ("belge", "kullanici")
     readonly_fields = list_display
+
+
+@admin.register(DenetimIsi)
+class DenetimIsiAdmin(SaltOkunurAdmin):
+    list_display = ("id", "basvuru", "belge", "durum", "deneme_sayisi", "guncelleme")
+    list_filter = ("durum",)
+    list_select_related = ("basvuru", "belge")
+    readonly_fields = (*list_display, "hata_metni", "alinma_zamani", "olusturma")
+    actions = ("yeniden_kuyruga_al",)
+
+    @admin.action(permissions=["view"], description="Hatalı veya çalışan işleri yeniden kuyruğa al")
+    def yeniden_kuyruga_al(self, request: HttpRequest, queryset: QuerySet[DenetimIsi]) -> None:
+        yeniden_alinabilir = (DenetimIsi.Durum.HATA, DenetimIsi.Durum.CALISIYOR)
+        sayi = queryset.filter(durum__in=yeniden_alinabilir).update(
+            durum=DenetimIsi.Durum.BEKLIYOR,
+            deneme_sayisi=0,
+            hata_metni="",
+            alinma_zamani=None,
+            guncelleme=timezone.now(),
+        )
+        self.message_user(request, f"{sayi} denetim işi yeniden kuyruğa alındı.")
+
+
+class MaddeSonucuInline(admin.TabularInline):
+    model = MaddeSonucu
+    fields = ("madde", "baslik", "karar", "karar_turu", "gerekce", "kanit")
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request: HttpRequest, obj: DenetimSonucu | None = None) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: DenetimSonucu | None = None) -> bool:
+        return False
+
+
+@admin.register(DenetimSonucu)
+class DenetimSonucuAdmin(SaltOkunurAdmin):
+    list_display = ("id", "denetim_isi", "belge", "olusturma")
+    list_select_related = ("denetim_isi", "belge")
+    readonly_fields = list_display
+    inlines = (MaddeSonucuInline,)
+
+
+@admin.register(Itiraz)
+class ItirazAdmin(SaltOkunurAdmin):
+    list_display = ("id", "madde_sonucu", "olusturma")
+    list_select_related = ("madde_sonucu",)
+    readonly_fields = (*list_display, "metin")

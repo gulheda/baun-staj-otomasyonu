@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if denetim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}
   <title>{{ basvuru }}</title>
 </head>
 <body>
@@ -37,6 +38,49 @@
         <li>Henüz belge yüklenmedi.</li>
       {% endfor %}
     </ul>
+    {% if denetim_suruyor %}
+      <p role="status">Ön kontrol sürüyor</p>
+    {% elif denetim_hatasi %}
+      <p role="status">Ön kontrol tamamlanamadı. Komisyon denetim işini yeniden başlatabilir.</p>
+    {% endif %}
+    {{ itiraz_hatalari|default_if_none:"" }}
+    {% if maddeler %}
+      <h2>EK-1 ön kontrol sonucu</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Madde</th>
+            <th scope="col">Sonuç</th>
+            <th scope="col">Gerekçe</th>
+            {% if itiraz_edebilir %}<th scope="col">İtiraz</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for madde in maddeler %}
+            <tr>
+              <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
+              <td>{{ madde.etiket.value }}</td>
+              <td>{{ madde.gerekce }}</td>
+              {% if itiraz_edebilir %}
+                <td>
+                  {% if madde.itiraz %}
+                    <p>İtiraz kaydedildi</p>
+                    <p>{{ madde.itiraz.metin }}</p>
+                  {% elif madde.itiraz_edilebilir %}
+                    <form method="post" action="{% url 'itiraz_birak' basvuru.pk madde.pk %}">
+                      {% csrf_token %}
+                      <label for="itiraz-{{ madde.pk }}">{{ madde.madde }}. madde itirazı</label>
+                      <textarea id="itiraz-{{ madde.pk }}" name="metin" maxlength="500" required></textarea>
+                      <button type="submit">İtiraz bırak</button>
+                    </form>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
     {% if duzenlenebilir %}
       <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
         {% csrf_token %}
