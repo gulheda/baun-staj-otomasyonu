@@ -60,3 +60,6 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - (a) Karara bağlandı, bkz. K-13.
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
+
+**K-A13 Şablondaki sayfa numarası.** Elimizdeki `sablonlar/KDYS.FR.0296.docx` dosyasının başlık kutusunda "Sayfa No **1/3**" yazıyor. Kural belgesindeki tabloda (madde 25) ise iki geçerli sürümde de "1/1" var. Sentetik formlar şimdilik madde 25'e uyması için 1/1 ile üretiliyor. Hangisi doğru? Yanlış olan kural belgesi mi, yoksa şablon dosyası mı? Gerçek formlarda 1/3 yazıyorsa madde 25, doğru formları YANLIŞ sayar.
+
