@@ -52,6 +52,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-19 (22.12.2026) Sunucu.** Geliştirme kullanıcının Mac'inde yapılır. Sunucu kararı W-06'dan önce verilir.
 
+**K-20 (22.12.2026) Sayfa No 1/1.** Kullanıcı "elimizdeki belgeye göre yap" dedi. Şablonda "Sayfa No" değeri sabit metin değil; Word'ün `PAGE/NUMPAGES` alanından geliyor. Şablon tek sayfa olduğu için (docProps: Pages=1) Word'de "1/1" görünür. python-docx'in okuduğu "1/3" eski bir alan önbelleğiydi. Kural belgesi doğrudur: madde 25'te iki sürüm için de 1/1 geçerlidir. Kod değişmez.
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -60,6 +62,3 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - (a) Karara bağlandı, bkz. K-13.
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
-
-**K-A13 Şablondaki sayfa numarası.** Elimizdeki `sablonlar/KDYS.FR.0296.docx` dosyasının başlık kutusunda "Sayfa No **1/3**" yazıyor. Kural belgesindeki tabloda (madde 25) ise iki geçerli sürümde de "1/1" var. Sentetik formlar şimdilik madde 25'e uyması için 1/1 ile üretiliyor. Hangisi doğru? Yanlış olan kural belgesi mi, yoksa şablon dosyası mı? Gerçek formlarda 1/3 yazıyorsa madde 25, doğru formları YANLIŞ sayar.
-
