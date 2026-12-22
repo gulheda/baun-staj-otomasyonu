@@ -64,3 +64,5 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
 
 **K-A14 Belge saklama ve silme süresi.** Yüklenen başvuru belgeleri (EK-1, Excel, EK-2, defter, sicil fişi) ve erişim kayıtları ne kadar saklanacak? Öneri: mezuniyetten sonra mevzuatın öngördüğü süre (staj belgeleri öğrenci dosyasının parçası sayılır); web sistemi yalnızca iş akışı kopyasını tutar ve AKTARILDI durumundan N ay sonra siler. N için bölüm/staj komisyonunun görüşü gerekir.
+
+**K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
