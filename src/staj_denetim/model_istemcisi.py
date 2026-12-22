@@ -26,6 +26,10 @@ class OpenAIUyumluIstemci:
         self._ayarlar = ayarlar
         self._transport = transport
 
+    @property
+    def model_adi(self) -> str:
+        return self._ayarlar.model_adi
+
     def tamamla(
         self,
         istem: str,

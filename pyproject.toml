@@ -15,6 +15,9 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest", "ruff", "reportlab"]
 
+[project.scripts]
+staj-denetim = "staj_denetim.cli:main"
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"
