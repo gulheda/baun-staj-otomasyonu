@@ -22,30 +22,42 @@ fi
 if [[ -n "$soffice_yolu" ]]; then
   "$soffice_yolu" "-env:UserInstallation=file://$gecici/profil" \
     --headless --convert-to pdf --outdir "$gecici" "${belgeler[@]}"
+  uv run python scripts/sentetik_uret.py --pdf-dizini "$gecici"
 elif [[ "$(uname -s)" == Darwin ]] && command -v osascript >/dev/null; then
+  durum=0
   for belge in "${belgeler[@]}"; do
     ad="${belge##*/}"
-    osascript - "$belge" "$gecici/${ad%.docx}.pdf" <<'APPLESCRIPT'
+    if ! osascript - "$belge" "$gecici/${ad%.docx}.pdf" <<'APPLESCRIPT'
 on run argv
-    set docxFile to POSIX file (item 1 of argv)
-    set pdfFile to POSIX file (item 2 of argv)
+    set p to item 1 of argv
+    set cikti to item 2 of argv
+    -- Word'de kaydetme ve kapatma için open komutunun döndürdüğü belgeyi kullan.
     tell application "Microsoft Word"
-        open docxFile
-        set convertedDocument to active document
+        set doc to open file name (POSIX file p as text)
         try
-            save as convertedDocument file name (pdfFile as text) file format format PDF
+            save as doc file name (POSIX file cikti as text) file format format PDF
         on error errorMessage number errorNumber
-            close convertedDocument saving no
+            try
+                close doc saving no
+            end try
             error errorMessage number errorNumber
         end try
-        close convertedDocument saving no
+        close doc saving no
     end tell
 end run
 APPLESCRIPT
+    then
+      printf 'Word PDF dönüşümü başarısız: %s\n' "$belge" >&2
+      durum=1
+      continue
+    fi
+    if ! uv run python scripts/sentetik_uret.py --pdf-dizini "$gecici" --pdf-belge "$ad"; then
+      printf 'Dönüştürülen PDF işlenemedi: %s\n' "$belge" >&2
+      durum=1
+    fi
   done
+  exit "$durum"
 else
   echo "PDF dönüşümü için LibreOffice veya macOS üzerinde Microsoft Word gerekir." >&2
   exit 1
 fi
-
-uv run python scripts/sentetik_uret.py --pdf-dizini "$gecici"

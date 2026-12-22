@@ -1,6 +1,7 @@
 """EK-1 şablonunu doldurur ve bağımsız kural etiketlerini üretir."""
 
 import json
+import re
 from datetime import date, timedelta
 from io import BytesIO
 from itertools import cycle, islice
@@ -327,7 +328,7 @@ def _docx_kaydet(belge: DocxBelgesi, yol: Path) -> None:
 
 
 def uret(adet: int, tohum: int, cikti: Path) -> list[Path]:
-    """Varyantları sırayla döndürerek DOCX ve yanına etiket JSON'u yazar.
+    """Eski çıktıları temizler ve varyantlardan DOCX ile etiket JSON'u üretir.
 
     Dönüş değeri üretilen DOCX yollarıdır.
     """
@@ -336,6 +337,14 @@ def uret(adet: int, tohum: int, cikti: Path) -> list[Path]:
     if "gercek" in cikti.parts or "gercek" in cikti.resolve().parts:
         raise ValueError("Sentetik çıktı için gerçek belge klasörü kullanılamaz.")
     cikti.mkdir(parents=True, exist_ok=True)
+    # PNG'ler ayrı dosyalar olarak yazılmaz, DOCX'e gömülür.
+    for yol in cikti.iterdir():
+        if (
+            re.fullmatch(r"[0-9]{3}\.(docx|etiket\.json|pdf)", yol.name)
+            and not yol.is_symlink()
+            and yol.is_file()
+        ):
+            yol.unlink()
     rastgele = Random(tohum)
     belgeler = []
     for sira, varyant in enumerate(islice(cycle(varyantlar), adet), start=1):

@@ -250,3 +250,28 @@ def test_adet_sinirlari(tmp_path: Path) -> None:
     assert not list(tmp_path.iterdir())
     with pytest.raises(ValueError, match="negatif"):
         uret(-1, 1, tmp_path)
+
+
+def test_yeniden_uretim_eski_ciktilari_temizler(tmp_path: Path) -> None:
+    ilk_belgeler = uret(5, 1, tmp_path)
+    assert len(ilk_belgeler) == 5
+    for yol in ilk_belgeler:
+        yol.with_suffix(".pdf").touch()
+
+    diger_adlar = {"notlar.docx", "elle.etiket.json", "ek.pdf", "001.png", "003.pdf.bak"}
+    for ad in diger_adlar:
+        (tmp_path / ad).write_text("korunacak", encoding="utf-8")
+    (tmp_path / "006.pdf").mkdir()
+
+    assert uret(3, 2, tmp_path) == ilk_belgeler[:3]
+    assert {yol.name for yol in tmp_path.iterdir()} == diger_adlar | {
+        "001.docx",
+        "002.docx",
+        "003.docx",
+        "001.etiket.json",
+        "002.etiket.json",
+        "003.etiket.json",
+        "006.pdf",
+    }
+    for ad in diger_adlar:
+        assert (tmp_path / ad).read_text(encoding="utf-8") == "korunacak"
