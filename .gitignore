@@ -3,6 +3,9 @@ veri/gercek/
 **/gercek/
 *.gercek.*
 
+# Sentetik üretim çıktıları
+veri/sentetik/uretilen/
+
 # Ajan çalışma dosyaları
 .ajan/
 .worktrees/
