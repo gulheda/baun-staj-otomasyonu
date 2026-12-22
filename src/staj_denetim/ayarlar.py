@@ -1,5 +1,6 @@
 from ipaddress import ip_address, ip_network
 from os import environ
+from pathlib import Path
 from typing import Any, Self
 
 import httpx
@@ -12,7 +13,18 @@ _IZINLI_AGLAR = tuple(
 
 
 class GuvenlikHatasi(Exception):
-    """Model adresi güvenlik koşullarını karşılamadığında oluşur."""
+    """Bir adres veya dosya yolu güvenlik koşullarını karşılamadığında oluşur."""
+
+
+def sentetik_yollari_dogrula(*yollar: Path | None) -> None:
+    """Sentetik modda gerçek veri yollarını ve bu yollara giden bağları reddeder."""
+    if environ.get("STAJ_SENTETIK_MOD") != "1":
+        return
+    for yol in yollar:
+        if yol is not None and ("gercek" in yol.parts or "gercek" in yol.resolve().parts):
+            raise GuvenlikHatasi(
+                f"Sentetik modda gercek klasöründeki girdilere izin verilmiyor ({yol})."
+            )
 
 
 def model_adresini_dogrula(adres: str) -> bool:
