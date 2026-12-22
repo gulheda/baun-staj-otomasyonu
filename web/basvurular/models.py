@@ -7,8 +7,16 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
 from django.db import models, router, transaction
-from django_fsm import ConcurrentTransitionMixin, FSMField, has_transition_perm, transition
+from django.dispatch import receiver
+from django_fsm import (
+    ConcurrentTransition,
+    ConcurrentTransitionMixin,
+    FSMField,
+    has_transition_perm,
+    transition,
+)
 from simple_history.models import HistoricalRecords
+from simple_history.signals import pre_create_historical_record
 
 
 class KullaniciYoneticisi(BaseUserManager):
@@ -112,6 +120,13 @@ def _is_akisi(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
     return yapan is OtomatikIslem.IS_AKISI
 
 
+class BasvuruGecmisAlanlari(models.Model):
+    islem_yapan_eposta = models.EmailField("işlemi yapanın e-postası", blank=True)
+
+    class Meta:
+        abstract = True
+
+
 class Basvuru(ConcurrentTransitionMixin, models.Model):
     class StajTuru(models.TextChoices):
         ZORUNLU_1 = "ZORUNLU_1", "Zorunlu staj 1"
@@ -146,8 +161,8 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     olusturma = models.DateTimeField("oluşturma", auto_now_add=True)
     guncelleme = models.DateTimeField("güncelleme", auto_now=True)
-    history = HistoricalRecords(use_base_model_db=True)
-    _gecis: tuple[IslemYapan, str] | None = None
+    history = HistoricalRecords(bases=(BasvuruGecmisAlanlari,), use_base_model_db=True)
+    _gecis: tuple[IslemYapan, str, str, int] | None = None
 
     class Meta:
         verbose_name = "başvuru"
@@ -175,7 +190,13 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
         if self._gecis is not None:
             raise ValueError("Yeni bir geçişten önce başvuruyu kaydedin.")
-        self._gecis = yapan, self.durum
+        if self._state.adding:
+            raise ValueError("Geçişten önce başvuruyu kaydedin.")
+        veritabani = router.db_for_write(type(self), instance=self)
+        basvurular = type(self).objects.using(veritabani)
+        if not basvurular.filter(pk=self.pk, ogrenci_id=self.ogrenci_id).exists():
+            raise PermissionDenied("Başvurunun sahibi değişti veya başvuru artık mevcut değil.")
+        self._gecis = yapan, self.durum, metod.__name__, self.ogrenci_id
 
     def save(
         self,
@@ -188,7 +209,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             super().save(using=using, update_fields=update_fields, **kwargs)
             return
 
-        yapan, eski_durum = self._gecis
+        yapan, eski_durum, metod_adi, ogrenci_id = self._gecis
         if update_fields is not None:
             update_fields = {*update_fields, "durum", "guncelleme"}
         self._history_user = yapan if isinstance(yapan, Kullanici) else None
@@ -198,6 +219,14 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         veritabani = using or router.db_for_write(type(self), instance=self)
         try:
             with transaction.atomic(using=veritabani):
+                # Geçiş çağrısı ile kayıt arasında başvuru devredilmiş olabilir.
+                guncel = type(self).objects.using(veritabani).select_for_update().get(pk=self.pk)
+                if guncel.ogrenci_id != ogrenci_id or self.ogrenci_id != ogrenci_id:
+                    raise PermissionDenied("Başvurunun sahibi değişti.")
+                if guncel.durum != eski_durum:
+                    raise ConcurrentTransition("Başvurunun durumu değişti.")
+                if not has_transition_perm(getattr(guncel, metod_adi), yapan):
+                    raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
                 super().save(using=veritabani, update_fields=update_fields, **kwargs)
         finally:
             del self._history_user, self._change_reason
@@ -309,3 +338,11 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     @transition(field=durum, source=Durum.TAMAMLANDI, target=Durum.AKTARILDI, permission=_is_akisi)
     def aktar(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.aktar, yapan)
+
+
+@receiver(pre_create_historical_record, sender=Basvuru.history.model)
+def basvuru_gecmisine_eposta_kaydet(
+    history_instance: BasvuruGecmisAlanlari, history_user: Kullanici | None, **kwargs: object
+) -> None:
+    if history_user is not None:
+        history_instance.islem_yapan_eposta = history_user.email

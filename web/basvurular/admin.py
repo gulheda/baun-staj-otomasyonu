@@ -77,4 +77,4 @@ class BasvuruAdmin(SaltOkunurGecmisAdmin):
     list_filter = ("durum",)
     list_select_related = ("ogrenci",)
     readonly_fields = ("durum", "olusturma", "guncelleme")
-    history_list_display = ("durum",)
+    history_list_display = ("durum", "islem_yapan_eposta")

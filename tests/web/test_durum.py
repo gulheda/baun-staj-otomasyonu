@@ -59,9 +59,11 @@ def test_gecerli_gecisler_aktor_ve_gecmisle_kaydedilir(
     gerekce = f"{kaynak} → {hedef}"
     if isinstance(yapan, OtomatikIslem):
         assert yeni.history_user is None
+        assert yeni.islem_yapan_eposta == ""
         gerekce += f" ({yapan.value})"
     else:
         assert yeni.history_user == yapan
+        assert yeni.islem_yapan_eposta == yapan.email
     assert yeni.history_change_reason == gerekce
 
 
@@ -134,6 +136,32 @@ def test_eski_durum_uzerine_yazilamaz(ogrenci: Kullanici, komisyon: Kullanici) -
     eski_kopya.buroya_gonder(komisyon)
     eski_kopya.save()
     assert eski_kopya.history.count() == 3
+
+
+@pytest.mark.parametrize("gecis_devirden_once", [False, True])
+def test_devredilen_basvuruda_eski_ogrencinin_gecisi_reddedilir(
+    ogrenci: Kullanici, gecis_devirden_once: bool
+) -> None:
+    eski_kopya = _basvuru(ogrenci)
+    guncel = Basvuru.objects.get(pk=eski_kopya.pk)
+    yeni_ogrenci = Kullanici.objects.create_user("yeni-ogrenci@ornek.test")
+    if gecis_devirden_once:
+        eski_kopya.gonder(ogrenci)
+
+    guncel.ogrenci = yeni_ogrenci
+    guncel.save(update_fields=["ogrenci"])
+    gecmis = list(guncel.history.values_list("pk", "durum", "ogrenci_id"))
+
+    with pytest.raises(PermissionDenied):
+        if gecis_devirden_once:
+            eski_kopya.save()
+        else:
+            eski_kopya.gonder(ogrenci)
+
+    guncel.refresh_from_db()
+    assert guncel.ogrenci == yeni_ogrenci
+    assert guncel.durum == Durum.TASLAK
+    assert list(guncel.history.values_list("pk", "durum", "ogrenci_id")) == gecmis
 
 
 def test_durumu_dogrudan_atama_reddedilir(ogrenci: Kullanici) -> None:

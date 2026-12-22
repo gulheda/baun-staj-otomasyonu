@@ -130,6 +130,28 @@ def test_admin_basvuru_durum_filtresi_ve_gecmis(client: Client, ogrenci: Kullani
     assert client.post(ayrinti).status_code == 405
 
 
+def test_silinen_komisyon_uyesi_basvuru_gecmisinde_gorunur(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    basvuru = Basvuru.objects.create(
+        ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1, durum=Basvuru.Durum.INCELEMEDE
+    )
+    basvuru.onayla(komisyon)
+    basvuru.save()
+    eposta = komisyon.email
+    komisyon.delete()
+
+    kayit = basvuru.history.first()
+    assert kayit.history_user is None
+    assert kayit.islem_yapan_eposta == eposta
+
+    yonetici = Kullanici.objects.create_superuser("yonetici@ornek.test", SIFRE)
+    client.force_login(yonetici)
+    yanit = client.get(reverse("admin:basvurular_basvuru_history", args=[basvuru.pk]))
+    assert yanit.status_code == 200
+    assert eposta in yanit.content.decode()
+
+
 def test_ornek_veri_komutu_tekrar_calistirilabilir() -> None:
     ilk_cikti = StringIO()
     call_command("ornek_veri", stdout=ilk_cikti)
