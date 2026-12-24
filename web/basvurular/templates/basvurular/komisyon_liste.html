@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Komisyon başvuruları</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    .filtreler { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-block: 1.5rem; }
+    .filtreler label { display: block; }
+    .tablo { overflow-x: auto; margin-block: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; text-align: left; }
+    td, th { padding: .65rem; border-bottom: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Komisyon başvuruları</h1>
+    <form method="get" class="filtreler">
+      {% for alan in filtre %}
+        <div>{{ alan.errors }}{{ alan.label_tag }}{{ alan }}</div>
+      {% endfor %}
+      <button type="submit">Filtrele</button>
+    </form>
+    <div class="tablo">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Başvuru</th>
+            <th scope="col">Öğrenci</th>
+            <th scope="col">Öğrenci numarası</th>
+            <th scope="col">Staj türü</th>
+            <th scope="col">Durum</th>
+            <th scope="col">Gönderim tarihi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for basvuru in basvurular %}
+            <tr>
+              <th scope="row"><a href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}">Başvuru {{ basvuru.pk }}</a></th>
+              <td>{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
+              <td>{{ basvuru.ek1_formu.ogrenci_no|default:basvuru.ogrenci.ogrenci_no|default:"—" }}</td>
+              <td>{{ basvuru.get_staj_turu_display }}</td>
+              <td>{{ basvuru.get_durum_display }}</td>
+              <td>{{ basvuru.gonderim_zamani|date:"d.m.Y H:i"|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6">Başvuru bulunamadı.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="{% url 'cikis' %}">
+      {% csrf_token %}
+      <button type="submit">Çıkış yap</button>
+    </form>
+  </main>
+</body>
+</html>

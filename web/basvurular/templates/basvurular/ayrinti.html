@@ -20,6 +20,12 @@
         <dd>{{ basvuru.aydinlatma_okuma_zamani|date:"d.m.Y H:i" }}</dd>
       {% endif %}
     </dl>
+    {% if hoca_kontrolu %}
+      <section>
+        <h2>Hoca kararları</h2>
+        {% include "basvurular/hoca_kararlari.html" with kontrol=hoca_kontrolu only %}
+      </section>
+    {% endif %}
     {% if duzenlenebilir %}
       <p><a href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a></p>
       {% if not model_akisi %}
@@ -58,7 +64,7 @@
     {% endif %}
     {{ itiraz_hatalari|default_if_none:"" }}
     {% if maddeler %}
-      <h2>EK-1 ön kontrol sonucu</h2>
+      <h2>{% if hoca_kontrolu %}EK-1 denetim sonucu{% else %}EK-1 ön kontrol sonucu{% endif %}</h2>
       <table>
         <thead>
           <tr>
@@ -72,8 +78,13 @@
           {% for madde in maddeler %}
             <tr>
               <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
-              <td>{% if imzali and madde.karar == "BELIRSIZ" %}Komisyon inceleyecek{% else %}{{ madde.etiket.value }}{% endif %}</td>
-              <td>{{ madde.gerekce }}</td>
+              <td>
+                {% if madde.karar_turu == "HOCA" %}
+                  {% if madde.karar == "DOGRU" %}Uygun{% elif madde.karar == "YANLIS" %}Uygun değil{% else %}Seçilmedi{% endif %}
+                {% elif imzali and madde.karar == "BELIRSIZ" %}Komisyon inceleyecek
+                {% else %}{{ madde.etiket.value }}{% endif %}
+              </td>
+              <td>{{ madde.gerekce|linebreaksbr }}</td>
               {% if itiraz_edebilir %}
                 <td>
                   {% if madde.itiraz %}

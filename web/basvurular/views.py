@@ -97,17 +97,6 @@ def basvurularim(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
-def komisyon(request: HttpRequest) -> HttpResponse:
-    if _rol_sayfasi(request.user) != "komisyon":
-        raise PermissionDenied
-    return render(
-        request,
-        "basvurular/liste.html",
-        {"baslik": "Komisyon başvuruları", "basvurular": Basvuru.objects.all()},
-    )
-
-
-@login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def basvuru_yeni(request: HttpRequest) -> HttpResponse:
     if _rol_sayfasi(request.user) != "basvurularim":
@@ -262,6 +251,7 @@ def _ayrintiyi_goster(
             "denetim_suruyor": on_kontrolde and not denetim_hatasi,
             "denetim_hatasi": denetim_hatasi,
             "maddeler": maddeler,
+            "hoca_kontrolu": basvuru.hoca_kontrolleri.select_related("yapan").first(),
             "liste": _rol_sayfasi(request.user),
         },
         status=durum_kodu,
@@ -343,9 +333,14 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 
 @login_required
 @require_POST
+@transaction.atomic
 def itiraz_birak(request: HttpRequest, basvuru_id: int, madde_id: int) -> HttpResponse:
     basvuru = get_object_or_404(_ogrenci_basvurulari(request.user), pk=basvuru_id)
-    madde = get_object_or_404(MaddeSonucu, pk=madde_id, sonuc__belge__basvuru=basvuru)
+    madde = get_object_or_404(
+        MaddeSonucu.objects.select_for_update(of=("self",)),
+        pk=madde_id,
+        sonuc__belge__basvuru=basvuru,
+    )
     if not madde.itiraz_edilebilir:
         raise PermissionDenied("Bu madde sonucuna itiraz bırakılamaz.")
 
@@ -383,6 +378,8 @@ def belge_indir(request: HttpRequest, belge_id: int) -> FileResponse:
     yanit = FileResponse(
         dosya, as_attachment=not goruntule, filename=belge.ozgun_ad, content_type=content_type
     )
+    if goruntule:
+        yanit.headers["X-Frame-Options"] = "SAMEORIGIN"
     try:
         BelgeErisimKaydi.objects.create(belge=belge, kullanici=request.user)
     except Exception:

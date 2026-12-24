@@ -9,7 +9,7 @@ from django.utils import timezone
 from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .ek1 import MADDE_ALANLARI, form_sonuclari
-from .models import Basvuru, Belge, Ek1Formu
+from .models import Basvuru, Belge, Ek1Formu, HocaKontrolu
 
 _PDF = (".pdf", b"%PDF-", 10)
 _DOSYA_KURALLARI = {
@@ -133,3 +133,66 @@ class GonderimFormu(forms.Form):
 
 class ItirazFormu(forms.Form):
     metin = forms.CharField(label="İtiraz açıklaması", max_length=500)
+
+
+class KomisyonFiltreFormu(forms.Form):
+    durum = forms.ChoiceField(
+        label="Durum",
+        choices=(("", "Tümü"), *Basvuru.Durum.choices),
+        initial=Basvuru.Durum.INCELEMEDE,
+        required=False,
+    )
+    arama = forms.CharField(label="Öğrenci adı veya numarası", required=False)
+    staj_turu = forms.ChoiceField(
+        label="Staj türü", choices=(("", "Tümü"), *Basvuru.StajTuru.choices), required=False
+    )
+    gonderim_tarihi = forms.DateField(
+        label="Gönderim tarihi",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        required=False,
+    )
+    siralama = forms.ChoiceField(
+        label="Sıralama",
+        choices=(("yeni", "En yeni gönderim"), ("eski", "En eski gönderim")),
+        initial="yeni",
+        required=False,
+    )
+
+
+class HocaKontrolFormu(forms.ModelForm):
+    surum = forms.CharField(widget=forms.HiddenInput)
+    duzeltme_notu = forms.CharField(
+        label="Düzeltme notu",
+        help_text="Düzeltme istemek için en az 10 karakter yazın.",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        required=False,
+    )
+
+    class Meta:
+        model = HocaKontrolu
+        fields = (*HocaKontrolu.MADDELER, "not_metni")
+        widgets = {alan: forms.RadioSelect for alan in HocaKontrolu.MADDELER} | {
+            "not_metni": forms.Textarea(attrs={"rows": 2}),
+        }
+        help_texts = {
+            "onay_tarihi": (
+                "Onay tarihi yükleme tarihinden sonra olamaz. İmzalı nüsha staj başlangıcından "
+                "en az 20 gün önce yüklenmiş olmalı."
+            ),
+        }
+
+    def __init__(self, *args: object, islem: str = "", **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.islem = islem
+        for alan in HocaKontrolu.MADDELER:
+            self.fields[alan].choices = (("", "Seçilmedi"), *HocaKontrolu.Secim.choices)
+
+    def clean(self) -> dict[str, object]:
+        alanlar = super().clean()
+        if self.islem == "duzeltme_iste" and len(alanlar.get("duzeltme_notu", "")) < 10:
+            self.add_error("duzeltme_notu", "Düzeltme notu en az 10 karakter olmalı.")
+        if self.islem == "onayla" and any(
+            alanlar.get(alan) != HocaKontrolu.Secim.UYGUN for alan in HocaKontrolu.MADDELER
+        ):
+            self.add_error(None, "Onaylamak için beş kontrolün de uygun olması gerekir.")
+        return alanlar

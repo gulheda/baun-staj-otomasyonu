@@ -58,7 +58,8 @@ def test_komisyon_basvurulari_listeler(
 ) -> None:
     basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1)
     client.force_login(komisyon)
-    assert list(client.get("/komisyon/").context["basvurular"]) == [basvuru]
+    assert list(client.get("/komisyon/").context["basvurular"]) == []
+    assert list(client.get("/komisyon/", {"durum": ""}).context["basvurular"]) == [basvuru]
     assert client.get("/basvurularim/").status_code == 403
 
 
