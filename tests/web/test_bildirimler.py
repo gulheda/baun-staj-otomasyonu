@@ -8,7 +8,7 @@ from basvurular import bildirimler
 from basvurular.models import Basvuru, Bildirim, Ek1Formu, Kullanici, OtomatikIslem
 from django.core.mail import EmailMessage
 from django.core.management import call_command
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -59,7 +59,6 @@ def test_gecise_gore_her_aliciya_bir_eposta(
     ogrenci: Kullanici,
     komisyon: Kullanici,
     mailoutbox: list[EmailMessage],
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     request: pytest.FixtureRequest,
     settings,
     kaynak: Durum,
@@ -86,11 +85,10 @@ def test_gecise_gore_her_aliciya_bir_eposta(
         )
     basvuru = _basvuru(ogrenci, kaynak)
     yapan = request.getfixturevalue(aktor) if isinstance(aktor, str) else aktor
-    with django_capture_on_commit_callbacks(execute=True):
-        getattr(basvuru, metod)(yapan)
-        basvuru.save(update_fields=["durum"])
-        basvuru.save(update_fields=["guncelleme"])
-        assert not basvuru.bildirimler.exists()
+    getattr(basvuru, metod)(yapan)
+    basvuru.save(update_fields=["durum"])
+    basvuru.save(update_fields=["guncelleme"])
+    assert basvuru.bildirimler.count() == len(alicilar)
     assert not mailoutbox
 
     call_command("denetim_iscisi", "--bir-kez")
@@ -114,19 +112,66 @@ def test_gecise_gore_her_aliciya_bir_eposta(
 def test_geri_alinan_gecis_bildirim_uretmez(
     ogrenci: Kullanici,
     komisyon: Kullanici,
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     basvuru = _basvuru(ogrenci, Durum.INCELEMEDE)
-    with django_capture_on_commit_callbacks(execute=True) as callbackler:
-        with transaction.atomic():
-            basvuru.onayla(komisyon)
-            basvuru.save()
-            transaction.set_rollback(True)
+    with transaction.atomic():
+        basvuru.onayla(komisyon)
+        basvuru.save()
+        assert basvuru.bildirimler.exists()
+        transaction.set_rollback(True)
 
     basvuru.refresh_from_db()
     assert basvuru.durum == Durum.INCELEMEDE
-    assert not callbackler
     assert not basvuru.bildirimler.exists()
+
+
+def test_bildirim_kaydi_hatasinda_gecis_geri_alinir(
+    ogrenci: Kullanici,
+    komisyon: Kullanici,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    basvuru = _basvuru(ogrenci, Durum.INCELEMEDE)
+    gecmis_sayisi = basvuru.history.count()
+    bildirim_sorgusu = Bildirim.objects.all()
+    monkeypatch.setattr(
+        bildirim_sorgusu, "bulk_create", Mock(side_effect=IntegrityError("Bildirim kaydedilemedi"))
+    )
+    monkeypatch.setattr(Bildirim.objects, "using", Mock(return_value=bildirim_sorgusu))
+
+    basvuru.onayla(komisyon)
+    with pytest.raises(IntegrityError, match="Bildirim kaydedilemedi"):
+        basvuru.save()
+
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Durum.INCELEMEDE
+    assert basvuru.history.count() == gecmis_sayisi
+    assert not basvuru.bildirimler.exists()
+
+
+@pytest.mark.parametrize(
+    ("alan", "deger"), [("bildirim_al", False), ("rol", Kullanici.Rol.OGRENCI)]
+)
+def test_isci_uygunlugunu_yitiren_komisyon_alicisina_gondermez(
+    ogrenci: Kullanici,
+    komisyon: Kullanici,
+    mailoutbox: list[EmailMessage],
+    alan: str,
+    deger: bool | Kullanici.Rol,
+) -> None:
+    basvuru = _basvuru(ogrenci, Durum.ON_KONTROLDE)
+    basvuru.on_kontrol_temiz(ON_KONTROL)
+    basvuru.save()
+    bildirim = basvuru.bildirimler.get(alici_eposta=komisyon.email, durum=Bildirim.Durum.BEKLIYOR)
+
+    setattr(komisyon, alan, deger)
+    komisyon.save(update_fields=[alan])
+    call_command("denetim_iscisi", "--bir-kez")
+
+    bildirim.refresh_from_db()
+    assert bildirim.durum == Bildirim.Durum.IPTAL
+    assert bildirim.alinma_zamani is None
+    assert bildirim.gonderilme_zamani is None
+    assert [eposta.to for eposta in mailoutbox] == [[ogrenci.email]]
 
 
 def test_gonderim_uc_deneme_sonra_hata_verir_ve_admin_yeniden_kuyruklar(
@@ -134,13 +179,11 @@ def test_gonderim_uc_deneme_sonra_hata_verir_ve_admin_yeniden_kuyruklar(
     ogrenci: Kullanici,
     komisyon: Kullanici,
     mailoutbox: list[EmailMessage],
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     basvuru = _basvuru(ogrenci, Durum.INCELEMEDE)
-    with django_capture_on_commit_callbacks(execute=True):
-        basvuru.onayla(komisyon)
-        basvuru.save()
+    basvuru.onayla(komisyon)
+    basvuru.save()
     bildirim = basvuru.bildirimler.get()
     with monkeypatch.context() as sahte:
         smtp_hatasi = Mock(side_effect=SMTPException("Gönderim başarısız"))
@@ -156,9 +199,8 @@ def test_gonderim_uc_deneme_sonra_hata_verir_ve_admin_yeniden_kuyruklar(
     basvuru.refresh_from_db()
     assert basvuru.durum == Durum.ONAYLANDI
 
-    with django_capture_on_commit_callbacks(execute=True):
-        basvuru.buroya_gonder(komisyon)
-        basvuru.save()
+    basvuru.buroya_gonder(komisyon)
+    basvuru.save()
     bekleyen = basvuru.bildirimler.get(durum=Bildirim.Durum.BEKLIYOR)
     bekleyen.deneme_sayisi = 1
     bekleyen.save(update_fields=["deneme_sayisi"])
@@ -192,12 +234,10 @@ def test_gonderim_uc_deneme_sonra_hata_verir_ve_admin_yeniden_kuyruklar(
 def test_isci_alinmis_bildirimi_yalniz_zaman_asimindan_sonra_tekrar_alir(
     ogrenci: Kullanici,
     komisyon: Kullanici,
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     basvuru = _basvuru(ogrenci, Durum.INCELEMEDE)
-    with django_capture_on_commit_callbacks(execute=True):
-        basvuru.onayla(komisyon)
-        basvuru.save()
+    basvuru.onayla(komisyon)
+    basvuru.save()
     ilk = bildirimler._bekleyen_bildirimi_al()
     assert ilk is not None and ilk.deneme_sayisi == 1
     assert bildirimler._bekleyen_bildirimi_al() is None

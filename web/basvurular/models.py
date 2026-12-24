@@ -311,7 +311,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             super().save(using=using, update_fields=update_fields, **kwargs)
             return
 
-        from .bildirimler import bildirimi_planla
+        from .bildirimler import bildirimleri_olustur
 
         yapan, eski_durum, metod_adi, ogrenci_id, not_metni = self._gecis
         if update_fields is not None:
@@ -332,7 +332,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
                 if not has_transition_perm(getattr(guncel, metod_adi), yapan):
                     raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
                 super().save(using=veritabani, update_fields=update_fields, **kwargs)
-                bildirimi_planla(
+                bildirimleri_olustur(
                     self.pk, ogrenci_id, eski_durum, self.durum, not_metni, veritabani
                 )
                 if metod_adi in {"gonder", "yeniden_gonder"} and guncel.model_akisi:
@@ -468,6 +468,7 @@ class Bildirim(models.Model):
         BEKLIYOR = "BEKLIYOR", "Bekliyor"
         GONDERILDI = "GONDERILDI", "Gönderildi"
         HATA = "HATA", "Hata"
+        IPTAL = "IPTAL", "İptal"
 
     basvuru = models.ForeignKey(
         Basvuru, on_delete=models.PROTECT, related_name="bildirimler", verbose_name="başvuru"
@@ -475,6 +476,7 @@ class Bildirim(models.Model):
     kaynak_durum = models.CharField("kaynak durum", max_length=24, choices=Basvuru.Durum.choices)
     hedef_durum = models.CharField("hedef durum", max_length=24, choices=Basvuru.Durum.choices)
     alici_eposta = models.EmailField("alıcı e-posta")
+    komisyon_bildirimi = models.BooleanField("komisyon bildirimi", default=False)
     konu = models.CharField("konu", max_length=200)
     metin = models.TextField("metin")
     durum = models.CharField(

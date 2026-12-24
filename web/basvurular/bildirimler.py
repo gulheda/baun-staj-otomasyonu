@@ -24,7 +24,7 @@ _DENEME_SINIRI = 3
 _NUMARA = re.compile(r"\+?\(?\d(?:[ \t\u00a0\u202f().‐‑–—-]*\d){6,}")
 
 
-def bildirimi_planla(
+def bildirimleri_olustur(
     basvuru_id: int,
     ogrenci_id: int,
     kaynak_durum: str,
@@ -35,22 +35,6 @@ def bildirimi_planla(
     if hedef_durum not in _KONULAR:
         return
 
-    def kaydet() -> None:
-        _bildirimleri_olustur(
-            basvuru_id, ogrenci_id, kaynak_durum, Basvuru.Durum(hedef_durum), not_metni, veritabani
-        )
-
-    transaction.on_commit(kaydet, using=veritabani, robust=True)
-
-
-def _bildirimleri_olustur(
-    basvuru_id: int,
-    ogrenci_id: int,
-    kaynak_durum: str,
-    hedef_durum: Basvuru.Durum,
-    not_metni: str,
-    veritabani: str,
-) -> None:
     kullanicilar = Kullanici.objects.using(veritabani)
     ogrenci = kullanicilar.only("first_name", "last_name", "email").get(pk=ogrenci_id)
     ad = ogrenci.get_full_name() or (
@@ -59,22 +43,26 @@ def _bildirimleri_olustur(
         .values_list("ad_soyad", flat=True)
         .first()
     )
-    alicilar = [(ogrenci.email, _KONULAR[hedef_durum], "basvuru_ayrinti")]
+    alicilar = [(ogrenci.email, False)]
     if hedef_durum == Basvuru.Durum.INCELEMEDE:
         komisyon = kullanicilar.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
         alicilar.extend(
-            (eposta, "Yeni başvuru inceleme bekliyor", "komisyon_basvuru_ayrinti")
+            (eposta, True)
             for eposta in komisyon.exclude(pk=ogrenci_id).values_list("email", flat=True)
         )
 
     baglam = {
         "ad": _NUMARA.sub("[numara gizlendi]", ad or ""),
         "basvuru_id": basvuru_id,
-        "durum": hedef_durum.label,
+        "durum": Basvuru.Durum(hedef_durum).label,
         "not_metni": _NUMARA.sub("[numara gizlendi]", not_metni),
     }
     bildirimler = []
-    for eposta, konu, sayfa in alicilar:
+    for eposta, komisyon_bildirimi in alicilar:
+        if komisyon_bildirimi:
+            konu, sayfa = "Yeni başvuru inceleme bekliyor", "komisyon_basvuru_ayrinti"
+        else:
+            konu, sayfa = _KONULAR[hedef_durum], "basvuru_ayrinti"
         baglanti = settings.SITE_URL.rstrip("/") + reverse(sayfa, args=[basvuru_id])
         bildirimler.append(
             Bildirim(
@@ -82,6 +70,7 @@ def _bildirimleri_olustur(
                 kaynak_durum=kaynak_durum,
                 hedef_durum=hedef_durum,
                 alici_eposta=eposta,
+                komisyon_bildirimi=komisyon_bildirimi,
                 konu=konu,
                 metin=render_to_string(
                     "basvurular/eposta/durum.txt", {**baglam, "baglanti": baglanti}
@@ -127,6 +116,17 @@ def bekleyen_bildirimi_gonder() -> bool:
         alinma_zamani=bildirim.alinma_zamani,
         deneme_sayisi=bildirim.deneme_sayisi,
     )
+    if bildirim.komisyon_bildirimi and not Kullanici.objects.filter(
+        email=bildirim.alici_eposta, rol=Kullanici.Rol.KOMISYON, bildirim_al=True
+    ).exists():
+        aktif_deneme.update(
+            durum=Bildirim.Durum.IPTAL,
+            hata_metni="",
+            alinma_zamani=None,
+            guncelleme=timezone.now(),
+        )
+        return True
+
     try:
         gonderilen = send_mail(
             bildirim.konu,
