@@ -6,9 +6,12 @@ from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
+from cryptography.fernet import Fernet
+from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models, router, transaction
 from django.dispatch import receiver
 from django_fsm import (
@@ -216,8 +219,16 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     def ogrenci_duzenleyebilir(self) -> bool:
         return self.durum in {self.Durum.TASLAK, self.Durum.DUZELTME_BEKLIYOR}
 
-    def clean(self) -> None:
-        super().clean()
+    @property
+    def model_akisi(self) -> bool:
+        """Ayar değişse de kaydedilmiş web formu eski PDF akışına dönmez."""
+        return settings.ON_KONTROL_MODEL and not hasattr(self, "ek1_formu")
+
+    def clean_fields(self, exclude: set[str] | None = None) -> None:
+        super().clean_fields(exclude=exclude)
+        # EK-1 taslağındaki hatalı tarih, yalnız staj türünü düzenlemeyi engellemez.
+        if exclude and {"baslangic_tarihi", "bitis_tarihi"}.intersection(exclude):
+            return
         if (
             self.baslangic_tarihi
             and self.bitis_tarihi
@@ -281,7 +292,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
                 if not has_transition_perm(getattr(guncel, metod_adi), yapan):
                     raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
                 super().save(using=veritabani, update_fields=update_fields, **kwargs)
-                if metod_adi in {"gonder", "yeniden_gonder"}:
+                if metod_adi in {"gonder", "yeniden_gonder"} and guncel.model_akisi:
                     belge_id = (
                         self.belgeler.using(veritabani)
                         .filter(etkin=True, tur=Belge.Tur.EK1_PDF)
@@ -409,12 +420,72 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         self._gecisi_hazirla(self.aktar, yapan)
 
 
+class SifreliKimlikAlani(models.TextField):
+    def from_db_value(
+        self, value: str | None, expression: object, connection: object
+    ) -> str | None:
+        if value is None:
+            return None
+        return Fernet(settings.TC_KIMLIK_ANAHTARI).decrypt(value.encode()).decode()
+
+    def get_prep_value(self, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return Fernet(settings.TC_KIMLIK_ANAHTARI).encrypt(value.encode()).decode()
+
+
+class Ek1Formu(models.Model):
+    basvuru = models.OneToOneField(Basvuru, on_delete=models.PROTECT, related_name="ek1_formu")
+    ogrenci_no = models.CharField("öğrenci numarası", max_length=32, blank=True)
+    ad_soyad = models.CharField("ad soyad", max_length=128, blank=True)
+    tc_kimlik = SifreliKimlikAlani("T.C. kimlik numarası", max_length=32, blank=True)
+    uyruk = models.CharField("uyruk", max_length=64, blank=True)
+    eposta = models.CharField("e-posta", max_length=254, blank=True)
+    telefon = models.CharField("cep telefonu", max_length=32, blank=True)
+    firma_adi = models.CharField("firma adı", max_length=255, blank=True)
+    faaliyet_alani = models.CharField("faaliyet alanı", max_length=255, blank=True)
+    firma_telefonu = models.CharField("firma telefonu", max_length=128, blank=True)
+    firma_epostasi = models.CharField("firma e-postası", max_length=254, blank=True)
+    calisan_sayisi = models.PositiveIntegerField(
+        "çalışan sayısı", validators=[MinValueValidator(1)]
+    )
+    muhendis_sayisi = models.PositiveIntegerField(
+        "mühendis sayısı", validators=[MinValueValidator(1)]
+    )
+    muhendis_alanlari = models.JSONField("mühendislik alanları", default=list)
+    yurt_disi = models.CharField("yurt dışı stajı", max_length=5, blank=True)
+    baslangic = models.DateField("staj başlangıç tarihi", null=True, blank=True)
+    bitis = models.DateField("staj bitiş tarihi", null=True, blank=True)
+    cumartesi = models.CharField("cumartesi çalışma", max_length=5, blank=True)
+    ucret = models.CharField("ücret alıyor musunuz?", max_length=5, blank=True)
+    yetkili_ad_soyad = models.CharField("yetkilinin adı soyadı", max_length=128, blank=True)
+    yetkili_unvan = models.CharField("yetkilinin unvanı", max_length=128, blank=True)
+    yetkili_eposta = models.CharField("yetkilinin e-postası", max_length=254, blank=True)
+    yetkili_telefon = models.CharField("yetkilinin telefonu", max_length=128, blank=True)
+
+    class Meta:
+        verbose_name = "EK-1 formu"
+        verbose_name_plural = "EK-1 formları"
+
+    def __str__(self) -> str:
+        return f"EK-1 · Başvuru {self.basvuru_id}"
+
+    @property
+    def maskeli_kimlik(self) -> str:
+        numara = self.tc_kimlik.partition("/")[0].strip()
+        if len(numara) != 11 or not numara.isdecimal():
+            return "******"
+        return f"{numara[:3]}******{numara[-2:]}"
+
+
 def belge_yolu(belge: Belge, dosya_adi: str) -> str:
     return f"basvurular/{belge.basvuru_id}/{uuid4()}{Path(dosya_adi).suffix.lower()}"
 
 
 class Belge(models.Model):
     class Tur(models.TextChoices):
+        EK1_URETILEN = "EK1_URETILEN", "Oluşturulan EK-1"
+        EK1_IMZALI = "EK1_IMZALI", "İmzalı EK-1 PDF"
         EK1_PDF = "EK1_PDF", "EK-1 PDF"
         EK1_EXCEL = "EK1_EXCEL", "EK-1 Excel"
         EK2_PDF = "EK2_PDF", "EK-2 PDF"
@@ -422,7 +493,7 @@ class Belge(models.Model):
     basvuru = models.ForeignKey(
         Basvuru, on_delete=models.PROTECT, related_name="belgeler", verbose_name="başvuru"
     )
-    tur = models.CharField("tür", max_length=9, choices=Tur.choices)
+    tur = models.CharField("tür", max_length=12, choices=Tur.choices)
     dosya = models.FileField(upload_to=belge_yolu)
     ozgun_ad = models.CharField("özgün dosya adı", max_length=255)
     boyut = models.PositiveIntegerField("boyut (bayt)")
@@ -466,14 +537,22 @@ class BelgeErisimKaydi(models.Model):
 
 
 class DenetimIsi(models.Model):
+    class Tur(models.TextChoices):
+        MODEL = "MODEL", "Model ön kontrolü"
+        EK1_URETIM = "EK1_URETIM", "EK-1 üretimi"
+
     class Durum(models.TextChoices):
         BEKLIYOR = "BEKLIYOR", "Bekliyor"
         CALISIYOR = "CALISIYOR", "Çalışıyor"
         BITTI = "BITTI", "Bitti"
         HATA = "HATA", "Hata"
+        IPTAL = "IPTAL", "İptal"
 
     basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT)
-    belge = models.ForeignKey(Belge, on_delete=models.PROTECT, related_name="denetim_isleri")
+    tur = models.CharField(max_length=10, choices=Tur.choices, default=Tur.MODEL)
+    belge = models.ForeignKey(
+        Belge, on_delete=models.PROTECT, related_name="denetim_isleri", null=True
+    )
     durum = models.CharField(max_length=9, choices=Durum.choices, default=Durum.BEKLIYOR)
     deneme_sayisi = models.PositiveSmallIntegerField(default=0)
     hata_metni = models.TextField(blank=True)
@@ -491,7 +570,9 @@ class DenetimIsi(models.Model):
 
 
 class DenetimSonucu(models.Model):
-    denetim_isi = models.OneToOneField(DenetimIsi, on_delete=models.PROTECT, related_name="sonuc")
+    denetim_isi = models.OneToOneField(
+        DenetimIsi, on_delete=models.PROTECT, related_name="sonuc", null=True
+    )
     belge = models.ForeignKey(Belge, on_delete=models.PROTECT)
     olusturma = models.DateTimeField(auto_now_add=True)
 
@@ -523,9 +604,7 @@ class MaddeSonucu(models.Model):
         verbose_name = "madde sonucu"
         verbose_name_plural = "madde sonuçları"
         ordering = ("madde",)
-        constraints = [
-            models.UniqueConstraint(fields=("sonuc", "madde"), name="sonuc_tek_madde")
-        ]
+        constraints = [models.UniqueConstraint(fields=("sonuc", "madde"), name="sonuc_tek_madde")]
 
     def __str__(self) -> str:
         return f"Madde {self.madde} · sonuç {self.sonuc_id}"

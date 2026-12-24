@@ -16,6 +16,7 @@ from .models import (
     BelgeErisimKaydi,
     DenetimIsi,
     DenetimSonucu,
+    Ek1Formu,
     Itiraz,
     Kullanici,
     MaddeSonucu,
@@ -120,6 +121,13 @@ class SaltOkunurAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(Ek1Formu)
+class Ek1FormuAdmin(SaltOkunurAdmin):
+    list_display = ("basvuru", "ogrenci_no", "maskeli_kimlik", "firma_adi")
+    exclude = ("tc_kimlik",)
+    readonly_fields = ("maskeli_kimlik",)
+
+
 @admin.register(Belge)
 class BelgeAdmin(SaltOkunurAdmin):
     list_display = ("id", "basvuru", "tur", "ozgun_ad", "etkin", "yukleyen", "yukleme_zamani")
@@ -152,7 +160,7 @@ class BelgeErisimKaydiAdmin(SaltOkunurAdmin):
 
 @admin.register(DenetimIsi)
 class DenetimIsiAdmin(SaltOkunurAdmin):
-    list_display = ("id", "basvuru", "belge", "durum", "deneme_sayisi", "guncelleme")
+    list_display = ("id", "basvuru", "tur", "belge", "durum", "deneme_sayisi", "guncelleme")
     list_filter = ("durum",)
     list_select_related = ("basvuru", "belge")
     readonly_fields = (*list_display, "hata_metni", "alinma_zamani", "olusturma")
