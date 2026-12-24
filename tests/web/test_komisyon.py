@@ -19,6 +19,7 @@ from basvurular.models import (
     MaddeSonucu,
 )
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -30,6 +31,10 @@ pytestmark = pytest.mark.django_db
 
 PDF = b"%PDF-1.4\n% Sentetik EK-1\n"
 UYGUN = dict.fromkeys(HocaKontrolu.MADDELER, HocaKontrolu.Secim.UYGUN)
+KASE_KONTROLU = (
+    "19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan "
+    "ıslak isim kaşesi), ıslak, yapıştırılmamış"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -163,6 +168,64 @@ def test_eksik_veya_uygunsuz_kontrol_onayi_engeller(
     assert not basvuru.hoca_kontrolleri.exists()
 
 
+@pytest.mark.parametrize(
+    "eksik_turler",
+    [
+        (Belge.Tur.EK1_IMZALI,),
+        (Belge.Tur.EK1_URETILEN,),
+        (Belge.Tur.EK1_IMZALI, Belge.Tur.EK1_URETILEN),
+    ],
+)
+def test_etkin_belge_eksikken_kontrol_ve_onay_engellenir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, eksik_turler: tuple[Belge.Tur, ...]
+) -> None:
+    client.force_login(komisyon)
+    adres = _ayrinti(basvuru)
+    kayit = UYGUN | {"surum": _surum(client, basvuru), "islem": "kaydet"}
+    assert client.post(adres, kayit).url == adres
+    kontrol = basvuru.hoca_kontrolleri.get()
+    basvuru.belgeler.filter(tur__in=eksik_turler).update(etkin=False)
+    if Belge.Tur.EK1_IMZALI in eksik_turler:
+        belge_kaydet(
+            Belge(basvuru=basvuru, tur=Belge.Tur.EK1_PDF, yukleyen=basvuru.ogrenci),
+            ContentFile(PDF, name="eski.pdf"),
+        )
+
+    sayfa = client.get(adres).content.decode()
+    beklenen = ", ".join(tur.label for tur in eksik_turler)
+    assert f"gerekli belgeler eksik: {beklenen}." in sayfa
+    assert 'value="kaydet"' not in sayfa and 'value="onayla"' not in sayfa
+    for islem in ("kaydet", "onayla"):
+        yanit = client.post(adres, UYGUN | {"surum": _surum(client, basvuru), "islem": islem})
+        assert yanit.status_code == 409
+        assert f"gerekli belgeler eksik: {beklenen}." in yanit.content.decode()
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.INCELEMEDE
+    assert basvuru.hoca_kontrolleri.get() == kontrol
+
+
+def test_belge_eksikken_yalniz_duzeltme_notu_kaydedilebilir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    basvuru.belgeler.filter(tur=Belge.Tur.EK1_URETILEN).update(etkin=False)
+    client.force_login(komisyon)
+    adres = _ayrinti(basvuru)
+    not_metni = "Üretilen EK-1 belgesini tamamlayın."
+    veri = {
+        "surum": _surum(client, basvuru),
+        "islem": "duzeltme_iste",
+        "duzeltme_notu": not_metni,
+    }
+    yanit = client.post(adres, UYGUN | veri)
+    assert yanit.url == adres
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.DUZELTME_BEKLIYOR
+    kontrol = basvuru.hoca_kontrolleri.get()
+    assert kontrol.duzeltme_notu == not_metni
+    assert all(getattr(kontrol, alan) == "" for alan in HocaKontrolu.MADDELER)
+    assert not MaddeSonucu.objects.filter(karar_turu=MaddeSonucu.KararTuru.HOCA).exists()
+
+
 def test_onay_ve_durum_gecmisi(client: Client, basvuru: Basvuru, komisyon: Kullanici) -> None:
     client.force_login(komisyon)
     adres = _ayrinti(basvuru)
@@ -178,7 +241,7 @@ def test_onay_ve_durum_gecmisi(client: Client, basvuru: Basvuru, komisyon: Kulla
     assert basvuru.history.first().history_change_reason == "INCELEMEDE → ONAYLANDI"
     sayfa = client.get(adres).content.decode()
     assert "INCELEMEDE → ONAYLANDI" in sayfa and komisyon.email in sayfa
-    assert "Önceki hoca kontrolleri" in sayfa
+    assert KASE_KONTROLU in sayfa
     assert client.post(adres, veri).status_code == 409
     assert basvuru.hoca_kontrolleri.count() == 2
     assert not DenetimIsi.objects.exists()
@@ -269,7 +332,7 @@ def test_duzeltme_notu_zorunlu_ve_ogrenciye_gorunur(
     assert basvuru.history.first().history_user == komisyon
     kontrol = basvuru.hoca_kontrolleri.get()
     assert kontrol.duzeltme_notu.startswith(not_metni)
-    assert "19. Firma kaşesi" in kontrol.duzeltme_notu
+    assert KASE_KONTROLU in kontrol.duzeltme_notu
     assert "İmzalı nüsha sistemin ürettiği formla aynı" in kontrol.duzeltme_notu
     assert "20. Yetkili imzası" not in kontrol.duzeltme_notu
     client.force_login(ogrenci)
@@ -279,8 +342,9 @@ def test_duzeltme_notu_zorunlu_ve_ogrenciye_gorunur(
     assert 'id="hoca-kontrolu"' not in sayfa
 
 
+@pytest.mark.parametrize("yeni_nusha", [False, True])
 def test_yeni_incelemede_eski_kontroller_ve_acik_sekme_kullanilamaz(
-    client: Client, basvuru: Basvuru, komisyon: Kullanici, ogrenci: Kullanici
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, ogrenci: Kullanici, yeni_nusha: bool
 ) -> None:
     client.force_login(komisyon)
     adres = _ayrinti(basvuru)
@@ -288,23 +352,88 @@ def test_yeni_incelemede_eski_kontroller_ve_acik_sekme_kullanilamaz(
     assert client.post(adres, eski | {"islem": "kaydet"}).url == adres
     assert client.post(adres, eski | {"islem": "onayla"}).status_code == 409
     eski["surum"] = _surum(client, basvuru)
+    onceki_not = "Taramayı yeniden gönderin."
+    eski_kontrol_notu = "İlk incelemedeki kontrol notu."
     assert (
         client.post(
-            adres, eski | {"islem": "duzeltme_iste", "duzeltme_notu": "Taramayı yeniden gönderin."}
+            adres,
+            eski | {
+                "islem": "duzeltme_iste",
+                "duzeltme_notu": onceki_not,
+                "not_metni": eski_kontrol_notu,
+            },
         ).url
         == adres
     )
+    eski_inceleme_id = basvuru.hoca_kontrolleri.first().inceleme_id
     client.force_login(ogrenci)
+    ogrenci_adresi = reverse("basvuru_ayrinti", args=[basvuru.pk])
+    sayfa = client.get(ogrenci_adresi).content.decode()
+    assert "<strong>Düzeltme notu</strong>" in sayfa and onceki_not in sayfa
+    if yeni_nusha:
+        yukleme = client.post(
+            reverse("belge_yukle", args=[basvuru.pk]),
+            {
+                "tur": Belge.Tur.EK1_IMZALI,
+                "dosya": SimpleUploadedFile("imzali-yeni.pdf", PDF),
+            },
+        )
+        assert yukleme.url == ogrenci_adresi
     assert _yeniden_gonder(client, basvuru) == 302
+    yanit = client.get(ogrenci_adresi)
+    assert yanit.context["hoca_kontrolu"] is None
+    sayfa = yanit.content.decode()
+    assert "<h2>Önceki düzeltme notu</h2>" in sayfa and onceki_not in sayfa
+    assert "<h2>Hoca kararları</h2>" not in sayfa and eski_kontrol_notu not in sayfa
+
     client.force_login(komisyon)
     yanit = client.get(adres)
     assert yanit.context["guncel_kontrol"] is None
-    assert len(yanit.context["onceki_kontroller"]) == 2
-    assert 'id="onayla" disabled' in yanit.content.decode()
+    sayfa = yanit.content.decode()
+    assert 'id="onayla" disabled' in sayfa
+    assert "<h3>Önceki düzeltme notu</h3>" in sayfa and onceki_not in sayfa
+    assert "<strong>Düzeltme notu</strong>" not in sayfa and eski_kontrol_notu not in sayfa
     assert client.post(adres, eski | {"islem": "onayla"}).status_code == 409
-    assert all(
-        m.karar == Karar.BELIRSIZ for m in yanit.context["maddeler"] if m.madde in range(19, 23)
-    )
+    assert {
+        m.madde: m.karar for m in yanit.context["maddeler"] if 19 <= m.madde <= 22
+    } == dict.fromkeys(range(19, 23), Karar.BELIRSIZ)
+    assert basvuru.hoca_kontrolleri.filter(inceleme_id=eski_inceleme_id).count() == 2
+    assert client.post(
+        adres, UYGUN | {"surum": _surum(client, basvuru), "islem": "kaydet"}
+    ).url == adres
+    yeni_kontrol = basvuru.hoca_kontrolleri.first()
+    assert yeni_kontrol.inceleme_id != eski_inceleme_id
+    assert client.get(adres).context["guncel_kontrol"] == yeni_kontrol
+    client.force_login(ogrenci)
+    yanit = client.get(ogrenci_adresi)
+    assert yanit.context["hoca_kontrolu"] == yeni_kontrol
+    assert yanit.context["onceki_duzeltme_notu"] == onceki_not
+
+
+def test_on_kontrol_surerken_onceki_hoca_karari_gosterilmez(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, ogrenci: Kullanici
+) -> None:
+    client.force_login(komisyon)
+    adres = _ayrinti(basvuru)
+    not_metni = "Taramayı yeniden gönderin."
+    veri = {
+        "surum": _surum(client, basvuru),
+        "islem": "duzeltme_iste",
+        "duzeltme_notu": not_metni,
+    }
+    yanit = client.post(adres, UYGUN | veri)
+    assert yanit.url == adres
+    basvuru.refresh_from_db()
+    basvuru.yeniden_gonder(ogrenci)
+    basvuru.save(update_fields=["durum"])
+    komisyon_sayfasi = client.get(adres)
+    assert komisyon_sayfasi.context["guncel_kontrol"] is None
+    client.force_login(ogrenci)
+    ogrenci_sayfasi = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk]))
+    assert ogrenci_sayfasi.context["hoca_kontrolu"] is None
+    for sayfa in (komisyon_sayfasi, ogrenci_sayfasi):
+        assert sayfa.context["onceki_duzeltme_notu"] == not_metni
+        assert all(m.karar_turu != MaddeSonucu.KararTuru.HOCA for m in sayfa.context["maddeler"])
 
 
 def test_pdf_goruntuleme_yetkisi_ve_kimlik_maskesi(

@@ -28,29 +28,32 @@
     <div class="inceleme">
       <section>
         <h2>EK-1 belgeleri</h2>
-        {% if imzali %}
-          {% url 'belge_indir' imzali.pk as imzali_adres %}
+        {% if nusha %}
+          {% url 'belge_indir' nusha.pk as imzali_adres %}
           <p>
-            <a href="{{ imzali_adres }}?goruntule=1">İmzalı nüshayı aç</a>
-            · Yükleme {{ imzali.yukleme_zamani|date:"d.m.Y H:i" }}
+            <a href="{{ imzali_adres }}?goruntule=1">{{ nusha.get_tur_display }} belgesini aç</a>
+            · Yükleme {{ nusha.yukleme_zamani|date:"d.m.Y H:i" }}
           </p>
-          <iframe src="{{ imzali_adres }}?goruntule=1" title="İmzalı EK-1 nüshası"></iframe>
-        {% else %}
-          <p>İmzalı nüsha yüklenmedi.</p>
+          <iframe src="{{ imzali_adres }}?goruntule=1" title="{{ nusha.get_tur_display }}"></iframe>
         {% endif %}
         {% if uretilen %}
           <p><a href="{% url 'belge_indir' uretilen.pk %}">Sistemin oluşturduğu EK-1'i indir</a></p>
         {% endif %}
         <h2>Hoca kontrol listesi</h2>
+        {% if eksik_belgeler %}
+          <p role="alert">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
+        {% endif %}
         {% if form %}
           <form method="post" id="hoca-kontrolu">
             {% csrf_token %}
             {{ form.as_div }}
-            <button name="islem" value="kaydet">Kontrolü kaydet</button>
-            <button name="islem" value="onayla" id="onayla"{% if not guncel_kontrol.tumu_uygun %} disabled{% endif %}>Onayla</button>
+            {% if not eksik_belgeler %}
+              <button name="islem" value="kaydet">Kontrolü kaydet</button>
+              <button name="islem" value="onayla" id="onayla"{% if not guncel_kontrol.tumu_uygun %} disabled{% endif %}>Onayla</button>
+            {% endif %}
             <button name="islem" value="duzeltme_iste">Düzeltme iste</button>
           </form>
-          <script>
+          {% if not eksik_belgeler %}<script>
             const kontrolFormu = document.getElementById("hoca-kontrolu");
             const onayDugmesi = document.getElementById("onayla");
             function onayiGuncelle() {
@@ -60,19 +63,17 @@
             }
             kontrolFormu.addEventListener("change", onayiGuncelle);
             onayiGuncelle();
-          </script>
+          </script>{% endif %}
         {% elif guncel_kontrol %}
           {% include "basvurular/hoca_kararlari.html" with kontrol=guncel_kontrol only %}
         {% else %}
           <p>Bu inceleme için kontrol listesi kaydedilmedi.</p>
         {% endif %}
-        {% if onceki_kontroller %}
-          <details>
-            <summary>Önceki hoca kontrolleri</summary>
-            {% for kontrol in onceki_kontroller %}
-              {% include "basvurular/hoca_kararlari.html" with kontrol=kontrol only %}
-            {% endfor %}
-          </details>
+        {% if onceki_duzeltme_notu %}
+          <section>
+            <h3>Önceki düzeltme notu</h3>
+            {{ onceki_duzeltme_notu|linebreaks }}
+          </section>
         {% endif %}
       </section>
       <section>

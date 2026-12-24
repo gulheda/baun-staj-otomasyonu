@@ -220,13 +220,16 @@ def _ayrintiyi_goster(
     )
     on_kontrolde = basvuru.durum == Basvuru.Durum.ON_KONTROLDE
     denetim_hatasi = on_kontrolde and son_is is not None and son_is.durum == DenetimIsi.Durum.HATA
-    maddeler = ()
+    hoca_kontrolu, onceki_not = basvuru.hoca_kontrolu_ve_onceki_not(basvuru.guncel_inceleme_id())
+    maddeler = None
     if imzali:
         son = imzali.denetimsonucu_set.order_by("-pk").first()
         if son:
             maddeler = son.maddeler.all()
     elif not on_kontrolde and son_is is not None and son_is.durum == DenetimIsi.Durum.BITTI:
         maddeler = son_is.sonuc.maddeler.select_related("itiraz")
+    if maddeler is not None and hoca_kontrolu is None:
+        maddeler = maddeler.exclude(karar_turu=MaddeSonucu.KararTuru.HOCA)
     return render(
         request,
         "basvurular/ayrinti.html",
@@ -250,8 +253,9 @@ def _ayrintiyi_goster(
             and request.user.rol == Kullanici.Rol.OGRENCI,
             "denetim_suruyor": on_kontrolde and not denetim_hatasi,
             "denetim_hatasi": denetim_hatasi,
-            "maddeler": maddeler,
-            "hoca_kontrolu": basvuru.hoca_kontrolleri.select_related("yapan").first(),
+            "maddeler": maddeler if maddeler is not None else (),
+            "hoca_kontrolu": hoca_kontrolu,
+            "onceki_duzeltme_notu": onceki_not,
             "liste": _rol_sayfasi(request.user),
         },
         status=durum_kodu,

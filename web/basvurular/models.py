@@ -225,6 +225,40 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         """Ayar değişse de kaydedilmiş web formu eski PDF akışına dönmez."""
         return settings.ON_KONTROL_MODEL and not hasattr(self, "ek1_formu")
 
+    def guncel_inceleme_id(self) -> int | None:
+        # Yeniden gönderim, aynı imzalı belge kullanılsa bile yeni bir tur başlatır.
+        son_gecis = (
+            self.history.filter(
+                models.Q(durum=self.Durum.INCELEMEDE, history_type="+")
+                | models.Q(
+                    durum__in=(self.Durum.ON_KONTROLDE, self.Durum.INCELEMEDE),
+                    history_change_reason__isnull=False,
+                )
+            )
+            .values_list("pk", "durum")
+            .first()
+        )
+        if son_gecis and son_gecis[1] == self.Durum.INCELEMEDE:
+            return son_gecis[0]
+        return None
+
+    def hoca_kontrolu_ve_onceki_not(
+        self, inceleme_id: int | None
+    ) -> tuple[HocaKontrolu | None, str | None]:
+        kontroller = self.hoca_kontrolleri.all()
+        guncel = (
+            kontroller.filter(inceleme_id=inceleme_id).select_related("yapan").first()
+            if inceleme_id is not None
+            else None
+        )
+        onceki_not = (
+            kontroller.exclude(inceleme_id=inceleme_id)
+            .exclude(duzeltme_notu="")
+            .values_list("duzeltme_notu", flat=True)
+            .first()
+        )
+        return guncel, onceki_not
+
     def clean_fields(self, exclude: set[str] | None = None) -> None:
         super().clean_fields(exclude=exclude)
         # EK-1 taslağındaki hatalı tarih, yalnız staj türünü düzenlemeyi engellemez.
@@ -655,7 +689,8 @@ class HocaKontrolu(models.Model):
     inceleme = models.ForeignKey("HistoricalBasvuru", on_delete=models.PROTECT)
     yapan = models.ForeignKey(Kullanici, on_delete=models.PROTECT)
     firma_kasesi = models.CharField(
-        "19. Firma kaşesi var, ıslak ve yapıştırılmamış",
+        "19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan "
+        "ıslak isim kaşesi), ıslak, yapıştırılmamış",
         max_length=11, choices=Secim.choices, blank=True,
     )
     yetkili_imzasi = models.CharField(

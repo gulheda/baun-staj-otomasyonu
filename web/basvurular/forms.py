@@ -181,11 +181,17 @@ class HocaKontrolFormu(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args: object, islem: str = "", **kwargs: object) -> None:
+    def __init__(
+        self, *args: object, islem: str = "", belgeler_tam: bool = True, **kwargs: object
+    ) -> None:
         super().__init__(*args, **kwargs)
         self.islem = islem
-        for alan in HocaKontrolu.MADDELER:
-            self.fields[alan].choices = (("", "Seçilmedi"), *HocaKontrolu.Secim.choices)
+        if belgeler_tam:
+            for alan in HocaKontrolu.MADDELER:
+                self.fields[alan].choices = (("", "Seçilmedi"), *HocaKontrolu.Secim.choices)
+        else:
+            for alan in self.Meta.fields:
+                del self.fields[alan]
 
     def clean(self) -> dict[str, object]:
         alanlar = super().clean()

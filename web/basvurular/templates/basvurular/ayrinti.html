@@ -26,6 +26,12 @@
         {% include "basvurular/hoca_kararlari.html" with kontrol=hoca_kontrolu only %}
       </section>
     {% endif %}
+    {% if onceki_duzeltme_notu %}
+      <section>
+        <h2>Önceki düzeltme notu</h2>
+        {{ onceki_duzeltme_notu|linebreaks }}
+      </section>
+    {% endif %}
     {% if duzenlenebilir %}
       <p><a href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a></p>
       {% if not model_akisi %}

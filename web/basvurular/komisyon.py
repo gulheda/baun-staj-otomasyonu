@@ -114,28 +114,38 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         basvurular = Basvuru.objects.select_for_update() if yaz else Basvuru.objects.all()
         basvuru = get_object_or_404(basvurular, pk=basvuru_id)
         belgeler = {belge.tur: belge for belge in basvuru.belgeler.filter(etkin=True)}
-        imzali = belgeler.get(Belge.Tur.EK1_IMZALI) or belgeler.get(Belge.Tur.EK1_PDF)
-        sonuc = imzali.denetimsonucu_set.order_by("-pk").first() if imzali else None
-        inceleme = (
-            basvuru.history.filter(durum=Basvuru.Durum.INCELEMEDE)
-            .filter(Q(history_type="+") | Q(history_change_reason__isnull=False))
-            .first()
-        )
-        kontroller = list(basvuru.hoca_kontrolleri.select_related("yapan"))
-        inceleme_id = inceleme.pk if inceleme else None
-        guncel = next((k for k in kontroller if k.inceleme_id == inceleme_id), None)
+        imzali = belgeler.get(Belge.Tur.EK1_IMZALI)
+        uretilen = belgeler.get(Belge.Tur.EK1_URETILEN)
+        nusha = imzali or belgeler.get(Belge.Tur.EK1_PDF)
+        sonuc = nusha.denetimsonucu_set.order_by("-pk").first() if nusha else None
+        eksik_belgeler = [
+            tur.label
+            for tur in (Belge.Tur.EK1_IMZALI, Belge.Tur.EK1_URETILEN)
+            if tur not in belgeler
+        ]
+        inceleme_id = basvuru.guncel_inceleme_id()
+        guncel, onceki_not = basvuru.hoca_kontrolu_ve_onceki_not(inceleme_id)
         karar_verilebilir = karar_yetkisi and basvuru.durum == Basvuru.Durum.INCELEMEDE
         form = None
         durum_kodu = 200
-        if yaz and (not karar_verilebilir or not inceleme):
+        if yaz and (not karar_verilebilir or inceleme_id is None):
             return HttpResponse("Başvuru şu anda incelemede değil.", status=409)
-        if karar_verilebilir and inceleme:
-            surum = f"{inceleme.pk}:{guncel.pk if guncel else 0}"
-            ilk = model_to_dict(guncel, fields=HocaKontrolFormu.Meta.fields) if guncel else {}
-            form = HocaKontrolFormu(
-                request.POST if yaz else None, initial={**ilk, "surum": surum}, islem=islem
+        if karar_verilebilir and inceleme_id is not None:
+            surum = (
+                f"{inceleme_id}:{imzali.pk if imzali else 0}:"
+                f"{uretilen.pk if uretilen else 0}:{guncel.pk if guncel else 0}"
             )
-            if yaz and form.is_valid():
+            ilk = model_to_dict(guncel, fields=HocaKontrolFormu.Meta.fields) if guncel else {}
+            engellendi = yaz and bool(eksik_belgeler) and islem != "duzeltme_iste"
+            form = HocaKontrolFormu(
+                request.POST if yaz and not engellendi else None,
+                initial={**ilk, "surum": surum},
+                islem=islem,
+                belgeler_tam=not eksik_belgeler,
+            )
+            if engellendi:
+                durum_kodu = 409
+            elif yaz and form.is_valid():
                 if form.cleaned_data["surum"] != surum:
                     return HttpResponse(
                         "İnceleme güncellendi. Sayfayı yenileyip kontrolleri tekrar inceleyin.",
@@ -143,14 +153,15 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     )
                 kontrol = form.save(commit=False)
                 kontrol.basvuru = basvuru
-                kontrol.inceleme = inceleme
+                kontrol.inceleme_id = inceleme_id
                 kontrol.yapan = request.user
                 if islem == "duzeltme_iste":
                     kontrol.duzeltme_notu = kontrol.duzeltme_metni(
                         form.cleaned_data["duzeltme_notu"]
                     )
                 kontrol.save()
-                _madde_kararlarini_kaydet(kontrol, sonuc)
+                if not eksik_belgeler:
+                    _madde_kararlarini_kaydet(kontrol, sonuc)
                 if islem == "onayla":
                     basvuru.onayla(request.user)
                     basvuru.save(update_fields=["durum"])
@@ -158,18 +169,24 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     basvuru.duzeltme_iste(request.user)
                     basvuru.save(update_fields=["durum"])
                 return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)
-            if yaz:
+            elif yaz:
                 durum_kodu = 400
 
+    maddeler = ()
+    if sonuc:
+        maddeler = sonuc.maddeler.all()
+        if guncel is None:
+            maddeler = maddeler.exclude(karar_turu=MaddeSonucu.KararTuru.HOCA)
     return render(
         request,
         "basvurular/komisyon_ayrinti.html",
         {
             "basvuru": basvuru,
             "ek1": getattr(basvuru, "ek1_formu", None),
-            "imzali": imzali,
-            "uretilen": belgeler.get(Belge.Tur.EK1_URETILEN),
-            "maddeler": sonuc.maddeler.all() if sonuc else (),
+            "nusha": nusha,
+            "uretilen": uretilen,
+            "eksik_belgeler": eksik_belgeler,
+            "maddeler": maddeler,
             "gecmis": basvuru.history.filter(
                 Q(history_type="+") | Q(history_change_reason__isnull=False)
             ).select_related("history_user"),
@@ -178,7 +195,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             .order_by("-olusturma", "-pk"),
             "form": form,
             "guncel_kontrol": guncel,
-            "onceki_kontroller": [k for k in kontroller if k != guncel],
+            "onceki_duzeltme_notu": onceki_not,
         },
         status=durum_kodu,
     )
