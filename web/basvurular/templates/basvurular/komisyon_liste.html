@@ -16,6 +16,9 @@
 <body>
   <main>
     <h1>Komisyon başvuruları</h1>
+    {% if request.user.rol == "KOMISYON" %}
+      <p><a href="{% url 'admin:basvurular_bildirim_tercihi' %}">E-posta bildirim tercihi</a></p>
+    {% endif %}
     <form method="get" class="filtreler">
       {% for alan in filtre %}
         <div>{{ alan.errors }}{{ alan.label_tag }}{{ alan }}</div>

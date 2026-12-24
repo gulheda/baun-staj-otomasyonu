@@ -1,0 +1,9 @@
+{% load l10n %}{% autoescape off %}{% if ad %}Öğrenci: {{ ad }}
+{% endif %}Başvuru numarası: {{ basvuru_id|unlocalize }}
+Yeni durum: {{ durum }}
+{% if not_metni %}
+Düzeltme notu:
+{{ not_metni }}
+{% endif %}
+Başvuruyu görüntüleyin: {{ baglanti }}
+{% endautoescape %}

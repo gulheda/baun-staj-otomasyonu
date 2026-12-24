@@ -1,12 +1,18 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.urls import reverse
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
+from django.urls import URLPattern, URLResolver, path, reverse
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.utils.html import format_html
+from django.views.decorators.http import require_http_methods
 from simple_history.admin import SimpleHistoryAdmin
 from simple_history.manager import HistoryManager
 
@@ -14,6 +20,7 @@ from .models import (
     Basvuru,
     Belge,
     BelgeErisimKaydi,
+    Bildirim,
     DenetimIsi,
     DenetimSonucu,
     Ek1Formu,
@@ -58,6 +65,12 @@ class KullaniciDuzenlemeFormu(UserChangeForm):
         return alanlar
 
 
+class BildirimTercihiFormu(forms.ModelForm):
+    class Meta:
+        model = Kullanici
+        fields = ("bildirim_al",)
+
+
 @admin.register(Kullanici)
 class KullaniciAdmin(UserAdmin, SaltOkunurGecmisAdmin):
     form = KullaniciDuzenlemeFormu
@@ -68,7 +81,10 @@ class KullaniciAdmin(UserAdmin, SaltOkunurGecmisAdmin):
     ordering = ("email",)
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Kimlik bilgileri", {"fields": ("first_name", "last_name", "rol", "ogrenci_no")}),
+        (
+            "Kimlik bilgileri",
+            {"fields": ("first_name", "last_name", "rol", "ogrenci_no", "bildirim_al")},
+        ),
         *UserAdmin.fieldsets[2:],
     )
     add_fieldsets = (
@@ -89,6 +105,33 @@ class KullaniciAdmin(UserAdmin, SaltOkunurGecmisAdmin):
             },
         ),
     )
+
+    def get_urls(self) -> list[URLPattern | URLResolver]:
+        return [
+            path(
+                "bildirim-tercihi/",
+                self.admin_site.admin_view(self.bildirim_tercihi),
+                name="basvurular_bildirim_tercihi",
+            ),
+            *super().get_urls(),
+        ]
+
+    @method_decorator(require_http_methods(["GET", "HEAD", "POST"]))
+    def bildirim_tercihi(self, request: HttpRequest) -> HttpResponse:
+        if request.user.rol != Kullanici.Rol.KOMISYON:
+            raise PermissionDenied
+        form = BildirimTercihiFormu(
+            request.POST if request.method == "POST" else None, instance=request.user
+        )
+        if form.is_valid():
+            form.save(commit=False).save(update_fields=["bildirim_al"])
+            self.message_user(request, "Bildirim tercihiniz kaydedildi.", messages.SUCCESS)
+            return redirect("admin:basvurular_bildirim_tercihi")
+        return TemplateResponse(
+            request,
+            "basvurular/admin_bildirim_tercihi.html",
+            {**self.admin_site.each_context(request), "title": "Bildirim tercihi", "form": form},
+        )
 
     def get_history_queryset(
         self, request: HttpRequest, history_manager: HistoryManager, pk_name: str, object_id: str
@@ -119,6 +162,29 @@ class SaltOkunurAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request: HttpRequest, obj: object | None = None) -> bool:
         return False
+
+
+@admin.register(Bildirim)
+class BildirimAdmin(SaltOkunurAdmin):
+    list_display = ("id", "basvuru", "alici_eposta", "hedef_durum", "durum", "deneme_sayisi")
+    list_filter = ("durum", "hedef_durum")
+    list_select_related = ("basvuru",)
+    readonly_fields = (
+        *list_display, "kaynak_durum", "konu", "metin", "hata_metni",
+        "olusturma", "guncelleme", "alinma_zamani", "gonderilme_zamani",
+    )
+    actions = ("yeniden_kuyruga_al",)
+
+    @admin.action(permissions=["view"], description="Hatalı bildirimleri yeniden kuyruğa al")
+    def yeniden_kuyruga_al(self, request: HttpRequest, queryset: QuerySet[Bildirim]) -> None:
+        sayi = queryset.filter(durum=Bildirim.Durum.HATA).update(
+            durum=Bildirim.Durum.BEKLIYOR,
+            deneme_sayisi=0,
+            hata_metni="",
+            alinma_zamani=None,
+            guncelleme=timezone.now(),
+        )
+        self.message_user(request, f"{sayi} bildirim yeniden kuyruğa alındı.")
 
 
 @admin.register(Ek1Formu)
