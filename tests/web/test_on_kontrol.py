@@ -75,6 +75,7 @@ def istemci_fabrikasi(settings, monkeypatch: pytest.MonkeyPatch, model_ortami: N
 
 @pytest.fixture
 def basvuru(client: Client, ogrenci: Kullanici, settings, tmp_path: Path) -> Basvuru:
+    settings.ON_KONTROL_MODEL = True
     settings.MEDIA_ROOT = tmp_path
     client.force_login(ogrenci)
     basvuru = Basvuru.objects.create(

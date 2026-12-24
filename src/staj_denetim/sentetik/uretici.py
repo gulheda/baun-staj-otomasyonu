@@ -234,29 +234,45 @@ def _bindir(
     satir_ici.getparent().replace(satir_ici, anchor)
 
 
-def _docx_doldur(alan: Ek1Alanlari, varyant: Varyant, rastgele: Random) -> DocxBelgesi:
+def ek1_docx_uret(alan: Ek1Alanlari) -> bytes:
+    """KDYS.FR.0296 şablonunu elle onaylanacak alanları boş bırakarak doldurur."""
     belge = Document(_SABLON)
     belge.core_properties.author = ""
     belge.core_properties.last_modified_by = ""
-    belge.core_properties.title = "Sentetik EK-1"
+    belge.core_properties.title = "EK-1"
     for ad, (tablo, satir, sutun) in _HUCRELER.items():
         _yaz(belge.tables[tablo].cell(satir, sutun).paragraphs[0], getattr(alan, ad) or "")
 
-    ogrenci_tablosu, firma_tablosu, yetkili_tablosu, onay_tablosu = belge.tables
-    kimlik = " / ".join(deger for deger in (alan.tc_kimlik, alan.uyruk) if deger)
+    ogrenci_tablosu = belge.tables[0]
+    kimlik = alan.tc_kimlik or ""
+    uyruk = alan.uyruk or ""
+    kimlik_eki = kimlik.partition("/")[2].strip()
+    if uyruk and kimlik_eki.casefold() != uyruk.strip().casefold():
+        kimlik = " / ".join(deger for deger in (kimlik, uyruk) if deger)
     iletisim = " / ".join(deger for deger in (alan.eposta, alan.telefon) if deger)
     _yaz(ogrenci_tablosu.cell(0, 1).paragraphs[0], kimlik)
     _yaz(ogrenci_tablosu.cell(3, 3).paragraphs[0], iletisim)
-    onay = onay_tablosu.cell(1, 0).paragraphs[-1]
-    _yaz(onay, f"Tarih: {alan.onay_tarihi}            İmza:")
 
     baslik = belge.sections[0].header.tables[0]
     for sira, ad in enumerate(_BASLIK_ALANLARI):
         _yaz(
             baslik.cell(sira, 4).paragraphs[0],
             getattr(alan.baslik_kutusu, ad) or "",
-            el_yazisi=ad == "revizyon_tarihi" and varyant.bozuk_madde == 25,
         )
+    cikti = BytesIO()
+    belge.save(cikti)
+    return cikti.getvalue()
+
+
+def _docx_doldur(alan: Ek1Alanlari, varyant: Varyant, rastgele: Random) -> DocxBelgesi:
+    belge = Document(BytesIO(ek1_docx_uret(alan)))
+    belge.core_properties.title = "Sentetik EK-1"
+    _, firma_tablosu, yetkili_tablosu, onay_tablosu = belge.tables
+    onay = onay_tablosu.cell(1, 0).paragraphs[-1]
+    _yaz(onay, f"Tarih: {alan.onay_tarihi}            İmza:")
+    if varyant.bozuk_madde == 25:
+        revizyon = belge.sections[0].header.tables[0].cell(2, 4).paragraphs[0]
+        _yaz(revizyon, alan.baslik_kutusu.revizyon_tarihi or "", el_yazisi=True)
 
     if alan.firma_kasesi.metin:
         _bindir(

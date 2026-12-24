@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {% if denetim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}
+  {% if denetim_suruyor or uretim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}
   <title>{{ basvuru }}</title>
 </head>
 <body>
@@ -21,7 +21,20 @@
       {% endif %}
     </dl>
     {% if duzenlenebilir %}
-      <p><a href="{% url 'basvuru_duzenle' basvuru.pk %}">Bilgileri düzenle</a></p>
+      <p><a href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a></p>
+      {% if not model_akisi %}
+        <p><a href="{% url 'ek1_formu' basvuru.pk %}">EK-1 formunu doldur veya düzenle</a></p>
+        {% if uretim_suruyor %}
+          <p role="status">EK-1 hazırlanıyor. Hazır olduğunda indirme bağlantısı görünecek.</p>
+        {% elif uretim_hatasi %}
+          <p role="alert">EK-1 oluşturulamadı. Formu açıp yeniden oluşturmayı deneyin.</p>
+        {% elif uretilen %}
+          {% if uretilen.ozgun_ad|slice:"-5:" == ".docx" %}
+            <p role="alert">PDF dönüştürücü bulunamadı. EK-1'i DOCX olarak indirin.</p>
+          {% endif %}
+          <p>EK-1'i indirip yazdırın. Onay tarihini yazıp imzalayın. Firmaya imzalatıp kaşeletin ve imzalı nüshayı tarayıp PDF olarak yükleyin.</p>
+        {% endif %}
+      {% endif %}
     {% endif %}
     <h2>Belgeler</h2>
     <ul>
@@ -30,7 +43,7 @@
           {{ belge.get_tur_display }} · {{ belge.ozgun_ad }}
           {% url 'belge_indir' belge.pk as indirme_adresi %}
           <a href="{{ indirme_adresi }}">İndir</a>
-          {% if belge.tur != "EK1_EXCEL" %}
+          {% if belge.tur != "EK1_EXCEL" and belge.ozgun_ad|slice:"-5:" != ".docx" %}
             <a href="{{ indirme_adresi }}?goruntule=1">Görüntüle</a>
           {% endif %}
         </li>
@@ -59,7 +72,7 @@
           {% for madde in maddeler %}
             <tr>
               <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
-              <td>{{ madde.etiket.value }}</td>
+              <td>{% if imzali and madde.karar == "BELIRSIZ" %}Komisyon inceleyecek{% else %}{{ madde.etiket.value }}{% endif %}</td>
               <td>{{ madde.gerekce }}</td>
               {% if itiraz_edebilir %}
                 <td>
@@ -82,12 +95,19 @@
       </table>
     {% endif %}
     {% if duzenlenebilir %}
+      {% if model_akisi or uretilen or belge_formu.errors %}
       <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
         {% csrf_token %}
         {{ belge_formu.as_p }}
-        <p>EK-1 PDF ve EK-1 Excel zorunludur. EK-2 PDF isteğe bağlıdır.</p>
+        {% if model_akisi %}
+          <p>EK-1 PDF ve EK-1 Excel zorunludur. EK-2 PDF isteğe bağlıdır.</p>
+        {% else %}
+          <p>İmzalı EK-1 PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
+        {% endif %}
         <button type="submit">Belge yükle</button>
       </form>
+      {% endif %}
+      {% if model_akisi or imzali or gonderim_formu.errors %}
       <h2>Başvuruyu gönder</h2>
       <p><a href="{% url 'aydinlatma_metni' %}" target="_blank" rel="noopener">Aydınlatma metni</a></p>
       <form method="post" action="{% url 'basvuru_gonder' basvuru.pk %}">
@@ -95,6 +115,7 @@
         {{ gonderim_formu.as_p }}
         <button type="submit">Gönder</button>
       </form>
+      {% endif %}
     {% endif %}
   </main>
 </body>

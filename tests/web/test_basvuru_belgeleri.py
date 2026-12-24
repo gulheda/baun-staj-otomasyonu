@@ -27,6 +27,7 @@ BILGILER = {
 
 @pytest.fixture(autouse=True)
 def gecici_medya(settings, tmp_path: Path) -> None:
+    settings.ON_KONTROL_MODEL = True
     settings.MEDIA_ROOT = tmp_path
 
 

@@ -1035,6 +1035,7 @@ name = "staj-denetim"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "django" },
     { name = "django-fsm-2" },
     { name = "django-simple-history" },
@@ -1057,6 +1058,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography" },
     { name = "django", specifier = ">=6.1.4" },
     { name = "django-fsm-2", specifier = ">=4.3.0" },
     { name = "django-simple-history", specifier = ">=3.13.0" },

@@ -78,7 +78,10 @@ def _firma_telefonu_gerekli(alan: Ek1Alanlari) -> bool:
     )
 
 
-def _alan_maddesi(madde: int, alan: Ek1Alanlari, yukleme_tarihi: date, bugun: date) -> KuralSonucu:
+def alan_maddesi(
+    madde: int, alan: Ek1Alanlari, yukleme_tarihi: date | None, bugun: date
+) -> KuralSonucu:
+    """Okunan veya formdan gelen alanlara aynı madde işlevini uygular."""
     islev, adlar = _ALAN_MADDELERI[madde]
     dis_degerler = {"yukleme_tarihi": yukleme_tarihi, "bugun": bugun}
     degerler = {ad: getattr(alan, ad, dis_degerler.get(ad)) for ad in adlar}
@@ -207,7 +210,7 @@ def _madde_sonuclari(
         ]
     saglanan = diger | {0: belge_turu}
     return [
-        saglanan[madde] if madde in saglanan else _alan_maddesi(madde, alan, yukleme_tarihi, bugun)
+        saglanan[madde] if madde in saglanan else alan_maddesi(madde, alan, yukleme_tarihi, bugun)
         for madde in _MADDELER
     ]
 
@@ -257,7 +260,7 @@ def _denetle(
         return bitir(_alan_cikarimi_basarisiz(alan_hatasi or "Alanlar alınamadı."))
 
     alan = cikarim.alanlar
-    belge_turu = _alan_maddesi(0, alan, belge.yukleme_tarihi, bugun)
+    belge_turu = alan_maddesi(0, alan, belge.yukleme_tarihi, bugun)
     diger = {}
     if belge_turu.karar is not Karar.KAPSAM_DISI:
         if okuma is None:

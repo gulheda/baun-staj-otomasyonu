@@ -11,7 +11,7 @@ from staj_denetim.sonuc import Karar, KuralSonucu
 class KaseOkumasi(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    var: bool
+    var: bool | None  # Henüz imzalanmamış web formunda bilinmiyor.
     metin: str | None
     telefonlar: list[str] = Field(default_factory=list)
     epostalar: list[str] = Field(default_factory=list)
@@ -49,6 +49,10 @@ def bos_iletisim_sonucu(
     bilgi: Literal["telefon", "e-posta"],
     kase: KaseOkumasi,
 ) -> KuralSonucu:
+    if kase.var is None:
+        return alan_sonucu(
+            madde, deger, Karar.YANLIS, f"Alan boş. Forma geçerli bir {bilgi} yazın."
+        )
     if not kase.var:
         return alan_sonucu(madde, deger, Karar.YANLIS, f"Alan boş, {bolum} kaşesi yok.")
 
