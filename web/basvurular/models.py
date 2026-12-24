@@ -24,7 +24,8 @@ from django_fsm import (
 from simple_history.models import HistoricalRecords
 from simple_history.signals import pre_create_historical_record
 
-from staj_denetim.sonuc import Karar, KararTuru
+from staj_denetim.sonuc import Karar
+from staj_denetim.sonuc import KararTuru as MotorKararTuru
 
 
 class KullaniciYoneticisi(BaseUserManager):
@@ -223,6 +224,40 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     def model_akisi(self) -> bool:
         """Ayar değişse de kaydedilmiş web formu eski PDF akışına dönmez."""
         return settings.ON_KONTROL_MODEL and not hasattr(self, "ek1_formu")
+
+    def guncel_inceleme_id(self) -> int | None:
+        # Yeniden gönderim, aynı imzalı belge kullanılsa bile yeni bir tur başlatır.
+        son_gecis = (
+            self.history.filter(
+                models.Q(durum=self.Durum.INCELEMEDE, history_type="+")
+                | models.Q(
+                    durum__in=(self.Durum.ON_KONTROLDE, self.Durum.INCELEMEDE),
+                    history_change_reason__isnull=False,
+                )
+            )
+            .values_list("pk", "durum")
+            .first()
+        )
+        if son_gecis and son_gecis[1] == self.Durum.INCELEMEDE:
+            return son_gecis[0]
+        return None
+
+    def hoca_kontrolu_ve_onceki_not(
+        self, inceleme_id: int | None
+    ) -> tuple[HocaKontrolu | None, str | None]:
+        kontroller = self.hoca_kontrolleri.all()
+        guncel = (
+            kontroller.filter(inceleme_id=inceleme_id).select_related("yapan").first()
+            if inceleme_id is not None
+            else None
+        )
+        onceki_not = (
+            kontroller.exclude(inceleme_id=inceleme_id)
+            .exclude(duzeltme_notu="")
+            .values_list("duzeltme_notu", flat=True)
+            .first()
+        )
+        return guncel, onceki_not
 
     def clean_fields(self, exclude: set[str] | None = None) -> None:
         super().clean_fields(exclude=exclude)
@@ -585,6 +620,12 @@ class DenetimSonucu(models.Model):
 
 
 class MaddeSonucu(models.Model):
+    class KararTuru(models.TextChoices):
+        KURAL = MotorKararTuru.KURAL.value, MotorKararTuru.KURAL.value
+        MODEL = MotorKararTuru.MODEL.value, MotorKararTuru.MODEL.value
+        MODEL_PDF = MotorKararTuru.MODEL_PDF.value, MotorKararTuru.MODEL_PDF.value
+        HOCA = "HOCA", "Hoca"
+
     class Etiket(Enum):
         KARSILIYOR = "Kuralı karşılıyor"
         DURDUR = "Gönderimi durdur"
@@ -596,9 +637,10 @@ class MaddeSonucu(models.Model):
     madde = models.PositiveSmallIntegerField()
     baslik = models.CharField(max_length=255)
     karar = models.CharField(max_length=11, choices=[(k.value, k.value) for k in Karar])
-    karar_turu = models.CharField(max_length=9, choices=[(k.value, k.value) for k in KararTuru])
+    karar_turu = models.CharField(max_length=9, choices=KararTuru.choices)
     gerekce = models.TextField()
     kanit = models.JSONField(default=dict, blank=True)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "madde sonucu"
@@ -612,7 +654,9 @@ class MaddeSonucu(models.Model):
     @property
     def etiket(self) -> Etiket:
         if self.karar == Karar.YANLIS:
-            return self.Etiket.DURDUR if self.karar_turu == KararTuru.KURAL else self.Etiket.UYARI
+            return (
+                self.Etiket.DURDUR if self.karar_turu == self.KararTuru.KURAL else self.Etiket.UYARI
+            )
         return {
             Karar.DOGRU: self.Etiket.KARSILIYOR,
             Karar.BELIRSIZ: self.Etiket.YENIDEN_TARA,
@@ -621,7 +665,81 @@ class MaddeSonucu(models.Model):
 
     @property
     def itiraz_edilebilir(self) -> bool:
-        return self.madde in {19, 20, 22} and self.etiket is self.Etiket.UYARI
+        return self.madde in {19, 20, 22} and self.karar_turu in {
+            self.KararTuru.MODEL, self.KararTuru.MODEL_PDF
+        } and self.etiket is self.Etiket.UYARI
+
+
+class HocaKontrolu(models.Model):
+    """Her kayıt, bir inceleme turundaki kontrol listesinin bir sürümüdür."""
+
+    class Secim(models.TextChoices):
+        UYGUN = "UYGUN", "Uygun"
+        UYGUN_DEGIL = "UYGUN_DEGIL", "Uygun değil"
+
+    MADDELER = {
+        "firma_kasesi": 19,
+        "yetkili_imzasi": 20,
+        "onay_tarihi": 21,
+        "ogrenci_imzasi": 22,
+        "ayni_nusha": None,
+    }
+
+    basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT, related_name="hoca_kontrolleri")
+    inceleme = models.ForeignKey("HistoricalBasvuru", on_delete=models.PROTECT)
+    yapan = models.ForeignKey(Kullanici, on_delete=models.PROTECT)
+    firma_kasesi = models.CharField(
+        "19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan "
+        "ıslak isim kaşesi), ıslak, yapıştırılmamış",
+        max_length=11, choices=Secim.choices, blank=True,
+    )
+    yetkili_imzasi = models.CharField(
+        "20. Yetkili imzası var, ıslak ve yapıştırılmamış",
+        max_length=11, choices=Secim.choices, blank=True,
+    )
+    onay_tarihi = models.CharField(
+        "21. Onay tarihi doğru ve zamanında", max_length=11, choices=Secim.choices, blank=True
+    )
+    ogrenci_imzasi = models.CharField(
+        "22. Öğrenci imzası var, ıslak ve yapıştırılmamış",
+        max_length=11, choices=Secim.choices, blank=True,
+    )
+    ayni_nusha = models.CharField(
+        "İmzalı nüsha sistemin ürettiği formla aynı (bilgiler değiştirilmemiş)",
+        max_length=11, choices=Secim.choices, blank=True,
+    )
+    not_metni = models.TextField("Kontrol notu (isteğe bağlı)", blank=True)
+    duzeltme_notu = models.TextField(blank=True)
+    olusturma = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-pk",)
+
+    @property
+    def tumu_uygun(self) -> bool:
+        return all(getattr(self, alan) == self.Secim.UYGUN for alan in self.MADDELER)
+
+    @property
+    def kararlar(self) -> list[tuple[str, str]]:
+        return [
+            (
+                str(self._meta.get_field(alan).verbose_name),
+                self.Secim(getattr(self, alan)).label if getattr(self, alan) else "Seçilmedi",
+            )
+            for alan in self.MADDELER
+        ]
+
+    def duzeltme_metni(self, not_metni: str) -> str:
+        uygun_olmayanlar = [
+            str(self._meta.get_field(alan).verbose_name)
+            for alan in self.MADDELER
+            if getattr(self, alan) == self.Secim.UYGUN_DEGIL
+        ]
+        if not uygun_olmayanlar:
+            return not_metni
+        return "\n".join((not_metni, "", "Uygun bulunmayan kontroller:", *(
+            f"• {etiket}" for etiket in uygun_olmayanlar
+        )))
 
 
 class Itiraz(models.Model):

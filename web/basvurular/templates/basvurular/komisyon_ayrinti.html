@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ basvuru }} · Komisyon</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    .inceleme { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; }
+    iframe { box-sizing: border-box; width: 100%; height: 70vh; }
+    dt { font-weight: 600; }
+    dd { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+    table { border-collapse: collapse; width: 100%; text-align: left; }
+    td, th { padding: .6rem; border-bottom: 1px solid #ccc; vertical-align: top; }
+    fieldset { border: 0; margin: 1rem 0; padding: 0; }
+    fieldset > div > div { display: inline-block; margin-right: 1rem; }
+    legend { font-weight: 600; }
+    textarea { display: block; box-sizing: border-box; width: min(40rem, 100%); }
+    .errorlist { color: #a42121; }
+    @media (max-width: 56rem) { .inceleme { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="{% url 'komisyon' %}">Komisyon başvuruları</a>
+    <h1>{{ basvuru }}</h1>
+    <p>Durum: {{ basvuru.get_durum_display }}</p>
+    <div class="inceleme">
+      <section>
+        <h2>EK-1 belgeleri</h2>
+        {% if nusha %}
+          {% url 'belge_indir' nusha.pk as imzali_adres %}
+          <p>
+            <a href="{{ imzali_adres }}?goruntule=1">{{ nusha.get_tur_display }} belgesini aç</a>
+            · Yükleme {{ nusha.yukleme_zamani|date:"d.m.Y H:i" }}
+          </p>
+          <iframe src="{{ imzali_adres }}?goruntule=1" title="{{ nusha.get_tur_display }}"></iframe>
+        {% endif %}
+        {% if uretilen %}
+          <p><a href="{% url 'belge_indir' uretilen.pk %}">Sistemin oluşturduğu EK-1'i indir</a></p>
+        {% endif %}
+        <h2>Hoca kontrol listesi</h2>
+        {% if eksik_belgeler %}
+          <p role="alert">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
+        {% endif %}
+        {% if form %}
+          <form method="post" id="hoca-kontrolu">
+            {% csrf_token %}
+            {{ form.as_div }}
+            {% if not eksik_belgeler %}
+              <button name="islem" value="kaydet">Kontrolü kaydet</button>
+              <button name="islem" value="onayla" id="onayla"{% if not guncel_kontrol.tumu_uygun %} disabled{% endif %}>Onayla</button>
+            {% endif %}
+            <button name="islem" value="duzeltme_iste">Düzeltme iste</button>
+          </form>
+          {% if not eksik_belgeler %}<script>
+            const kontrolFormu = document.getElementById("hoca-kontrolu");
+            const onayDugmesi = document.getElementById("onayla");
+            function onayiGuncelle() {
+              const uygunSecimler = kontrolFormu.querySelectorAll('input[value="UYGUN"]:checked');
+              const kontrolSayisi = kontrolFormu.querySelectorAll('input[value="UYGUN"]').length;
+              onayDugmesi.disabled = uygunSecimler.length !== kontrolSayisi;
+            }
+            kontrolFormu.addEventListener("change", onayiGuncelle);
+            onayiGuncelle();
+          </script>{% endif %}
+        {% elif guncel_kontrol %}
+          {% include "basvurular/hoca_kararlari.html" with kontrol=guncel_kontrol only %}
+        {% else %}
+          <p>Bu inceleme için kontrol listesi kaydedilmedi.</p>
+        {% endif %}
+        {% if onceki_duzeltme_notu %}
+          <section>
+            <h3>Önceki düzeltme notu</h3>
+            {{ onceki_duzeltme_notu|linebreaks }}
+          </section>
+        {% endif %}
+      </section>
+      <section>
+        <h2>Form bilgileri</h2>
+        <dl>
+          <dt>Öğrenci</dt><dd>{{ ek1.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</dd>
+          <dt>Öğrenci numarası</dt><dd>{{ ek1.ogrenci_no|default:basvuru.ogrenci.ogrenci_no|default:"—" }}</dd>
+          {% if ek1 %}
+            <dt>T.C. kimlik numarası</dt><dd>{{ ek1.maskeli_kimlik }}</dd>
+            <dt>Uyruk</dt><dd>{{ ek1.uyruk|default:"—" }}</dd>
+            <dt>Öğrencinin e-postası</dt><dd>{{ ek1.eposta|default:"—" }}</dd>
+            <dt>Öğrencinin telefonu</dt><dd>{{ ek1.telefon|default:"—" }}</dd>
+          {% endif %}
+          <dt>Firma adı</dt><dd>{{ ek1.firma_adi|default:basvuru.firma_adi|default:"—" }}</dd>
+          <dt>Başlangıç ve bitiş</dt>
+          <dd>
+            {{ ek1.baslangic|default:basvuru.baslangic_tarihi|date:"d.m.Y"|default:"—" }}
+            –
+            {{ ek1.bitis|default:basvuru.bitis_tarihi|date:"d.m.Y"|default:"—" }}
+          </dd>
+          {% if ek1 %}
+            <dt>Faaliyet alanı</dt><dd>{{ ek1.faaliyet_alani|default:"—" }}</dd>
+            <dt>Firma telefonu</dt><dd>{{ ek1.firma_telefonu|default:"—" }}</dd>
+            <dt>Firma e-postası</dt><dd>{{ ek1.firma_epostasi|default:"—" }}</dd>
+            <dt>Çalışan sayısı</dt><dd>{{ ek1.calisan_sayisi }}</dd>
+            <dt>Mühendis sayısı ve alanları</dt><dd>{{ ek1.muhendis_sayisi }} · {{ ek1.muhendis_alanlari|join:", " }}</dd>
+            <dt>Yurt dışı stajı</dt><dd>{{ ek1.yurt_disi|default:"—" }}</dd>
+            <dt>Cumartesi çalışma</dt><dd>{{ ek1.cumartesi|default:"—" }}</dd>
+            <dt>Ücret</dt><dd>{{ ek1.ucret|default:"—" }}</dd>
+            <dt>Yetkilinin adı soyadı</dt><dd>{{ ek1.yetkili_ad_soyad|default:"—" }}</dd>
+            <dt>Yetkilinin unvanı</dt><dd>{{ ek1.yetkili_unvan|default:"—" }}</dd>
+            <dt>Yetkilinin e-postası</dt><dd>{{ ek1.yetkili_eposta|default:"—" }}</dd>
+            <dt>Yetkilinin telefonu</dt><dd>{{ ek1.yetkili_telefon|default:"—" }}</dd>
+          {% endif %}
+        </dl>
+        <h2>EK-1 denetim sonuçları</h2>
+        {% if maddeler %}
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Madde</th>
+                <th scope="col">Karar</th>
+                <th scope="col">Gerekçe</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for madde in maddeler %}
+                <tr>
+                  <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
+                  <td>{{ madde.get_karar_display }} · {{ madde.get_karar_turu_display }}</td>
+                  <td>{{ madde.gerekce|linebreaksbr }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p>Denetim sonucu bulunamadı.</p>
+        {% endif %}
+      </section>
+    </div>
+    <section>
+      <h2>Durum geçmişi</h2>
+      <ul>
+        {% for kayit in gecmis %}
+          <li>
+            {{ kayit.history_date|date:"d.m.Y H:i" }}
+            · {{ kayit.history_user.get_full_name|default:kayit.islem_yapan_eposta|default:"Sistem" }}
+            · {% if kayit.history_change_reason %}{{ kayit.history_change_reason }}{% else %}Oluşturuldu ({{ kayit.get_durum_display }}){% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% if itirazlar %}
+      <section>
+        <h2>Öğrenci itirazları</h2>
+        <ul>
+          {% for itiraz in itirazlar %}
+            <li>
+              {{ itiraz.madde_sonucu.madde }}. madde · {{ itiraz.olusturma|date:"d.m.Y H:i" }}
+              {{ itiraz.metin|linebreaks }}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>

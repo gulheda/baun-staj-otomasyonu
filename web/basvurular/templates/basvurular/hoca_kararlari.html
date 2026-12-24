@@ -1,0 +1,17 @@
+<p>
+  {{ kontrol.yapan.get_full_name|default:kontrol.yapan.email }}
+  · {{ kontrol.olusturma|date:"d.m.Y H:i" }}
+</p>
+<dl>
+  {% for etiket, karar in kontrol.kararlar %}
+    <dt>{{ etiket }}</dt><dd>{{ karar }}</dd>
+  {% endfor %}
+</dl>
+{% if kontrol.not_metni %}
+  <p><strong>Kontrol notu</strong></p>
+  {{ kontrol.not_metni|linebreaks }}
+{% endif %}
+{% if kontrol.duzeltme_notu %}
+  <p><strong>Düzeltme notu</strong></p>
+  {{ kontrol.duzeltme_notu|linebreaks }}
+{% endif %}
