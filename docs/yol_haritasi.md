@@ -40,6 +40,6 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-04 | Hoca paneli: kontrol listesi (imza/kaşe/onay tarihi gözle), onay/düzeltme | codex | W-10 | ✅ |
 | W-05 | Staj bürosuna toplu gönderim | codex | W-04 | ⬜ |
 | W-06 | Staj sonu: defter, sicil fişi, Aktar | codex | W-05 | ⬜ |
-| W-07 | E-posta bildirimleri | codex | W-04 | 🔄 |
+| W-07 | E-posta bildirimleri | codex | W-04 | ✅ |
 | W-09 | Soru-cevap botu (yerel model) | codex | W-01 | ⬜ |
 | W-08 | En son: Microsoft girişi ve Graph ile Aktar | codex | K-18 | ⬜ |
