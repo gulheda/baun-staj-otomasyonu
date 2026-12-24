@@ -72,3 +72,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - Belgeyi sistem ürettiği için 0, 9, 10, 25 (belge türü, çalışan/mühendis sayısı alanları, başlık kutusu) form doğrulamasına dönüşür ya da kendiliğinden sağlanır.
 - İmza ve kaşe maddeleri (19, 20, 22) ile elle yazılan onay tarihi (21) taranmış nüshada **komisyon üyesi (hoca) tarafından gözle** kontrol edilir. Web akışında taranmış nüsha varsayılan olarak modele gönderilmez.
 - Makale (JIIS) etkilenmez: Aşama 1'deki taranmış belge denetimi araştırma katkısı olarak kalır; web sistemi pratik uygulamadır. Makalede "form tabanlı giriş, hatayı kaynağında önler" diye tartışılabilir.
+
+**K-23 (24.12.2026) Büro gönderimi ve sonraki adımlar.** Kullanıcı önerileri kabul etti:
+- Staj bürosunun e-posta adresi şimdilik boş; yönetici ayarlardan girer. Adres yoksa gönderim yapılmaz, Excel yalnız indirilir.
+- Büroya giden Excel form bilgilerinden standart bir listeyle üretilir (büro başka bir biçim isterse sonra uyarlanır).
+- Kabul belgesini öğrenci yükler; "staja başladı" staj başlangıç tarihinde sistem tarafından işaretlenir; "tamamlandı" ve "aktarıldı" adımlarını komisyon üyesi (hoca) yapar.
