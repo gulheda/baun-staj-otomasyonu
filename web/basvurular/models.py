@@ -426,12 +426,12 @@ class SifreliKimlikAlani(models.TextField):
     ) -> str | None:
         if value is None:
             return None
-        return Fernet(settings.TC_KIMLIK_ANAHTARI).decrypt(value.encode()).decode()
+        return Fernet(settings.TC_KIMLIK_KEY).decrypt(value.encode()).decode()
 
     def get_prep_value(self, value: str | None) -> str | None:
         if value is None:
             return None
-        return Fernet(settings.TC_KIMLIK_ANAHTARI).encrypt(value.encode()).decode()
+        return Fernet(settings.TC_KIMLIK_KEY).encrypt(value.encode()).decode()
 
 
 class Ek1Formu(models.Model):

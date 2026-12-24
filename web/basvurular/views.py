@@ -320,7 +320,10 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 if giris.is_valid():
                     maddeler = giris.denetle()
                 if giris.errors:
-                    form.add_error(None, "EK-1 formundaki hataları düzeltin.")
+                    form.add_error(
+                        None,
+                        giris.non_field_errors().as_data() or "EK-1 formundaki hataları düzeltin.",
+                    )
             if Belge.Tur.EK1_IMZALI not in belgeler:
                 form.add_error(None, "İmzalı EK-1 nüshasını PDF olarak yükleyin.")
         if not form.errors:

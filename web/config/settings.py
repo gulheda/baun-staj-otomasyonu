@@ -42,7 +42,7 @@ def _kimlik_anahtari() -> str:
     return anahtar
 
 
-TC_KIMLIK_ANAHTARI = _kimlik_anahtari()
+TC_KIMLIK_KEY = _kimlik_anahtari()
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
 INSTALLED_APPS = [

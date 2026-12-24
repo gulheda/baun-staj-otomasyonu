@@ -244,7 +244,11 @@ def ek1_docx_uret(alan: Ek1Alanlari) -> bytes:
         _yaz(belge.tables[tablo].cell(satir, sutun).paragraphs[0], getattr(alan, ad) or "")
 
     ogrenci_tablosu = belge.tables[0]
-    kimlik = " / ".join(deger for deger in (alan.tc_kimlik, alan.uyruk) if deger)
+    kimlik = alan.tc_kimlik or ""
+    uyruk = alan.uyruk or ""
+    kimlik_eki = kimlik.partition("/")[2].strip()
+    if uyruk and kimlik_eki.casefold() != uyruk.strip().casefold():
+        kimlik = " / ".join(deger for deger in (kimlik, uyruk) if deger)
     iletisim = " / ".join(deger for deger in (alan.eposta, alan.telefon) if deger)
     _yaz(ogrenci_tablosu.cell(0, 1).paragraphs[0], kimlik)
     _yaz(ogrenci_tablosu.cell(3, 3).paragraphs[0], iletisim)

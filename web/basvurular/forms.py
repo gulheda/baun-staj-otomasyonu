@@ -77,12 +77,16 @@ class Ek1GirisFormu(forms.ModelForm):
         help_texts = {"uyruk": "99 ile başlayan kimlik numaralarında zorunludur."}
 
     def denetle(self) -> list[KuralSonucu]:
-        """Biçim doğrulamasını geçen taslak kaydedildikten sonra kural hatalarını ekle."""
+        """Belge üretimini ve gönderimi engelleyen kural sonuçlarını forma ekle."""
         maddeler = form_sonuclari(self.instance, timezone.localdate())
         for madde in maddeler:
+            if madde.madde not in MADDE_ALANLARI:
+                continue
             if madde.karar == Karar.YANLIS:
                 for alan in MADDE_ALANLARI[madde.madde]:
                     self.add_error(alan, f"Madde {madde.madde} — {madde.gerekce}")
+            elif madde.karar == Karar.BELIRSIZ:
+                self.add_error(None, f"Madde {madde.madde} — {madde.gerekce} Bölüme bildirin.")
         return maddeler
 
 

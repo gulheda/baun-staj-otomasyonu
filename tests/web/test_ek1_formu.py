@@ -15,9 +15,11 @@ from django.core.management import call_command
 from django.db import connection
 from django.test import Client
 from django.urls import reverse
+from django.views.debug import SafeExceptionReporterFilter
 from docx import Document
 from test_basvuru_belgeleri import PDF, _yukle
 
+from staj_denetim import takvim
 from staj_denetim.sentetik.uretici import _kimlik_numarasi
 from staj_denetim.sonuc import Karar
 
@@ -64,9 +66,9 @@ def basvuru(
     return kayit
 
 
-def _olustur(client: Client, basvuru: Basvuru) -> Belge:
+def _olustur(client: Client, basvuru: Basvuru, *, kimlik: str = _KIMLIK) -> Belge:
     url = reverse("ek1_formu", args=[basvuru.pk])
-    assert client.post(url, _GIRDI | {"islem": "olustur"}).status_code == 302
+    assert client.post(url, _GIRDI | {"islem": "olustur", "tc_kimlik": kimlik}).status_code == 302
     call_command("denetim_iscisi", "--bir-kez")
     return basvuru.belgeler.get(tur=Belge.Tur.EK1_URETILEN, etkin=True)
 
@@ -126,9 +128,12 @@ def test_form_kontrolu_ve_uretim_isi(client: Client, basvuru: Basvuru, settings)
     assert "Excel" not in client.get(ayrinti).content.decode()
 
 
-def test_donusturucu_yoksa_bos_onayli_docx_indirilir(client: Client, basvuru: Basvuru) -> None:
+@pytest.mark.parametrize("kimlik", [_KIMLIK, f"{_KIMLIK} / T.C."])
+def test_donusturucu_yoksa_bos_onayli_docx_indirilir(
+    client: Client, basvuru: Basvuru, kimlik: str
+) -> None:
     denetim.pdf_donustur.return_value = None
-    belge = _olustur(client, basvuru)
+    belge = _olustur(client, basvuru, kimlik=kimlik)
     assert (
         "DOCX olarak indirin"
         in client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
@@ -222,6 +227,40 @@ def test_kural_hatasi_taslakta_kalir_ve_gonderimi_engeller(
     assert basvuru.durum == Basvuru.Durum.TASLAK
 
 
+def test_takvim_eksikse_ek1_uretim_isi_acilmaz(
+    client: Client, basvuru: Basvuru, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(takvim._STAJ_PENCERELERI, 2026)
+    adres = reverse("ek1_formu", args=[basvuru.pk])
+    yanit = client.post(adres, _GIRDI | {"islem": "olustur"})
+
+    assert yanit.status_code == 200 and yanit.context["kaydedildi"]
+    for sayfa in (yanit, client.get(adres)):
+        madde = next(m for m in sayfa.context["maddeler"] if m.madde == 26)
+        assert madde.karar == Karar.BELIRSIZ
+        govde = sayfa.content.decode()
+        assert "2026 için yaz stajı takvimi bulunamadı. Bölüme bildirin." in govde
+        assert "EK-1'i oluştur" not in govde
+    assert Ek1Formu.objects.filter(basvuru=basvuru).exists()
+    assert not DenetimIsi.objects.exists()
+
+
+def test_takvim_eksikse_imzali_nushayla_da_gonderilemez(
+    client: Client, basvuru: Basvuru, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _olustur(client, basvuru)
+    _imzali_yukle(client, basvuru)
+    monkeypatch.delitem(takvim._STAJ_PENCERELERI, 2026)
+
+    yanit = client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY)
+
+    assert yanit.status_code == 400
+    assert "2026 için yaz stajı takvimi bulunamadı. Bölüme bildirin." in yanit.content.decode()
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.TASLAK
+    assert not MaddeSonucu.objects.exists()
+
+
 @pytest.mark.parametrize(
     ("alan", "deger"),
     [
@@ -250,7 +289,7 @@ def test_kimlik_sifreli_ve_adminde_maskeli(client: Client, basvuru: Basvuru, set
         imlec.execute("SELECT tc_kimlik FROM basvurular_ek1formu WHERE id = %s", [kayit.pk])
         sifreli = imlec.fetchone()[0]
     assert _KIMLIK not in sifreli
-    assert Fernet(settings.TC_KIMLIK_ANAHTARI).decrypt(sifreli).decode() == kayit.tc_kimlik
+    assert Fernet(settings.TC_KIMLIK_KEY).decrypt(sifreli).decode() == kayit.tc_kimlik
     assert kayit.tc_kimlik == _KIMLIK
     assert "no-store" in client.get(adres)["Cache-Control"]
     client.force_login(Kullanici.objects.create_superuser("yonetici@ornek.test"))
@@ -261,6 +300,16 @@ def test_kimlik_sifreli_ve_adminde_maskeli(client: Client, basvuru: Basvuru, set
         sayfa = client.get(url).content.decode()
         assert _KIMLIK not in sayfa
         assert f"{_KIMLIK[:3]}******{_KIMLIK[-2:]}" in sayfa
+
+
+def test_debug_hata_raporu_kimlik_anahtarini_maskeler(settings) -> None:
+    settings.DEBUG = True
+    filtre = SafeExceptionReporterFilter()
+
+    guvenli_ayarlar = filtre.get_safe_settings()
+
+    assert guvenli_ayarlar["TC_KIMLIK_KEY"] == filtre.cleansed_substitute
+    assert settings.TC_KIMLIK_KEY not in guvenli_ayarlar.values()
 
 
 def test_anahtar_gereksinimi_ve_gelistirme_anahtari(
