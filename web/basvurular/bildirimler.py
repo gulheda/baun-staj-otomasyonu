@@ -1,0 +1,160 @@
+import re
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import F, Q
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Basvuru, Bildirim, Ek1Formu, Kullanici
+
+_KONULAR = {
+    Basvuru.Durum.INCELEMEDE: "Başvurunuz komisyona ulaştı",
+    Basvuru.Durum.DUZELTME_BEKLIYOR: "Başvurunuz düzeltme bekliyor",
+    Basvuru.Durum.ONAYLANDI: "Başvurunuz onaylandı",
+    Basvuru.Durum.BUROYA_GONDERILDI: "Başvurunuz staj bürosuna gönderildi",
+    Basvuru.Durum.DEFTER_DUZELTME: "Staj defteriniz düzeltme bekliyor",
+    Basvuru.Durum.TAMAMLANDI: "Başvurunuz tamamlandı",
+}
+_DENEME_SINIRI = 3
+# Serbest metne yazılmış kimlik ve telefon numaralarını da e-postadan çıkar.
+_NUMARA = re.compile(r"\+?\(?\d(?:[ \t\u00a0\u202f().‐‑–—-]*\d){6,}")
+
+
+def bildirimi_planla(
+    basvuru_id: int,
+    ogrenci_id: int,
+    kaynak_durum: str,
+    hedef_durum: str,
+    not_metni: str,
+    veritabani: str,
+) -> None:
+    if hedef_durum not in _KONULAR:
+        return
+
+    def kaydet() -> None:
+        _bildirimleri_olustur(
+            basvuru_id, ogrenci_id, kaynak_durum, Basvuru.Durum(hedef_durum), not_metni, veritabani
+        )
+
+    transaction.on_commit(kaydet, using=veritabani, robust=True)
+
+
+def _bildirimleri_olustur(
+    basvuru_id: int,
+    ogrenci_id: int,
+    kaynak_durum: str,
+    hedef_durum: Basvuru.Durum,
+    not_metni: str,
+    veritabani: str,
+) -> None:
+    kullanicilar = Kullanici.objects.using(veritabani)
+    ogrenci = kullanicilar.only("first_name", "last_name", "email").get(pk=ogrenci_id)
+    ad = ogrenci.get_full_name() or (
+        Ek1Formu.objects.using(veritabani)
+        .filter(basvuru_id=basvuru_id)
+        .values_list("ad_soyad", flat=True)
+        .first()
+    )
+    alicilar = [(ogrenci.email, _KONULAR[hedef_durum], "basvuru_ayrinti")]
+    if hedef_durum == Basvuru.Durum.INCELEMEDE:
+        komisyon = kullanicilar.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
+        alicilar.extend(
+            (eposta, "Yeni başvuru inceleme bekliyor", "komisyon_basvuru_ayrinti")
+            for eposta in komisyon.exclude(pk=ogrenci_id).values_list("email", flat=True)
+        )
+
+    baglam = {
+        "ad": _NUMARA.sub("[numara gizlendi]", ad or ""),
+        "basvuru_id": basvuru_id,
+        "durum": hedef_durum.label,
+        "not_metni": _NUMARA.sub("[numara gizlendi]", not_metni),
+    }
+    bildirimler = []
+    for eposta, konu, sayfa in alicilar:
+        baglanti = settings.SITE_URL.rstrip("/") + reverse(sayfa, args=[basvuru_id])
+        bildirimler.append(
+            Bildirim(
+                basvuru_id=basvuru_id,
+                kaynak_durum=kaynak_durum,
+                hedef_durum=hedef_durum,
+                alici_eposta=eposta,
+                konu=konu,
+                metin=render_to_string(
+                    "basvurular/eposta/durum.txt", {**baglam, "baglanti": baglanti}
+                ).strip(),
+            )
+        )
+    Bildirim.objects.using(veritabani).bulk_create(bildirimler)
+
+
+def _bekleyen_bildirimi_al() -> Bildirim | None:
+    simdi = timezone.now()
+    zaman_asimi = simdi - timedelta(seconds=settings.BILDIRIM_IS_ZAMAN_ASIMI_SANIYE)
+    bekleyenler = Bildirim.objects.filter(durum=Bildirim.Durum.BEKLIYOR)
+    bekleyenler.filter(alinma_zamani__lte=zaman_asimi, deneme_sayisi__gte=_DENEME_SINIRI).update(
+        durum=Bildirim.Durum.HATA,
+        hata_metni="Son gönderim denemesi zaman aşımına uğradı.",
+        alinma_zamani=None,
+        guncelleme=simdi,
+    )
+    alinabilir = bekleyenler.filter(
+        Q(alinma_zamani=None) | Q(alinma_zamani__lte=zaman_asimi),
+        deneme_sayisi__lt=_DENEME_SINIRI,
+    )
+    while (pk := alinabilir.order_by("pk").values_list("pk", flat=True).first()) is not None:
+        with transaction.atomic():
+            alinma = timezone.now()
+            # Koşullu UPDATE ile aynı denemeyi yalnız bir işçi alabilir.
+            if alinabilir.filter(pk=pk).update(
+                alinma_zamani=alinma, deneme_sayisi=F("deneme_sayisi") + 1, guncelleme=alinma
+            ):
+                return Bildirim.objects.get(pk=pk)
+    return None
+
+
+def bekleyen_bildirimi_gonder() -> bool:
+    bildirim = _bekleyen_bildirimi_al()
+    if bildirim is None:
+        return False
+
+    aktif_deneme = Bildirim.objects.filter(
+        pk=bildirim.pk,
+        durum=Bildirim.Durum.BEKLIYOR,
+        alinma_zamani=bildirim.alinma_zamani,
+        deneme_sayisi=bildirim.deneme_sayisi,
+    )
+    try:
+        gonderilen = send_mail(
+            bildirim.konu,
+            bildirim.metin,
+            settings.DEFAULT_FROM_EMAIL,
+            [bildirim.alici_eposta],
+            using="default",
+        )
+        if gonderilen != 1:
+            raise RuntimeError("E-posta arka ucu gönderimi doğrulamadı.")
+    except Exception as hata:
+        aktif_deneme.update(
+            durum=(
+                Bildirim.Durum.HATA
+                if bildirim.deneme_sayisi >= _DENEME_SINIRI
+                else Bildirim.Durum.BEKLIYOR
+            ),
+            hata_metni=f"{type(hata).__name__}: {hata}",
+            alinma_zamani=None,
+            guncelleme=timezone.now(),
+        )
+    else:
+        simdi = timezone.now()
+        aktif_deneme.update(
+            durum=Bildirim.Durum.GONDERILDI,
+            hata_metni="",
+            alinma_zamani=None,
+            gonderilme_zamani=simdi,
+            guncelleme=simdi,
+        )
+    return True

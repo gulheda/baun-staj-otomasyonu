@@ -166,7 +166,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     basvuru.onayla(request.user)
                     basvuru.save(update_fields=["durum"])
                 elif islem == "duzeltme_iste":
-                    basvuru.duzeltme_iste(request.user)
+                    basvuru.duzeltme_iste(request.user, not_metni=kontrol.duzeltme_notu)
                     basvuru.save(update_fields=["durum"])
                 return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)
             elif yaz:

@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Kaydet</button>
+</form>
+<p><a href="{% url 'komisyon' %}">Komisyon başvurularına dön</a></p>
+{% endblock %}

@@ -95,6 +95,31 @@ LOGIN_URL = "giris"
 LOGIN_REDIRECT_URL = "anasayfa"
 SIMPLE_HISTORY_REVERT_DISABLED = True
 DENETIM_IS_ZAMAN_ASIMI_DAKIKA = int(os.environ.get("DENETIM_IS_ZAMAN_ASIMI_DAKIKA", "15"))
+SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")
+_DOSYA_EPOSTA = "django.core.mail.backends.filebased.EmailBackend"
+_SMTP_EPOSTA = "django.core.mail.backends.smtp.EmailBackend"
+_eposta_backendi = os.environ.get(
+    "EMAIL_BACKEND",
+    _DOSYA_EPOSTA if DEBUG else _SMTP_EPOSTA,
+)
+_eposta_zaman_asimi = int(os.environ.get("EMAIL_TIMEOUT", "30"))
+BILDIRIM_IS_ZAMAN_ASIMI_SANIYE = max(300, 4 * _eposta_zaman_asimi)
+_eposta_secenekleri: dict[str, object] = {}
+if _eposta_backendi == _DOSYA_EPOSTA:
+    _eposta_secenekleri = {"file_path": BASE_DIR / "epostalar"}
+elif _eposta_backendi == _SMTP_EPOSTA:
+    _smtp_port = os.environ.get("EMAIL_PORT")
+    _eposta_secenekleri = {
+        "host": os.environ.get("EMAIL_HOST"),
+        "port": int(_smtp_port) if _smtp_port else None,
+        "username": os.environ.get("EMAIL_HOST_USER"),
+        "password": os.environ.get("EMAIL_HOST_PASSWORD"),
+        "use_tls": os.environ.get("EMAIL_USE_TLS", "").lower() in {"1", "true", "yes", "on"},
+        "use_ssl": os.environ.get("EMAIL_USE_SSL", "").lower() in {"1", "true", "yes", "on"},
+        "timeout": _eposta_zaman_asimi,
+    }
+MAILERS = {"default": {"BACKEND": _eposta_backendi, "OPTIONS": _eposta_secenekleri}}
 
 LANGUAGE_CODE = "tr"
 TIME_ZONE = "Europe/Istanbul"

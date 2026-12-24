@@ -76,6 +76,7 @@ class Kullanici(AbstractUser):
     email = models.EmailField("e-posta adresi", unique=True)
     rol = models.CharField("rol", max_length=8, choices=Rol.choices, default=Rol.OGRENCI)
     ogrenci_no = models.CharField("öğrenci numarası", max_length=32, blank=True)
+    bildirim_al = models.BooleanField("komisyon bildirimlerini al", default=True)
     history = HistoricalRecords(excluded_fields=["password"])
 
     USERNAME_FIELD = "email"
@@ -206,7 +207,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     olusturma = models.DateTimeField("oluşturma", auto_now_add=True)
     guncelleme = models.DateTimeField("güncelleme", auto_now=True)
     history = HistoricalRecords(bases=(BasvuruGecmisAlanlari,), use_base_model_db=True)
-    _gecis: tuple[IslemYapan, str, str, int] | None = None
+    _gecis: tuple[IslemYapan, str, str, int, str] | None = None
 
     class Meta:
         verbose_name = "başvuru"
@@ -283,7 +284,9 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         super().refresh_from_db(using=using, fields=fields, from_queryset=from_queryset)
         self._gecis = None
 
-    def _gecisi_hazirla(self, metod: Callable[[IslemYapan], None], yapan: IslemYapan) -> None:
+    def _gecisi_hazirla(
+        self, metod: Callable[[IslemYapan], None], yapan: IslemYapan, *, not_metni: str = ""
+    ) -> None:
         # django-fsm, permission ayarını doğrudan yöntem çağrısında denetlemez.
         if not has_transition_perm(metod, yapan):
             raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
@@ -295,7 +298,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         basvurular = type(self).objects.using(veritabani)
         if not basvurular.filter(pk=self.pk, ogrenci_id=self.ogrenci_id).exists():
             raise PermissionDenied("Başvurunun sahibi değişti veya başvuru artık mevcut değil.")
-        self._gecis = yapan, self.durum, metod.__name__, self.ogrenci_id
+        self._gecis = yapan, self.durum, metod.__name__, self.ogrenci_id, not_metni
 
     def save(
         self,
@@ -308,7 +311,9 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             super().save(using=using, update_fields=update_fields, **kwargs)
             return
 
-        yapan, eski_durum, metod_adi, ogrenci_id = self._gecis
+        from .bildirimler import bildirimi_planla
+
+        yapan, eski_durum, metod_adi, ogrenci_id, not_metni = self._gecis
         if update_fields is not None:
             update_fields = {*update_fields, "durum", "guncelleme"}
         self._history_user = yapan if isinstance(yapan, Kullanici) else None
@@ -327,6 +332,9 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
                 if not has_transition_perm(getattr(guncel, metod_adi), yapan):
                     raise PermissionDenied("Bu başvuru geçişi için yetkiniz yok.")
                 super().save(using=veritabani, update_fields=update_fields, **kwargs)
+                bildirimi_planla(
+                    self.pk, ogrenci_id, eski_durum, self.durum, not_metni, veritabani
+                )
                 if metod_adi in {"gonder", "yeniden_gonder"} and guncel.model_akisi:
                     belge_id = (
                         self.belgeler.using(veritabani)
@@ -386,8 +394,8 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     @transition(
         field=durum, source=Durum.INCELEMEDE, target=Durum.DUZELTME_BEKLIYOR, permission=_komisyon
     )
-    def duzeltme_iste(self, yapan: IslemYapan) -> None:
-        self._gecisi_hazirla(self.duzeltme_iste, yapan)
+    def duzeltme_iste(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        self._gecisi_hazirla(self.duzeltme_iste, yapan, not_metni=not_metni)
 
     @transition(field=durum, source=Durum.INCELEMEDE, target=Durum.ONAYLANDI, permission=_komisyon)
     def onayla(self, yapan: IslemYapan) -> None:
@@ -426,8 +434,8 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         target=Durum.DEFTER_DUZELTME,
         permission=_komisyon,
     )
-    def defter_duzeltme_iste(self, yapan: IslemYapan) -> None:
-        self._gecisi_hazirla(self.defter_duzeltme_iste, yapan)
+    def defter_duzeltme_iste(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        self._gecisi_hazirla(self.defter_duzeltme_iste, yapan, not_metni=not_metni)
 
     @transition(
         field=durum,
@@ -453,6 +461,39 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     @transition(field=durum, source=Durum.TAMAMLANDI, target=Durum.AKTARILDI, permission=_is_akisi)
     def aktar(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.aktar, yapan)
+
+
+class Bildirim(models.Model):
+    class Durum(models.TextChoices):
+        BEKLIYOR = "BEKLIYOR", "Bekliyor"
+        GONDERILDI = "GONDERILDI", "Gönderildi"
+        HATA = "HATA", "Hata"
+
+    basvuru = models.ForeignKey(
+        Basvuru, on_delete=models.PROTECT, related_name="bildirimler", verbose_name="başvuru"
+    )
+    kaynak_durum = models.CharField("kaynak durum", max_length=24, choices=Basvuru.Durum.choices)
+    hedef_durum = models.CharField("hedef durum", max_length=24, choices=Basvuru.Durum.choices)
+    alici_eposta = models.EmailField("alıcı e-posta")
+    konu = models.CharField("konu", max_length=200)
+    metin = models.TextField("metin")
+    durum = models.CharField(
+        "durum", max_length=10, choices=Durum.choices, default=Durum.BEKLIYOR
+    )
+    deneme_sayisi = models.PositiveSmallIntegerField("deneme sayısı", default=0)
+    hata_metni = models.TextField("hata metni", blank=True)
+    alinma_zamani = models.DateTimeField("alınma zamanı", null=True, blank=True)
+    gonderilme_zamani = models.DateTimeField("gönderilme zamanı", null=True, blank=True)
+    olusturma = models.DateTimeField("oluşturma", auto_now_add=True)
+    guncelleme = models.DateTimeField("güncelleme", auto_now=True)
+
+    class Meta:
+        verbose_name = "bildirim"
+        verbose_name_plural = "bildirimler"
+        indexes = [models.Index(fields=["durum", "id"], name="bildirim_durum_id")]
+
+    def __str__(self) -> str:
+        return f"Bildirim {self.pk}"
 
 
 class SifreliKimlikAlani(models.TextField):
