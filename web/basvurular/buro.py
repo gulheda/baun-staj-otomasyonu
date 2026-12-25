@@ -1,25 +1,23 @@
+from collections.abc import Iterator
 from datetime import date
-from io import BytesIO
 from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
-from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.styles import Font
 
 from staj_denetim.takvim import is_gunleri
 
-from .belgeler import belge_islemi
+from .belgeler import belge_islemi, excel_dosyasi
 from .bildirimler import buro_adresi_izinli
 from .forms import BuroFiltreFormu, BuroSecimFormu
+from .komisyon import komisyon_uyesi_gerekli
 from .models import Basvuru, Bildirim, GonderimPaketi, Kullanici
 
 _BASLIKLAR = (
@@ -27,11 +25,6 @@ _BASLIKLAR = (
     "Staj Türü", "Başlangıç", "Bitiş", "İş Günü", "Firma Adı", "Firma Telefonu",
     "Firma E-postası", "Yetkili Ad Soyad", "Yetkili Unvan", "Cumartesi", "Ücret", "Yurt Dışı",
 )
-
-
-def _komisyon_yetkisi(kullanici: Kullanici) -> None:
-    if not kullanici.is_active or kullanici.rol != Kullanici.Rol.KOMISYON:
-        raise PermissionDenied
 
 
 def _tarih(tarih: date | None) -> str | None:
@@ -46,15 +39,7 @@ def _ek1_kimlik_numarasi(basvuru: Basvuru) -> str:
     return ILLEGAL_CHARACTERS_RE.sub("", numara).strip()
 
 
-def _excel_olustur(basvurular: list[Basvuru]) -> bytes:
-    kitap = Workbook()
-    sayfa = kitap.active
-    sayfa.title = "Staj başvuruları"
-    sayfa.freeze_panes = "A2"
-    sayfa.append(_BASLIKLAR)
-    for hucre in sayfa[1]:
-        hucre.font = Font(bold=True)
-
+def _excel_satirlari(basvurular: list[Basvuru]) -> Iterator[tuple[object, ...]]:
     for sira, basvuru in enumerate(basvurular, start=1):
         ek1 = basvuru.ek1_formu
         ogrenci = basvuru.ogrenci
@@ -62,7 +47,7 @@ def _excel_olustur(basvurular: list[Basvuru]) -> bytes:
         son = ek1.bitis or basvuru.bitis_tarihi
         # K-07: Cumartesi onayı kaydedilene kadar cumartesi iş günü sayılmaz.
         gun_sayisi = len(is_gunleri(ilk, son, cumartesi_sayilir=False)) if ilk and son else None
-        satir = (
+        yield (
             sira,
             ek1.ogrenci_no or ogrenci.ogrenci_no,
             ek1.ad_soyad or ogrenci.get_full_name(),
@@ -83,18 +68,6 @@ def _excel_olustur(basvurular: list[Basvuru]) -> bytes:
             ek1.ucret,
             ek1.yurt_disi,
         )
-        sayfa.append([
-            ILLEGAL_CHARACTERS_RE.sub("", deger) if isinstance(deger, str) else deger
-            for deger in satir
-        ])
-        # Form değerlerini formül veya Excel hata türü olarak yorumlama.
-        for hucre in sayfa[sira + 1]:
-            if isinstance(hucre.value, str):
-                hucre.data_type = "s"
-
-    with BytesIO() as dosya:
-        kitap.save(dosya)
-        return dosya.getvalue()
 
 
 def _basvurulari_ilerlet(basvurular: list[Basvuru], yapan: Kullanici) -> None:
@@ -124,7 +97,8 @@ def _buro_sayfasi(request: HttpRequest, hata: str = "", *, durum_kodu: int = 200
             "eksik_ek1_basvurulari": eksik_ek1_basvurulari,
             "secilebilir_basvuru_var": len(eksik_ek1_basvurulari) < len(basvurular),
             "secilenler": request.POST.getlist("basvurular"),
-            "paketler": GonderimPaketi.objects.select_related("bildirim"),
+            "paketler": GonderimPaketi.objects.filter(tur=GonderimPaketi.Tur.BURO)
+            .select_related("bildirim"),
             "buro_eposta": settings.BURO_EPOSTA,
             "hata": hata,
         },
@@ -136,7 +110,7 @@ def _buro_sayfasi(request: HttpRequest, hata: str = "", *, durum_kodu: int = 200
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
 def secim(request: HttpRequest) -> HttpResponse:
-    _komisyon_yetkisi(request.user)
+    komisyon_uyesi_gerekli(request.user)
     if request.method != "POST":
         return _buro_sayfasi(request)
 
@@ -166,7 +140,7 @@ def secim(request: HttpRequest) -> HttpResponse:
         basvurular = list(form.cleaned_data["basvurular"])
         if any(not _ek1_kimlik_numarasi(b) for b in basvurular):
             return _buro_sayfasi(request, "EK-1 formu eksik.", durum_kodu=400)
-        excel = _excel_olustur(basvurular)
+        excel = excel_dosyasi("Staj başvuruları", _BASLIKLAR, _excel_satirlari(basvurular))
         if adres:
             paket.durum = GonderimPaketi.Durum.KUYRUGA_ALINDI
         paket.dosya.save(f"{uuid4()}.xlsx", ContentFile(excel))
@@ -190,10 +164,12 @@ def secim(request: HttpRequest) -> HttpResponse:
 @require_POST
 @transaction.atomic
 def elle_isaretle(request: HttpRequest, paket_id: int) -> HttpResponse:
-    _komisyon_yetkisi(request.user)
+    komisyon_uyesi_gerekli(request.user)
     if settings.BURO_EPOSTA:
         return HttpResponseBadRequest("Büro e-posta adresi ayarlanmış.")
-    paket = get_object_or_404(GonderimPaketi.objects.select_for_update(), pk=paket_id)
+    paket = get_object_or_404(
+        GonderimPaketi.objects.select_for_update(), pk=paket_id, tur=GonderimPaketi.Tur.BURO
+    )
     if paket.durum != GonderimPaketi.Durum.HAZIR:
         return HttpResponse("Bu paket daha önce gönderilmiş.", status=409)
     if not paket.erisim_kayitlari.filter(kullanici=request.user).exists():

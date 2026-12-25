@@ -25,6 +25,9 @@
     <a href="{% url 'komisyon' %}">Komisyon başvuruları</a>
     <h1>{{ basvuru }}</h1>
     <p>Durum: {{ basvuru.get_durum_display }}</p>
+    {% if defter_incelenebilir %}
+      <p><a href="{% url 'defter_incele' basvuru.pk %}">Staj defterini incele</a></p>
+    {% endif %}
     <div class="inceleme">
       <section>
         <h2>EK-1 belgeleri</h2>

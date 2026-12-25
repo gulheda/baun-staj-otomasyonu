@@ -1,0 +1,119 @@
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_safe
+from pypdfium2 import PdfiumError
+
+from .belgeler import pdf_kucuk_resim, pdf_sayfa_sayisi
+from .forms import DefterDuzeltmeFormu
+from .komisyon import komisyon_uyesi_gerekli
+from .models import Basvuru, Belge, BelgeErisimKaydi, DefterSayfaNotu, Kullanici
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def incele(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    komisyon_uyesi_gerekli(request.user)
+    yaz = request.method == "POST"
+    islem = request.POST.get("islem") if yaz else None
+    if yaz and islem not in {"duzeltme_iste", "onayla", "sicil_isaretle", "tamamla"}:
+        return HttpResponseBadRequest("Geçersiz işlem.")
+
+    with transaction.atomic():
+        basvurular = Basvuru.objects.select_for_update() if yaz else Basvuru.objects.all()
+        basvuru = get_object_or_404(basvurular, pk=basvuru_id)
+        if islem in {"sicil_isaretle", "tamamla"}:
+            if basvuru.durum != Basvuru.Durum.SICIL_YUKLENDI:
+                return HttpResponse("Başvuru sicil fişi aşamasında değil.", status=409)
+            if islem == "sicil_isaretle":
+                basvuru.sicil_fisini_isaretle(request.user)
+            else:
+                if not basvuru.sicil_fisi_isaretli():
+                    return HttpResponse("Önce sicil fişinin geldiğini işaretleyin.", status=409)
+                basvuru.tamamla(request.user)
+                basvuru.save(update_fields=["durum"])
+            return redirect("defter_incele", basvuru_id=basvuru.pk)
+
+        belge = basvuru.belgeler.filter(tur=Belge.Tur.DEFTER, etkin=True).first()
+        if yaz and (
+            basvuru.durum != Basvuru.Durum.DEFTER_YUKLENDI
+            or belge is None
+            or request.POST.get("belge") != str(belge.pk)
+        ):
+            return HttpResponse("İnceleme güncellendi. Sayfayı yenileyin.", status=409)
+
+        sayfa_sayisi = 0
+        if belge is not None:
+            try:
+                with belge.dosya.open("rb") as dosya:
+                    sayfa_sayisi = pdf_sayfa_sayisi(dosya.read())
+            except (FileNotFoundError, PdfiumError):
+                pass
+        if yaz and not sayfa_sayisi:
+            return HttpResponse("Defterin sayfaları açılamadı.", status=409)
+
+        form = None
+        if sayfa_sayisi and basvuru.durum == Basvuru.Durum.DEFTER_YUKLENDI:
+            if islem == "onayla":
+                basvuru.defteri_onayla(request.user)
+                basvuru.save(update_fields=["durum"])
+                return redirect("defter_incele", basvuru_id=basvuru.pk)
+            form = DefterDuzeltmeFormu(
+                request.POST if yaz else None, sayfa_sayisi=sayfa_sayisi
+            )
+            if yaz and form.is_valid():
+                notlar = [
+                    DefterSayfaNotu(
+                        basvuru=basvuru, belge=belge, sayfa_no=no,
+                        not_metni=form.cleaned_data[f"not_{no}"], yazan=request.user,
+                    )
+                    for no in sorted(set(form.cleaned_data["sayfalar"]))
+                ]
+                DefterSayfaNotu.objects.bulk_create(notlar)
+                not_metni = "\n".join(
+                    f"Sayfa {not_.sayfa_no}: {not_.not_metni or 'Düzeltme gerekli.'}"
+                    for not_ in notlar
+                )
+                basvuru.defter_duzeltme_iste(request.user, not_metni=not_metni)
+                basvuru.save(update_fields=["durum"])
+                return redirect("defter_incele", basvuru_id=basvuru.pk)
+
+    return render(
+        request,
+        "basvurular/defter.html",
+        {
+            "basvuru": basvuru,
+            "belge": belge,
+            "form": form,
+            "sayfalar": form.sayfa_alanlari() if form else [
+                (no, None, None) for no in range(1, sayfa_sayisi + 1)
+            ],
+            "sicil_asamasi": basvuru.durum == Basvuru.Durum.SICIL_YUKLENDI,
+        },
+        status=400 if yaz else 200,
+    )
+
+
+@never_cache
+@require_safe
+def sayfa_resmi(request: HttpRequest, belge_id: int, sayfa_no: int) -> HttpResponse:
+    kullanici = request.user
+    if not isinstance(kullanici, Kullanici) or not kullanici.is_active:
+        raise Http404
+    defterler = Belge.objects.filter(tur=Belge.Tur.DEFTER)
+    if kullanici.rol == Kullanici.Rol.OGRENCI:
+        defterler = defterler.filter(basvuru__ogrenci=kullanici)
+    elif kullanici.rol != Kullanici.Rol.KOMISYON:
+        raise Http404
+    belge = get_object_or_404(defterler, pk=belge_id)
+    try:
+        with belge.dosya.open("rb") as dosya:
+            png = pdf_kucuk_resim(dosya.read(), sayfa_no)
+    except (FileNotFoundError, IndexError, PdfiumError) as hata:
+        raise Http404 from hata
+    if request.method == "GET":
+        BelgeErisimKaydi.objects.create(belge=belge, kullanici=kullanici)
+    return HttpResponse(png, content_type="image/png")

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staj defteri · Başvuru {{ basvuru.pk }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    .sayfa { display: flex; flex-wrap: wrap; gap: 1.5rem; padding-block: 1rem; border-bottom: 1px solid #ccc; }
+    .sayfa img { display: block; width: 12rem; max-width: 100%; height: auto; }
+    textarea { display: block; width: min(28rem, 85vw); margin-top: .5rem; }
+    .islemler { margin-block: 1.5rem; }
+    .errorlist { color: #a42121; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
+    <h1>Staj defteri · Başvuru {{ basvuru.pk }}</h1>
+    <p>{{ basvuru.get_durum_display }}</p>
+    {% if basvuru.sicil_fisi_isaretli %}
+      <p>
+        Sicil fişi teslimi {{ basvuru.sicil_fisi_geldi_tarihi|date:"d.m.Y H:i" }} tarihinde
+        {{ basvuru.sicil_fisini_isaretleyen.get_full_name|default:basvuru.sicil_fisini_isaretleyen.email }} tarafından kaydedildi.
+      </p>
+    {% endif %}
+    {% if sicil_asamasi %}
+      <form method="post" class="islemler">
+        {% csrf_token %}
+        {% if basvuru.sicil_fisi_isaretli %}
+          <button name="islem" value="tamamla">Stajı tamamla</button>
+        {% else %}
+          <button name="islem" value="sicil_isaretle">Sicil fişi kâğıt olarak geldi</button>
+        {% endif %}
+      </form>
+    {% endif %}
+    {% if belge %}
+      {% url 'belge_indir' belge.pk as pdf_adresi %}
+      <p><a href="{{ pdf_adresi }}?goruntule=1">{{ belge.ozgun_ad }} dosyasını aç</a></p>
+      {% if not sayfalar %}<p role="alert">Defterin sayfaları açılamadı.</p>{% endif %}
+      {% if form %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="belge" value="{{ belge.pk }}">
+          {{ form.sayfalar.errors }}
+      {% endif %}
+      {% for no, kutu, not_alani in sayfalar %}
+        <section class="sayfa">
+          <div>
+            <h2>Sayfa {{ no }}</h2>
+            <a href="{{ pdf_adresi }}?goruntule=1#page={{ no }}">
+              <img src="{% url 'defter_sayfa' belge.pk no %}" loading="lazy" alt="Sayfa {{ no }} PDF görünümünü aç">
+            </a>
+          </div>
+          {% if form %}
+            <div>
+              {{ kutu }}
+              <p>{{ not_alani.errors }}{{ not_alani.label_tag }}{{ not_alani }}</p>
+            </div>
+          {% endif %}
+        </section>
+      {% endfor %}
+      {% if form %}
+          <div class="islemler">
+            <button name="islem" value="duzeltme_iste">Düzeltme iste</button>
+            <button name="islem" value="onayla">Defteri onayla</button>
+          </div>
+        </form>
+      {% endif %}
+    {% else %}
+      <p>Staj defteri yüklenmedi.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

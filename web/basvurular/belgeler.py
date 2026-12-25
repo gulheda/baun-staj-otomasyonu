@@ -1,18 +1,68 @@
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
+import pypdfium2 as pdfium
 from django.core.files import File
 from django.db import transaction
+from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Font
+
+from staj_denetim.pdf_yapisi import sayfa_goruntusu
 
 from .models import Belge, GonderimPaketi
 
 XLSX_ICERIK_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+_PDFIUM_KILIDI = Lock()
+
+
+def pdf_sayfa_sayisi(pdf: bytes) -> int:
+    with _PDFIUM_KILIDI, pdfium.PdfDocument(pdf) as belge:
+        return len(belge)
+
+
+def pdf_kucuk_resim(pdf: bytes, sayfa_no: int) -> bytes:
+    with _PDFIUM_KILIDI:
+        with pdfium.PdfDocument(pdf) as belge:
+            if not 1 <= sayfa_no <= len(belge):
+                raise IndexError(sayfa_no)
+            boyut = max(belge.get_page_size(sayfa_no - 1))
+            dpi = min(65, int(72 * 900 / max(boyut, 1)))
+            if dpi < 1:
+                raise pdfium.PdfiumError("Sayfa boyutu küçük resim üretimine uygun değil.")
+        return sayfa_goruntusu(pdf, sayfa=sayfa_no - 1, dpi=dpi)
+
+
+def excel_dosyasi(
+    sayfa_adi: str, basliklar: tuple[str, ...], satirlar: Iterable[tuple[object, ...]]
+) -> bytes:
+    kitap = Workbook()
+    sayfa = kitap.active
+    sayfa.title = sayfa_adi
+    sayfa.freeze_panes = "A2"
+    sayfa.append(basliklar)
+    for hucre in sayfa[1]:
+        hucre.font = Font(bold=True)
+    for sira, satir in enumerate(satirlar, start=2):
+        sayfa.append([
+            ILLEGAL_CHARACTERS_RE.sub("", deger) if isinstance(deger, str) else deger
+            for deger in satir
+        ])
+        # Formdaki metni Excel formülü veya hata değeri olarak yorumlama.
+        for hucre in sayfa[sira]:
+            if isinstance(hucre.value, str):
+                hucre.data_type = "s"
+    with BytesIO() as dosya:
+        kitap.save(dosya)
+        return dosya.getvalue()
 
 
 @contextmanager

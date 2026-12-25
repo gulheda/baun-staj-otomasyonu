@@ -14,10 +14,12 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, router, transaction
 from django.dispatch import receiver
+from django.utils import timezone
 from django_fsm import (
     ConcurrentTransition,
     ConcurrentTransitionMixin,
     FSMField,
+    TransitionNotAllowed,
     has_transition_perm,
     transition,
 )
@@ -182,7 +184,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         STAJDA = "STAJDA", "Stajda"
         DEFTER_YUKLENDI = "DEFTER_YUKLENDI", "Defter yüklendi"
         DEFTER_DUZELTME = "DEFTER_DUZELTME", "Defter düzeltme bekliyor"
-        SICIL_YUKLENDI = "SICIL_YUKLENDI", "Sicil fişi yüklendi"
+        SICIL_YUKLENDI = "SICIL_YUKLENDI", "Defter onaylandı, sicil fişi bekleniyor"
         TAMAMLANDI = "TAMAMLANDI", "Tamamlandı"
         AKTARILDI = "AKTARILDI", "Aktarıldı"
 
@@ -199,6 +201,13 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     bitis_tarihi = models.DateField("staj bitiş tarihi", null=True, blank=True)
     aydinlatma_okuma_zamani = models.DateTimeField(
         "aydınlatma metninin okunma zamanı", null=True, blank=True, editable=False
+    )
+    sicil_fisi_geldi_tarihi = models.DateTimeField(
+        "sicil fişinin geldiği zaman", null=True, blank=True, editable=False
+    )
+    sicil_fisini_isaretleyen = models.ForeignKey(
+        Kullanici, on_delete=models.PROTECT, related_name="+", null=True, blank=True,
+        editable=False, verbose_name="sicil fişini işaretleyen",
     )
     durum = FSMField(
         "durum", max_length=24, choices=Durum.choices, default=Durum.TASLAK, protected=True
@@ -446,13 +455,39 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         self._gecisi_hazirla(self.defteri_yeniden_yukle, yapan)
 
     @transition(
-        field=durum, source=Durum.DEFTER_DUZELTME, target=Durum.SICIL_YUKLENDI, permission=_komisyon
+        field=durum, source=Durum.DEFTER_YUKLENDI, target=Durum.SICIL_YUKLENDI, permission=_komisyon
     )
     def defteri_onayla(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.defteri_onayla, yapan)
 
+    def sicil_fisi_isaretli(self) -> bool:
+        return (
+            self.sicil_fisi_geldi_tarihi is not None
+            and self.sicil_fisini_isaretleyen_id is not None
+        )
+
+    def sicil_fisini_isaretle(self, yapan: Kullanici) -> None:
+        """Başvuru satırı kilitliyken kâğıt fişin teslimini kaydet."""
+        if not _komisyon(self, yapan):
+            raise PermissionDenied
+        if self.durum != self.Durum.SICIL_YUKLENDI:
+            raise TransitionNotAllowed("Sicil fişi bu durumda işaretlenemez.")
+        if self.sicil_fisi_isaretli():
+            return
+        self.sicil_fisi_geldi_tarihi = timezone.now()
+        self.sicil_fisini_isaretleyen = yapan
+        self._history_user = yapan
+        self._change_reason = "Sicil fişi kâğıt olarak geldi."
+        try:
+            self.save(update_fields=[
+                "sicil_fisi_geldi_tarihi", "sicil_fisini_isaretleyen", "guncelleme",
+            ])
+        finally:
+            del self._history_user, self._change_reason
+
     @transition(
-        field=durum, source=Durum.SICIL_YUKLENDI, target=Durum.TAMAMLANDI, permission=_komisyon
+        field=durum, source=Durum.SICIL_YUKLENDI, target=Durum.TAMAMLANDI, permission=_komisyon,
+        conditions=[sicil_fisi_isaretli],
     )
     def tamamla(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.tamamla, yapan)
@@ -462,7 +497,15 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         self._gecisi_hazirla(self.aktar, yapan)
 
 
+def paket_yolu(paket: GonderimPaketi, dosya_adi: str) -> str:
+    return f"{paket.tur.lower()}-paketleri/{dosya_adi}"
+
+
 class GonderimPaketi(models.Model):
+    class Tur(models.TextChoices):
+        BURO = "BURO", "Staj bürosu"
+        AKTARIM = "AKTARIM", "Staj aktarımı"
+
     class Durum(models.TextChoices):
         HAZIR = "HAZIR", "Excel hazır"
         KUYRUGA_ALINDI = "KUYRUGA_ALINDI", "E-posta kuyruğuna alındı"
@@ -470,8 +513,9 @@ class GonderimPaketi(models.Model):
 
     olusturan = models.ForeignKey(Kullanici, on_delete=models.PROTECT, related_name="+")
     olusturma = models.DateTimeField(auto_now_add=True)
+    tur = models.CharField(max_length=7, choices=Tur.choices, default=Tur.BURO)
     basvurular = models.ManyToManyField(Basvuru, related_name="gonderim_paketleri")
-    dosya = models.FileField(upload_to="buro-paketleri/")
+    dosya = models.FileField(upload_to=paket_yolu)
     alici_eposta = models.EmailField(blank=True)
     durum = models.CharField(max_length=16, choices=Durum.choices, default=Durum.HAZIR)
 
@@ -479,11 +523,11 @@ class GonderimPaketi(models.Model):
         ordering = ("-olusturma", "-pk")
 
     def __str__(self) -> str:
-        return f"Staj bürosu paketi {self.pk}"
+        return f"{self.get_tur_display()} paketi {self.pk}"
 
     @property
     def dosya_adi(self) -> str:
-        return f"staj-buro-paketi-{self.pk}.xlsx"
+        return f"staj-{self.tur.lower()}-paketi-{self.pk}.xlsx"
 
 
 class StajBaslatmaKontrolu(models.Model):
@@ -618,6 +662,7 @@ class Belge(models.Model):
         EK1_EXCEL = "EK1_EXCEL", "EK-1 Excel"
         EK2_PDF = "EK2_PDF", "EK-2 PDF"
         KABUL_BELGESI = "KABUL_BELGESI", "Kabul belgesi"
+        DEFTER = "DEFTER", "Staj defteri"
 
     basvuru = models.ForeignKey(
         Basvuru, on_delete=models.PROTECT, related_name="belgeler", verbose_name="başvuru"
@@ -647,6 +692,21 @@ class Belge(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_tur_display()} ({self.ozgun_ad})"
+
+
+class DefterSayfaNotu(models.Model):
+    basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT, related_name="defter_notlari")
+    belge = models.ForeignKey(Belge, on_delete=models.PROTECT, related_name="sayfa_notlari")
+    sayfa_no = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    not_metni = models.TextField(blank=True)
+    yazan = models.ForeignKey(Kullanici, on_delete=models.PROTECT, related_name="+")
+    olusturma = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("sayfa_no",)
+        constraints = [
+            models.UniqueConstraint(fields=("belge", "sayfa_no"), name="defter_sayfa_tek_not")
+        ]
 
 
 class BelgeErisimKaydi(models.Model):

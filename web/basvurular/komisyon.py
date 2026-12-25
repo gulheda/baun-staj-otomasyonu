@@ -22,6 +22,11 @@ def _erisim_yetkisi(kullanici: Kullanici) -> None:
         raise PermissionDenied
 
 
+def komisyon_uyesi_gerekli(kullanici: Kullanici) -> None:
+    if not kullanici.is_active or kullanici.rol != Kullanici.Rol.KOMISYON:
+        raise PermissionDenied
+
+
 @login_required
 @never_cache
 @require_safe
@@ -196,6 +201,10 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             "form": form,
             "guncel_kontrol": guncel,
             "onceki_duzeltme_notu": onceki_not,
+            "defter_incelenebilir": karar_yetkisi and basvuru.durum in {
+                Basvuru.Durum.DEFTER_YUKLENDI, Basvuru.Durum.DEFTER_DUZELTME,
+                Basvuru.Durum.SICIL_YUKLENDI, Basvuru.Durum.TAMAMLANDI, Basvuru.Durum.AKTARILDI,
+            },
         },
         status=durum_kodu,
     )

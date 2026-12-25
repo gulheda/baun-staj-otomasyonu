@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staj aktarımı</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    .tablo { overflow-x: auto; margin-block: 1rem; }
+    table { border-collapse: collapse; text-align: left; }
+    td, th { padding: .6rem; border-bottom: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="{% url 'komisyon' %}">Komisyon başvuruları</a>
+    <h1>Tamamlanan stajları aktar</h1>
+    {% if hata %}<p role="alert">{{ hata }}</p>{% endif %}
+    {% if basvurular %}
+      <form method="post">
+        {% csrf_token %}
+        <div class="tablo">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Başvuru</th>
+                <th scope="col">Öğrenci</th>
+                <th scope="col">Staj türü</th>
+                <th scope="col">Tamamlanma tarihi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for basvuru in basvurular %}
+                <tr>
+                  <td>
+                    <label>
+                      <input type="checkbox" name="basvurular" value="{{ basvuru.pk }}"
+                        {% if basvuru.pk|stringformat:"s" in secilenler %}checked{% endif %}>
+                      Başvuru {{ basvuru.pk }}
+                    </label>
+                  </td>
+                  <td>{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
+                  <td>{{ basvuru.get_staj_turu_display }}</td>
+                  <td>{{ basvuru.tamamlanma_tarihi|date:"d.m.Y"|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <button type="submit" name="islem" value="excel">Excel oluştur</button>
+        <button type="submit" name="islem" value="aktar">Aktarıldı olarak işaretle</button>
+      </form>
+    {% else %}
+      <p>Aktarılmayı bekleyen tamamlanmış staj bulunamadı.</p>
+    {% endif %}
+    {% if paketler %}
+      <h2>Aktarım dosyaları</h2>
+      <ul>
+        {% for paket in paketler %}
+          <li><a href="{% url 'aktar_paket_indir' paket.pk %}">{{ paket.dosya_adi }} dosyasını indir</a> · {{ paket.olusturma|date:"d.m.Y H:i" }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </main>
+</body>
+</html>

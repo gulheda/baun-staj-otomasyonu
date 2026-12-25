@@ -71,6 +71,27 @@
         <button type="submit">Kabul belgesini yükle</button>
       </form>
     {% endif %}
+    {% if defter_notlari %}
+      <section>
+        <h2>Defter düzeltme notları</h2>
+        <ul>
+          {% for sayfa_notu in defter_notlari %}
+            <li>
+              <a href="{% url 'defter_sayfa' sayfa_notu.belge_id sayfa_notu.sayfa_no %}">Sayfa {{ sayfa_notu.sayfa_no }}</a>
+              {{ sayfa_notu.not_metni|default:"Düzeltme gerekli."|linebreaksbr }}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if defter_yuklenebilir %}
+      <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="DEFTER">
+        {{ defter_formu.as_p }}
+        <button type="submit">Defteri yükle</button>
+      </form>
+    {% endif %}
     {% if denetim_suruyor %}
       <p role="status">Ön kontrol sürüyor</p>
     {% elif denetim_hatasi %}
