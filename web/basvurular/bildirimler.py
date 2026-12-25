@@ -6,13 +6,13 @@ from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage, send_mail
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, QuerySet
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
 from .belgeler import XLSX_ICERIK_TURU
-from .models import Basvuru, Bildirim, Ek1Formu, Kullanici
+from .models import Basvuru, Bildirim, Ek1Formu, GonderimPaketi, Kullanici
 
 _KONULAR = {
     Basvuru.Durum.INCELEMEDE: "Başvurunuz komisyona ulaştı",
@@ -33,6 +33,39 @@ def buro_adresi_izinli(adres: str) -> bool:
     except ValidationError:
         return False
     return adres.rsplit("@", 1)[-1].lower() == settings.BURO_IZINLI_ALAN_ADI.lower()
+
+
+@transaction.atomic
+def hatali_bildirimleri_yeniden_kuyruga_al(bildirimler: QuerySet[Bildirim]) -> tuple[int, str]:
+    hatali_bildirimler = bildirimler.filter(durum=Bildirim.Durum.HATA)
+    kuyruk_alanlari = dict(
+        durum=Bildirim.Durum.BEKLIYOR,
+        deneme_sayisi=0,
+        hata_metni="",
+        alinma_zamani=None,
+        guncelleme=timezone.now(),
+    )
+    sayi = hatali_bildirimler.filter(paket__isnull=True).update(**kuyruk_alanlari)
+    paket_bildirimleri = hatali_bildirimler.filter(paket__isnull=False)
+    adres = settings.BURO_EPOSTA
+    if not buro_adresi_izinli(adres):
+        hata = ""
+        if paket_bildirimleri.exists():
+            hata = (
+                "Büro e-posta adresi izin verilen üniversite alan adında olmalıdır."
+                if adres else "Büro e-posta adresi ayarlanmamış (BURO_EPOSTA)."
+            )
+        return sayi, hata
+
+    paket_idleri = list(
+        paket_bildirimleri.select_for_update(of=("self",)).order_by("pk")
+        .values_list("paket_id", flat=True)
+    )
+    sayi += paket_bildirimleri.filter(paket_id__in=paket_idleri).update(
+        alici_eposta=adres, **kuyruk_alanlari
+    )
+    GonderimPaketi.objects.filter(pk__in=paket_idleri).update(alici_eposta=adres)
+    return sayi, ""
 
 
 def bildirimleri_olustur(

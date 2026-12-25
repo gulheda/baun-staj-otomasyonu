@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font
 
 from staj_denetim.takvim import is_gunleri
@@ -19,7 +20,7 @@ from staj_denetim.takvim import is_gunleri
 from .belgeler import belge_islemi
 from .bildirimler import buro_adresi_izinli
 from .forms import BuroFiltreFormu, BuroSecimFormu
-from .models import Basvuru, Bildirim, Ek1Formu, GonderimPaketi, Kullanici
+from .models import Basvuru, Bildirim, GonderimPaketi, Kullanici
 
 _BASLIKLAR = (
     "Sıra", "Öğrenci No", "Ad Soyad", "T.C. Kimlik No", "Uyruk", "E-posta", "Telefon",
@@ -37,6 +38,14 @@ def _tarih(tarih: date | None) -> str | None:
     return tarih.strftime("%d.%m.%Y") if tarih else None
 
 
+def _ek1_kimlik_numarasi(basvuru: Basvuru) -> str:
+    ek1 = getattr(basvuru, "ek1_formu", None)
+    if ek1 is None:
+        return ""
+    numara, _, _ = ek1.tc_kimlik.partition("/")
+    return ILLEGAL_CHARACTERS_RE.sub("", numara).strip()
+
+
 def _excel_olustur(basvurular: list[Basvuru]) -> bytes:
     kitap = Workbook()
     sayfa = kitap.active
@@ -47,17 +56,17 @@ def _excel_olustur(basvurular: list[Basvuru]) -> bytes:
         hucre.font = Font(bold=True)
 
     for sira, basvuru in enumerate(basvurular, start=1):
-        ek1 = getattr(basvuru, "ek1_formu", None) or Ek1Formu()
+        ek1 = basvuru.ek1_formu
         ogrenci = basvuru.ogrenci
         ilk = ek1.baslangic or basvuru.baslangic_tarihi
         son = ek1.bitis or basvuru.bitis_tarihi
         # K-07: Cumartesi onayı kaydedilene kadar cumartesi iş günü sayılmaz.
         gun_sayisi = len(is_gunleri(ilk, son, cumartesi_sayilir=False)) if ilk and son else None
-        sayfa.append((
+        satir = (
             sira,
             ek1.ogrenci_no or ogrenci.ogrenci_no,
             ek1.ad_soyad or ogrenci.get_full_name(),
-            ek1.tc_kimlik.partition("/")[0].strip(),
+            _ek1_kimlik_numarasi(basvuru),
             ek1.uyruk,
             ek1.eposta or ogrenci.email,
             ek1.telefon,
@@ -73,7 +82,11 @@ def _excel_olustur(basvurular: list[Basvuru]) -> bytes:
             ek1.cumartesi,
             ek1.ucret,
             ek1.yurt_disi,
-        ))
+        )
+        sayfa.append([
+            ILLEGAL_CHARACTERS_RE.sub("", deger) if isinstance(deger, str) else deger
+            for deger in satir
+        ])
         # Form değerlerini formül veya Excel hata türü olarak yorumlama.
         for hucre in sayfa[sira + 1]:
             if isinstance(hucre.value, str):
@@ -95,19 +108,21 @@ def _buro_sayfasi(request: HttpRequest, hata: str = "", *, durum_kodu: int = 200
     basvurular = (
         Basvuru.objects.filter(durum=Basvuru.Durum.ONAYLANDI)
         .select_related("ogrenci", "ek1_formu")
-        .defer("ek1_formu__tc_kimlik")
         .order_by("baslangic_tarihi", "pk")
     )
     if filtre.is_valid():
         basvurular = basvurular.filter(**{k: v for k, v in filtre.cleaned_data.items() if v})
     else:
         basvurular = basvurular.none()
+    eksik_ek1_basvurulari = {b.pk for b in basvurular if not _ek1_kimlik_numarasi(b)}
     return render(
         request,
         "basvurular/buro.html",
         {
             "filtre": filtre,
             "basvurular": basvurular,
+            "eksik_ek1_basvurulari": eksik_ek1_basvurulari,
+            "secilebilir_basvuru_var": len(eksik_ek1_basvurulari) < len(basvurular),
             "secilenler": request.POST.getlist("basvurular"),
             "paketler": GonderimPaketi.objects.select_related("bildirim"),
             "buro_eposta": settings.BURO_EPOSTA,
@@ -149,6 +164,8 @@ def secim(request: HttpRequest) -> HttpResponse:
             return _buro_sayfasi(request, form.errors["basvurular"][0], durum_kodu=400)
 
         basvurular = list(form.cleaned_data["basvurular"])
+        if any(not _ek1_kimlik_numarasi(b) for b in basvurular):
+            return _buro_sayfasi(request, "EK-1 formu eksik.", durum_kodu=400)
         excel = _excel_olustur(basvurular)
         if adres:
             paket.durum = GonderimPaketi.Durum.KUYRUGA_ALINDI

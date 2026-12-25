@@ -53,6 +53,14 @@ def _basvuru(
     )
 
 
+def _ek1_formu(basvuru: Basvuru, **alanlar: str) -> Ek1Formu:
+    numara = _kimlik_numarasi(Random(502), yabanci=False, onuncu_hane_bozuk=False)
+    alanlar.setdefault("tc_kimlik", numara)
+    return Ek1Formu.objects.create(
+        basvuru=basvuru, calisan_sayisi=2, muhendis_sayisi=1, **alanlar
+    )
+
+
 def _sec(client: Client, islem: str, *basvurular: Basvuru) -> HttpResponse:
     return client.post(
         reverse("buro_secim"), {"islem": islem, "basvurular": [b.pk for b in basvurular]}
@@ -133,6 +141,8 @@ def test_secim_durum_ve_filtreleri_denetler(
     baska_tarih = _basvuru(ogrenci, ilk=date(2026, 8, 10))
     baska_tur = _basvuru(ogrenci, tur=Basvuru.StajTuru.ZORUNLU_2)
     onaysiz = _basvuru(ogrenci, Durum.INCELEMEDE)
+    for basvuru in (uygun, baska_tarih, baska_tur, onaysiz):
+        _ek1_formu(basvuru)
     yanit = client.get(
         reverse("buro_secim"), {"staj_turu": uygun.staj_turu, "baslangic_tarihi": "2026-08-03"}
     )
@@ -148,6 +158,43 @@ def test_secim_durum_ve_filtreleri_denetler(
     assert uygun.durum == Durum.ONAYLANDI
 
 
+@pytest.mark.parametrize("kimlik", [None, "", " \t ", " / T.C."])
+def test_ek1_eksikse_secilemez_ve_post_reddedilir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings, kimlik: str | None,
+) -> None:
+    client.force_login(komisyon)
+    settings.BURO_EPOSTA = "buro@balikesir.edu.tr"
+    uygun, eksik = _basvuru(ogrenci), _basvuru(ogrenci)
+    _ek1_formu(uygun)
+    if kimlik is not None:
+        _ek1_formu(eksik, tc_kimlik=kimlik)
+
+    sayfa = client.get(reverse("buro_secim")).content.decode()
+    assert f"Başvuru {eksik.pk} · EK-1 formu eksik" in sayfa
+    assert f'name="basvurular" value="{eksik.pk}"' not in sayfa
+    assert f'name="basvurular" value="{uygun.pk}"' in sayfa
+    for islem in ("excel", "gonder"):
+        yanit = _sec(client, islem, uygun, eksik)
+        assert yanit.status_code == 400
+        assert yanit.context["hata"] == "EK-1 formu eksik."
+    assert not GonderimPaketi.objects.exists()
+    assert not Bildirim.objects.exists()
+    assert set(Basvuru.objects.values_list("durum", flat=True)) == {Durum.ONAYLANDI}
+
+
+def test_excel_metinlerinden_desteklenmeyen_kontrol_karakterleri_temizlenir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici,
+) -> None:
+    client.force_login(komisyon)
+    basvuru = _basvuru(ogrenci)
+    _ek1_formu(basvuru, firma_adi="Ör\x00nek\tFirma\x0b", yetkili_unvan="Mü\x1fhendis")
+
+    assert _sec(client, "excel", basvuru).status_code == 302
+    sayfa = load_workbook(BytesIO(_indir(client, GonderimPaketi.objects.get()))).active
+    assert sayfa["L2"].value == "Örnek\tFirma"
+    assert sayfa["P2"].value == "Mühendis"
+
+
 @pytest.mark.parametrize(
     "adres", ["buro@sahtebalikesir.edu.tr", "buro@balikesir.edu.tr.ornek.test"]
 )
@@ -157,6 +204,7 @@ def test_izinsiz_adres_paket_ve_gecis_olusturmaz(
     client.force_login(komisyon)
     settings.BURO_EPOSTA = adres
     basvuru = _basvuru(ogrenci)
+    _ek1_formu(basvuru)
     assert _sec(client, "gonder", basvuru).status_code == 400
     basvuru.refresh_from_db()
     assert basvuru.durum == Durum.ONAYLANDI
@@ -169,6 +217,7 @@ def test_buro_adresi_bosken_once_indir_sonra_elle_isaretle(
 ) -> None:
     client.force_login(komisyon)
     basvuru = _basvuru(ogrenci)
+    _ek1_formu(basvuru)
     yanit = client.get(reverse("buro_secim"))
     assert b'value="gonder" disabled' in yanit.content
     assert "Büro adresi ayarlanmamış".encode() in yanit.content
@@ -196,6 +245,8 @@ def test_buro_epostasi_ve_ogrenci_bildirimleri(
     client.force_login(komisyon)
     settings.BURO_EPOSTA = "buro@BALIKESIR.EDU.TR"
     basvurular = [_basvuru(ogrenci) for _ in range(3)]
+    for basvuru in basvurular:
+        _ek1_formu(basvuru)
     assert _sec(client, "gonder", *basvurular).status_code == 302
     assert not mailoutbox
     paket = GonderimPaketi.objects.get()
@@ -226,10 +277,92 @@ def test_kuyrukta_iken_izin_degisirse_excel_gonderilmez(
 ) -> None:
     client.force_login(komisyon)
     settings.BURO_EPOSTA = "buro@balikesir.edu.tr"
-    assert _sec(client, "gonder", _basvuru(ogrenci)).status_code == 302
+    basvuru = _basvuru(ogrenci)
+    _ek1_formu(basvuru)
+    assert _sec(client, "gonder", basvuru).status_code == 302
     settings.BURO_IZINLI_ALAN_ADI = "ornek.test"
     call_command("denetim_iscisi", "--bir-kez")
     assert Bildirim.objects.get(paket__isnull=False).durum == Bildirim.Durum.HATA
+    assert [eposta.to for eposta in mailoutbox] == [[ogrenci.email]]
+
+
+def _admin_yeniden_kuyruga_al(client: Client, bildirim: Bildirim) -> HttpResponse:
+    client.force_login(Kullanici.objects.create_superuser("yonetici@ornek.test"))
+    return client.post(
+        reverse("admin:basvurular_bildirim_changelist"),
+        {"action": "yeniden_kuyruga_al", "_selected_action": [bildirim.pk]},
+        follow=True,
+    )
+
+
+def test_admin_buro_bildirimini_guncel_adrese_yeniden_kuyruklar(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings,
+    mailoutbox: list[EmailMessage],
+) -> None:
+    client.force_login(komisyon)
+    settings.BURO_EPOSTA = "eski-buro@balikesir.edu.tr"
+    basvuru = _basvuru(ogrenci)
+    _ek1_formu(basvuru)
+    assert _sec(client, "gonder", basvuru).status_code == 302
+    paket = GonderimPaketi.objects.get()
+    bildirim = paket.bildirim
+
+    yeni_adres = "yeni-buro@balikesir.edu.tr"
+    settings.BURO_EPOSTA = yeni_adres
+    call_command("denetim_iscisi", "--bir-kez")
+    bildirim.refresh_from_db()
+    assert bildirim.durum == Bildirim.Durum.HATA
+    assert [eposta.to for eposta in mailoutbox] == [[ogrenci.email]]
+
+    yanit = _admin_yeniden_kuyruga_al(client, bildirim)
+    assert "1 bildirim yeniden kuyruğa alındı." in yanit.content.decode()
+    bildirim.refresh_from_db()
+    paket.refresh_from_db()
+    assert paket.alici_eposta == bildirim.alici_eposta == yeni_adres
+    assert bildirim.durum == Bildirim.Durum.BEKLIYOR
+    assert bildirim.deneme_sayisi == 0 and not bildirim.hata_metni
+
+    call_command("denetim_iscisi", "--bir-kez")
+    bildirim.refresh_from_db()
+    assert bildirim.durum == Bildirim.Durum.GONDERILDI
+    assert [eposta.to for eposta in mailoutbox] == [[ogrenci.email], [yeni_adres]]
+    (ek,) = mailoutbox[-1].attachments
+    assert ek.filename == paket.dosya_adi
+
+
+@pytest.mark.parametrize(
+    ("adres", "hata"),
+    [
+        ("", "Büro e-posta adresi ayarlanmamış"),
+        ("buro@ornek.test", "Büro e-posta adresi izin verilen üniversite alan adında olmalıdır"),
+    ],
+)
+def test_admin_bos_veya_izinsiz_adrese_buro_bildirimini_yeniden_kuyruklamaz(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings, adres: str, hata: str,
+    mailoutbox: list[EmailMessage],
+) -> None:
+    client.force_login(komisyon)
+    eski_adres = "eski-buro@balikesir.edu.tr"
+    settings.BURO_EPOSTA = eski_adres
+    basvuru = _basvuru(ogrenci)
+    _ek1_formu(basvuru)
+    assert _sec(client, "gonder", basvuru).status_code == 302
+    paket = GonderimPaketi.objects.get()
+    bildirim = paket.bildirim
+
+    settings.BURO_EPOSTA = adres
+    call_command("denetim_iscisi", "--bir-kez")
+    bildirim.refresh_from_db()
+    assert bildirim.durum == Bildirim.Durum.HATA
+    deneme_sayisi, hata_metni = bildirim.deneme_sayisi, bildirim.hata_metni
+
+    yanit = _admin_yeniden_kuyruga_al(client, bildirim)
+    assert hata in yanit.content.decode()
+    bildirim.refresh_from_db()
+    paket.refresh_from_db()
+    assert bildirim.durum == Bildirim.Durum.HATA
+    assert (bildirim.deneme_sayisi, bildirim.hata_metni) == (deneme_sayisi, hata_metni)
+    assert paket.alici_eposta == bildirim.alici_eposta == eski_adres
     assert [eposta.to for eposta in mailoutbox] == [[ogrenci.email]]
 
 
@@ -240,6 +373,8 @@ def test_gecis_hatasi_tum_paketi_ve_dosyayi_geri_alir(
     client.force_login(komisyon)
     settings.BURO_EPOSTA = "buro@balikesir.edu.tr"
     ilk, ikinci = _basvuru(ogrenci), _basvuru(ogrenci)
+    _ek1_formu(ilk)
+    _ek1_formu(ikinci)
     asil_kaydet = Basvuru.save
 
     def kaydet(basvuru: Basvuru, **kwargs: object) -> None:

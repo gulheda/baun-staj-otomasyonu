@@ -16,6 +16,7 @@ from django.views.decorators.http import require_http_methods
 from simple_history.admin import SimpleHistoryAdmin
 from simple_history.manager import HistoryManager
 
+from .bildirimler import hatali_bildirimleri_yeniden_kuyruga_al
 from .models import (
     Basvuru,
     Belge,
@@ -180,14 +181,13 @@ class BildirimAdmin(SaltOkunurAdmin):
 
     @admin.action(permissions=["view"], description="Hatalı bildirimleri yeniden kuyruğa al")
     def yeniden_kuyruga_al(self, request: HttpRequest, queryset: QuerySet[Bildirim]) -> None:
-        sayi = queryset.filter(durum=Bildirim.Durum.HATA).update(
-            durum=Bildirim.Durum.BEKLIYOR,
-            deneme_sayisi=0,
-            hata_metni="",
-            alinma_zamani=None,
-            guncelleme=timezone.now(),
-        )
-        self.message_user(request, f"{sayi} bildirim yeniden kuyruğa alındı.")
+        sayi, hata = hatali_bildirimleri_yeniden_kuyruga_al(queryset)
+        if hata:
+            self.message_user(
+                request, f"Büro paketi yeniden kuyruğa alınamadı. {hata}", messages.ERROR
+            )
+        if sayi or not hata:
+            self.message_user(request, f"{sayi} bildirim yeniden kuyruğa alındı.")
 
 
 @admin.register(Ek1Formu)

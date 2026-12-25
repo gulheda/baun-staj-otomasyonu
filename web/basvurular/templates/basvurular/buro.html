@@ -37,11 +37,15 @@
             {% for basvuru in basvurular %}
               <tr>
                 <td>
-                  <label>
-                    <input type="checkbox" name="basvurular" value="{{ basvuru.pk }}"
-                      {% if basvuru.pk|stringformat:"s" in secilenler %}checked{% endif %}>
-                    Başvuru {{ basvuru.pk }}
-                  </label>
+                  {% if basvuru.pk in eksik_ek1_basvurulari %}
+                    Başvuru {{ basvuru.pk }} · EK-1 formu eksik
+                  {% else %}
+                    <label>
+                      <input type="checkbox" name="basvurular" value="{{ basvuru.pk }}"
+                        {% if basvuru.pk|stringformat:"s" in secilenler %}checked{% endif %}>
+                      Başvuru {{ basvuru.pk }}
+                    </label>
+                  {% endif %}
                 </td>
                 <td>{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
                 <td>{{ basvuru.get_staj_turu_display }}</td>
@@ -53,8 +57,8 @@
           </tbody>
         </table>
       </div>
-      <button type="submit" name="islem" value="excel" {% if not basvurular %}disabled{% endif %}>Excel oluştur</button>
-      <button type="submit" name="islem" value="gonder" {% if not buro_eposta or not basvurular %}disabled{% endif %}>Büroya gönder</button>
+      <button type="submit" name="islem" value="excel" {% if not secilebilir_basvuru_var %}disabled{% endif %}>Excel oluştur</button>
+      <button type="submit" name="islem" value="gonder" {% if not buro_eposta or not secilebilir_basvuru_var %}disabled{% endif %}>Büroya gönder</button>
       {% if not buro_eposta %}
         <p>Büro adresi ayarlanmamış; Excel'i indirip iletebilirsiniz</p>
       {% endif %}
