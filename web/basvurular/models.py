@@ -155,7 +155,6 @@ def _on_kontrol(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
 
 
 def _is_akisi(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
-    # Kullanıcı yetkisi sonraki görevlerde tanımlanacak iç geçişler.
     return yapan is OtomatikIslem.IS_AKISI
 
 
@@ -411,7 +410,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         field=durum,
         source=Durum.BUROYA_GONDERILDI,
         target=Durum.KABUL_BELGESI_YUKLENDI,
-        permission=_is_akisi,
+        permission=_kendi_basvurusu,
     )
     def kabul_belgesi_yuklendi(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.kabul_belgesi_yuklendi, yapan)
@@ -453,14 +452,42 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         self._gecisi_hazirla(self.defteri_onayla, yapan)
 
     @transition(
-        field=durum, source=Durum.SICIL_YUKLENDI, target=Durum.TAMAMLANDI, permission=_is_akisi
+        field=durum, source=Durum.SICIL_YUKLENDI, target=Durum.TAMAMLANDI, permission=_komisyon
     )
     def tamamla(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.tamamla, yapan)
 
-    @transition(field=durum, source=Durum.TAMAMLANDI, target=Durum.AKTARILDI, permission=_is_akisi)
+    @transition(field=durum, source=Durum.TAMAMLANDI, target=Durum.AKTARILDI, permission=_komisyon)
     def aktar(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.aktar, yapan)
+
+
+class GonderimPaketi(models.Model):
+    class Durum(models.TextChoices):
+        HAZIR = "HAZIR", "Excel hazır"
+        KUYRUGA_ALINDI = "KUYRUGA_ALINDI", "E-posta kuyruğuna alındı"
+        ELLE_GONDERILDI = "ELLE_GONDERILDI", "Elle gönderildi"
+
+    olusturan = models.ForeignKey(Kullanici, on_delete=models.PROTECT, related_name="+")
+    olusturma = models.DateTimeField(auto_now_add=True)
+    basvurular = models.ManyToManyField(Basvuru, related_name="gonderim_paketleri")
+    dosya = models.FileField(upload_to="buro-paketleri/")
+    alici_eposta = models.EmailField(blank=True)
+    durum = models.CharField(max_length=16, choices=Durum.choices, default=Durum.HAZIR)
+
+    class Meta:
+        ordering = ("-olusturma", "-pk")
+
+    def __str__(self) -> str:
+        return f"Staj bürosu paketi {self.pk}"
+
+    @property
+    def dosya_adi(self) -> str:
+        return f"staj-buro-paketi-{self.pk}.xlsx"
+
+
+class StajBaslatmaKontrolu(models.Model):
+    son_calisma = models.DateTimeField(null=True)
 
 
 class Bildirim(models.Model):
@@ -471,8 +498,13 @@ class Bildirim(models.Model):
         IPTAL = "IPTAL", "İptal"
 
     basvuru = models.ForeignKey(
-        Basvuru, on_delete=models.PROTECT, related_name="bildirimler", verbose_name="başvuru"
+        Basvuru, on_delete=models.PROTECT, related_name="bildirimler", verbose_name="başvuru",
+        null=True, blank=True,
     )
+    paket = models.OneToOneField(
+        GonderimPaketi, on_delete=models.PROTECT, related_name="bildirim", null=True, blank=True
+    )
+    ek_dosya = models.FileField(blank=True)
     kaynak_durum = models.CharField("kaynak durum", max_length=24, choices=Basvuru.Durum.choices)
     hedef_durum = models.CharField("hedef durum", max_length=24, choices=Basvuru.Durum.choices)
     alici_eposta = models.EmailField("alıcı e-posta")
@@ -493,6 +525,24 @@ class Bildirim(models.Model):
         verbose_name = "bildirim"
         verbose_name_plural = "bildirimler"
         indexes = [models.Index(fields=["durum", "id"], name="bildirim_durum_id")]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(basvuru__isnull=False, paket__isnull=True, ek_dosya="")
+                    | (
+                        models.Q(
+                            basvuru__isnull=True,
+                            paket__isnull=False,
+                            komisyon_bildirimi=False,
+                            kaynak_durum=Basvuru.Durum.ONAYLANDI,
+                            hedef_durum=Basvuru.Durum.BUROYA_GONDERILDI,
+                        )
+                        & ~models.Q(ek_dosya="")
+                    )
+                ),
+                name="bildirim_basvuru_veya_ekli_paket",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"Bildirim {self.pk}"
@@ -567,11 +617,12 @@ class Belge(models.Model):
         EK1_PDF = "EK1_PDF", "EK-1 PDF"
         EK1_EXCEL = "EK1_EXCEL", "EK-1 Excel"
         EK2_PDF = "EK2_PDF", "EK-2 PDF"
+        KABUL_BELGESI = "KABUL_BELGESI", "Kabul belgesi"
 
     basvuru = models.ForeignKey(
         Basvuru, on_delete=models.PROTECT, related_name="belgeler", verbose_name="başvuru"
     )
-    tur = models.CharField("tür", max_length=12, choices=Tur.choices)
+    tur = models.CharField("tür", max_length=13, choices=Tur.choices)
     dosya = models.FileField(upload_to=belge_yolu)
     ozgun_ad = models.CharField("özgün dosya adı", max_length=255)
     boyut = models.PositiveIntegerField("boyut (bayt)")
@@ -599,7 +650,13 @@ class Belge(models.Model):
 
 
 class BelgeErisimKaydi(models.Model):
-    belge = models.ForeignKey(Belge, on_delete=models.PROTECT, verbose_name="belge")
+    belge = models.ForeignKey(
+        Belge, on_delete=models.PROTECT, verbose_name="belge", null=True, blank=True
+    )
+    paket = models.ForeignKey(
+        GonderimPaketi, on_delete=models.PROTECT, related_name="erisim_kayitlari",
+        null=True, blank=True,
+    )
     kullanici = models.ForeignKey(
         Kullanici, on_delete=models.PROTECT, related_name="+", verbose_name="kullanıcı"
     )
@@ -609,9 +666,19 @@ class BelgeErisimKaydi(models.Model):
         verbose_name = "belge erişim kaydı"
         verbose_name_plural = "belge erişim kayıtları"
         ordering = ("-erisim_zamani", "-pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(belge__isnull=False, paket__isnull=True)
+                    | models.Q(belge__isnull=True, paket__isnull=False)
+                ),
+                name="erisim_belge_veya_paket",
+            )
+        ]
 
     def __str__(self) -> str:
-        return f"Belge {self.belge_id} · erişim {self.pk}"
+        kaynak = f"Paket {self.paket_id}" if self.paket_id else f"Belge {self.belge_id}"
+        return f"{kaynak} · erişim {self.pk}"
 
 
 class DenetimIsi(models.Model):

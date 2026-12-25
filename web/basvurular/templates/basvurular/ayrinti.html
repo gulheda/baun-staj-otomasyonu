@@ -63,6 +63,14 @@
         <li>Henüz belge yüklenmedi.</li>
       {% endfor %}
     </ul>
+    {% if kabul_yuklenebilir %}
+      <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="KABUL_BELGESI">
+        {{ kabul_formu.as_p }}
+        <button type="submit">Kabul belgesini yükle</button>
+      </form>
+    {% endif %}
     {% if denetim_suruyor %}
       <p role="status">Ön kontrol sürüyor</p>
     {% elif denetim_hatasi %}

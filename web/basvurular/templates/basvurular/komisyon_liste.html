@@ -17,6 +17,7 @@
   <main>
     <h1>Komisyon başvuruları</h1>
     {% if request.user.rol == "KOMISYON" %}
+      <p><a href="{% url 'buro_secim' %}">Staj bürosuna gönderim</a></p>
       <p><a href="{% url 'admin:basvurular_bildirim_tercihi' %}">E-posta bildirim tercihi</a></p>
     {% endif %}
     <form method="get" class="filtreler">

@@ -2,14 +2,17 @@ import re
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.exceptions import ValidationError
+from django.core.mail import EmailMessage, send_mail
+from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, QuerySet
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Basvuru, Bildirim, Ek1Formu, Kullanici
+from .belgeler import XLSX_ICERIK_TURU
+from .models import Basvuru, Bildirim, Ek1Formu, GonderimPaketi, Kullanici
 
 _KONULAR = {
     Basvuru.Durum.INCELEMEDE: "Başvurunuz komisyona ulaştı",
@@ -22,6 +25,47 @@ _KONULAR = {
 _DENEME_SINIRI = 3
 # Serbest metne yazılmış kimlik ve telefon numaralarını da e-postadan çıkar.
 _NUMARA = re.compile(r"\+?\(?\d(?:[ \t\u00a0\u202f().‐‑–—-]*\d){6,}")
+
+
+def buro_adresi_izinli(adres: str) -> bool:
+    try:
+        validate_email(adres)
+    except ValidationError:
+        return False
+    return adres.rsplit("@", 1)[-1].lower() == settings.BURO_IZINLI_ALAN_ADI.lower()
+
+
+@transaction.atomic
+def hatali_bildirimleri_yeniden_kuyruga_al(bildirimler: QuerySet[Bildirim]) -> tuple[int, str]:
+    hatali_bildirimler = bildirimler.filter(durum=Bildirim.Durum.HATA)
+    kuyruk_alanlari = dict(
+        durum=Bildirim.Durum.BEKLIYOR,
+        deneme_sayisi=0,
+        hata_metni="",
+        alinma_zamani=None,
+        guncelleme=timezone.now(),
+    )
+    sayi = hatali_bildirimler.filter(paket__isnull=True).update(**kuyruk_alanlari)
+    paket_bildirimleri = hatali_bildirimler.filter(paket__isnull=False)
+    adres = settings.BURO_EPOSTA
+    if not buro_adresi_izinli(adres):
+        hata = ""
+        if paket_bildirimleri.exists():
+            hata = (
+                "Büro e-posta adresi izin verilen üniversite alan adında olmalıdır."
+                if adres else "Büro e-posta adresi ayarlanmamış (BURO_EPOSTA)."
+            )
+        return sayi, hata
+
+    paket_idleri = list(
+        paket_bildirimleri.select_for_update(of=("self",)).order_by("pk")
+        .values_list("paket_id", flat=True)
+    )
+    sayi += paket_bildirimleri.filter(paket_id__in=paket_idleri).update(
+        alici_eposta=adres, **kuyruk_alanlari
+    )
+    GonderimPaketi.objects.filter(pk__in=paket_idleri).update(alici_eposta=adres)
+    return sayi, ""
 
 
 def bildirimleri_olustur(
@@ -105,6 +149,24 @@ def _bekleyen_bildirimi_al() -> Bildirim | None:
     return None
 
 
+def _epostayi_gonder(bildirim: Bildirim) -> int:
+    alicilar = [bildirim.alici_eposta]
+    if not bildirim.paket_id:
+        return send_mail(
+            bildirim.konu, bildirim.metin, settings.DEFAULT_FROM_EMAIL, alicilar, using="default"
+        )
+
+    if (
+        bildirim.alici_eposta != settings.BURO_EPOSTA
+        or not buro_adresi_izinli(bildirim.alici_eposta)
+    ):
+        raise ValueError("Paket alıcısı güncel ve izinli büro adresi olmalıdır.")
+    eposta = EmailMessage(bildirim.konu, bildirim.metin, settings.DEFAULT_FROM_EMAIL, alicilar)
+    with bildirim.ek_dosya.open("rb") as ek:
+        eposta.attach(bildirim.paket.dosya_adi, ek.read(), XLSX_ICERIK_TURU)
+    return eposta.send(using="default")
+
+
 def bekleyen_bildirimi_gonder() -> bool:
     bildirim = _bekleyen_bildirimi_al()
     if bildirim is None:
@@ -128,13 +190,7 @@ def bekleyen_bildirimi_gonder() -> bool:
         return True
 
     try:
-        gonderilen = send_mail(
-            bildirim.konu,
-            bildirim.metin,
-            settings.DEFAULT_FROM_EMAIL,
-            [bildirim.alici_eposta],
-            using="default",
-        )
+        gonderilen = _epostayi_gonder(bildirim)
         if gonderilen != 1:
             raise RuntimeError("E-posta arka ucu gönderimi doğrulamadı.")
     except Exception as hata:

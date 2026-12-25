@@ -25,14 +25,17 @@ def _basvuru(ogrenci: Kullanici, durum: Durum = Durum.TASLAK) -> Basvuru:
         (Durum.INCELEMEDE, "duzeltme_iste", Durum.DUZELTME_BEKLIYOR, "komisyon"),
         (Durum.INCELEMEDE, "onayla", Durum.ONAYLANDI, "komisyon"),
         (Durum.ONAYLANDI, "buroya_gonder", Durum.BUROYA_GONDERILDI, "komisyon"),
-        (Durum.BUROYA_GONDERILDI, "kabul_belgesi_yuklendi", Durum.KABUL_BELGESI_YUKLENDI, IS_AKISI),
+        (
+            Durum.BUROYA_GONDERILDI, "kabul_belgesi_yuklendi", Durum.KABUL_BELGESI_YUKLENDI,
+            "ogrenci",
+        ),
         (Durum.KABUL_BELGESI_YUKLENDI, "staji_baslat", Durum.STAJDA, IS_AKISI),
         (Durum.STAJDA, "defter_yukle", Durum.DEFTER_YUKLENDI, "ogrenci"),
         (Durum.DEFTER_YUKLENDI, "defter_duzeltme_iste", Durum.DEFTER_DUZELTME, "komisyon"),
         (Durum.DEFTER_DUZELTME, "defteri_yeniden_yukle", Durum.DEFTER_YUKLENDI, "ogrenci"),
         (Durum.DEFTER_DUZELTME, "defteri_onayla", Durum.SICIL_YUKLENDI, "komisyon"),
-        (Durum.SICIL_YUKLENDI, "tamamla", Durum.TAMAMLANDI, IS_AKISI),
-        (Durum.TAMAMLANDI, "aktar", Durum.AKTARILDI, IS_AKISI),
+        (Durum.SICIL_YUKLENDI, "tamamla", Durum.TAMAMLANDI, "komisyon"),
+        (Durum.TAMAMLANDI, "aktar", Durum.AKTARILDI, "komisyon"),
     ],
 )
 def test_gecerli_gecisler_aktor_ve_gecmisle_kaydedilir(
@@ -97,7 +100,10 @@ def test_gecersiz_gecisler_reddedilir(
         (Durum.ON_KONTROLDE, "on_kontrol_temiz", "ogrenci"),
         (Durum.ON_KONTROLDE, "on_kontrol_duzeltme", "komisyon"),
         (Durum.ON_KONTROLDE, "on_kontrol_temiz", IS_AKISI),
-        (Durum.TAMAMLANDI, "aktar", "komisyon"),
+        (Durum.BUROYA_GONDERILDI, "kabul_belgesi_yuklendi", "baskasi"),
+        (Durum.BUROYA_GONDERILDI, "kabul_belgesi_yuklendi", IS_AKISI),
+        (Durum.SICIL_YUKLENDI, "tamamla", "ogrenci"),
+        (Durum.TAMAMLANDI, "aktar", "ogrenci"),
     ],
 )
 def test_gecis_yetkisi_dogrudan_cagrida_da_denetlenir(

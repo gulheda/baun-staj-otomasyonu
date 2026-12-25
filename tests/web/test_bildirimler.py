@@ -43,7 +43,7 @@ def _basvuru(ogrenci: Kullanici, durum: Durum) -> Basvuru:
             Durum.BUROYA_GONDERILDI,
             "kabul_belgesi_yuklendi",
             Durum.KABUL_BELGESI_YUKLENDI,
-            IS_AKISI,
+            "ogrenci",
             False,
         ),
         (Durum.KABUL_BELGESI_YUKLENDI, "staji_baslat", Durum.STAJDA, IS_AKISI, False),
@@ -51,8 +51,8 @@ def _basvuru(ogrenci: Kullanici, durum: Durum) -> Basvuru:
         (Durum.DEFTER_YUKLENDI, "defter_duzeltme_iste", Durum.DEFTER_DUZELTME, "komisyon", True),
         (Durum.DEFTER_DUZELTME, "defteri_yeniden_yukle", Durum.DEFTER_YUKLENDI, "ogrenci", False),
         (Durum.DEFTER_DUZELTME, "defteri_onayla", Durum.SICIL_YUKLENDI, "komisyon", False),
-        (Durum.SICIL_YUKLENDI, "tamamla", Durum.TAMAMLANDI, IS_AKISI, True),
-        (Durum.TAMAMLANDI, "aktar", Durum.AKTARILDI, IS_AKISI, False),
+        (Durum.SICIL_YUKLENDI, "tamamla", Durum.TAMAMLANDI, "komisyon", True),
+        (Durum.TAMAMLANDI, "aktar", Durum.AKTARILDI, "komisyon", False),
     ],
 )
 def test_gecise_gore_her_aliciya_bir_eposta(

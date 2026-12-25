@@ -10,11 +10,13 @@ from tempfile import TemporaryDirectory
 from django.core.files import File
 from django.db import transaction
 
-from .models import Belge
+from .models import Belge, GonderimPaketi
+
+XLSX_ICERIK_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @contextmanager
-def belge_islemi(belge: Belge) -> Iterator[None]:
+def belge_islemi(belge: Belge | GonderimPaketi) -> Iterator[None]:
     """Veritabanı işlemi veya depoya yazma başarısızsa yeni dosyayı da geri al."""
     try:
         with transaction.atomic():

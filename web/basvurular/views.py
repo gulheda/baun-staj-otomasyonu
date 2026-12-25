@@ -14,7 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .belgeler import belge_islemi, belge_kaydet
+from .belgeler import XLSX_ICERIK_TURU, belge_islemi, belge_kaydet
 from .denetim import maddeleri_kaydet
 from .forms import (
     BasvuruFormu,
@@ -22,6 +22,7 @@ from .forms import (
     Ek1GirisFormu,
     GonderimFormu,
     ItirazFormu,
+    KabulBelgesiFormu,
     ModelBasvuruFormu,
 )
 from .models import (
@@ -30,6 +31,7 @@ from .models import (
     BelgeErisimKaydi,
     DenetimIsi,
     Ek1Formu,
+    GonderimPaketi,
     Itiraz,
     Kullanici,
     MaddeSonucu,
@@ -206,6 +208,7 @@ def _ayrintiyi_goster(
     belge_formu: BelgeFormu | None = None,
     gonderim_formu: GonderimFormu | None = None,
     itiraz_formu: ItirazFormu | None = None,
+    kabul_formu: KabulBelgesiFormu | None = None,
     durum_kodu: int = 200,
 ) -> HttpResponse:
     belgeler = basvuru.belgeler.filter(etkin=True)
@@ -246,6 +249,12 @@ def _ayrintiyi_goster(
                 basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
             ),
             "belge_formu": belge_formu or BelgeFormu(model_akisi=basvuru.model_akisi),
+            "kabul_formu": kabul_formu if kabul_formu is not None else KabulBelgesiFormu(),
+            "kabul_yuklenebilir": (
+                basvuru.durum == Basvuru.Durum.BUROYA_GONDERILDI
+                and request.user.pk == basvuru.ogrenci_id
+                and request.user.rol == Kullanici.Rol.OGRENCI
+            ),
             "gonderim_formu": gonderim_formu if gonderim_formu is not None else GonderimFormu(),
             "itiraz_hatalari": itiraz_formu.errors if itiraz_formu is not None else None,
             "itiraz_edebilir": basvuru.model_akisi
@@ -273,6 +282,8 @@ def basvuru_ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 @login_required
 @require_POST
 def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    if request.POST.get("tur") == Belge.Tur.KABUL_BELGESI:
+        return _kabul_belgesi_yukle(request, basvuru_id)
     belge = Belge(yukleyen=request.user)
     with belge_islemi(belge):
         basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
@@ -289,6 +300,24 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 belge_kaydet(belge, form.cleaned_data["dosya"])
                 return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, belge_formu=form, durum_kodu=400)
+
+
+def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    belge = Belge(yukleyen=request.user, tur=Belge.Tur.KABUL_BELGESI)
+    with belge_islemi(belge):
+        basvuru = get_object_or_404(
+            _ogrenci_basvurulari(request.user).select_for_update(), pk=basvuru_id
+        )
+        if basvuru.durum != Basvuru.Durum.BUROYA_GONDERILDI:
+            raise PermissionDenied("Bu durumda kabul belgesi yüklenemez.")
+        form = KabulBelgesiFormu(request.POST, request.FILES)
+        if form.is_valid():
+            belge.basvuru = basvuru
+            belge_kaydet(belge, form.cleaned_data["dosya"])
+            basvuru.kabul_belgesi_yuklendi(request.user)
+            basvuru.save(update_fields=["durum"])
+            return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    return _ayrintiyi_goster(request, basvuru, kabul_formu=form, durum_kodu=400)
 
 
 @login_required
@@ -367,25 +396,41 @@ def aydinlatma_metni(request: HttpRequest) -> HttpResponse:
 
 @never_cache
 @require_safe
-def belge_indir(request: HttpRequest, belge_id: int) -> FileResponse:
-    belge = get_object_or_404(Belge, pk=belge_id, basvuru__in=_gorulebilen_basvurular(request.user))
+def belge_indir(
+    request: HttpRequest, belge_id: int | None = None, paket_id: int | None = None
+) -> FileResponse:
+    kullanici = request.user
+    if paket_id is not None:
+        if not isinstance(kullanici, Kullanici) or not kullanici.is_active:
+            raise Http404
+        if kullanici.rol != Kullanici.Rol.KOMISYON:
+            raise Http404
+        paket = get_object_or_404(GonderimPaketi, pk=paket_id)
+        erisim = BelgeErisimKaydi(paket=paket, kullanici=kullanici)
+        dosya_alani, ad, content_type = paket.dosya, paket.dosya_adi, XLSX_ICERIK_TURU
+    else:
+        belge = get_object_or_404(
+            Belge, pk=belge_id, basvuru__in=_gorulebilen_basvurular(kullanici)
+        )
+        erisim = BelgeErisimKaydi(belge=belge, kullanici=kullanici)
+        dosya_alani, ad, content_type = belge.dosya, belge.ozgun_ad, "application/pdf"
+        if belge.tur == Belge.Tur.EK1_EXCEL:
+            content_type = XLSX_ICERIK_TURU
+        elif ad.lower().endswith(".docx"):
+            content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     try:
-        dosya = belge.dosya.open("rb")
+        dosya = dosya_alani.open("rb")
     except FileNotFoundError as hata:
         raise Http404 from hata
-    content_type = "application/pdf"
-    if belge.tur == Belge.Tur.EK1_EXCEL:
-        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    elif belge.ozgun_ad.lower().endswith(".docx"):
-        content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     goruntule = content_type == "application/pdf" and request.GET.get("goruntule") == "1"
     yanit = FileResponse(
-        dosya, as_attachment=not goruntule, filename=belge.ozgun_ad, content_type=content_type
+        dosya, as_attachment=not goruntule, filename=ad, content_type=content_type
     )
     if goruntule:
         yanit.headers["X-Frame-Options"] = "SAMEORIGIN"
     try:
-        BelgeErisimKaydi.objects.create(belge=belge, kullanici=request.user)
+        if paket_id is None or request.method == "GET":
+            erisim.save()
     except Exception:
         yanit.close()
         raise
