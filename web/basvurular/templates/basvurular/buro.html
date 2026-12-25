@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staj bürosuna gönderim</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    .tablo { overflow-x: auto; margin-block: 1rem; }
+    table { border-collapse: collapse; text-align: left; }
+    td, th { padding: .6rem; border-bottom: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="{% url 'komisyon' %}">Komisyon başvuruları</a>
+    <h1>Staj bürosuna gönderim</h1>
+    {% if hata %}<p role="alert">{{ hata }}</p>{% endif %}
+    <form method="get">
+      {{ filtre.as_p }}
+      <button type="submit">Filtrele</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <div class="tablo">
+        <table>
+          <caption>Onaylanmış başvurular</caption>
+          <thead>
+            <tr>
+              <th scope="col">Seçim</th>
+              <th scope="col">Öğrenci</th>
+              <th scope="col">Staj türü</th>
+              <th scope="col">Başlangıç</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for basvuru in basvurular %}
+              <tr>
+                <td>
+                  <label>
+                    <input type="checkbox" name="basvurular" value="{{ basvuru.pk }}"
+                      {% if basvuru.pk|stringformat:"s" in secilenler %}checked{% endif %}>
+                    Başvuru {{ basvuru.pk }}
+                  </label>
+                </td>
+                <td>{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
+                <td>{{ basvuru.get_staj_turu_display }}</td>
+                <td>{{ basvuru.baslangic_tarihi|date:"d.m.Y"|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4">Onaylanmış başvuru bulunamadı.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <button type="submit" name="islem" value="excel" {% if not basvurular %}disabled{% endif %}>Excel oluştur</button>
+      <button type="submit" name="islem" value="gonder" {% if not buro_eposta or not basvurular %}disabled{% endif %}>Büroya gönder</button>
+      {% if not buro_eposta %}
+        <p>Büro adresi ayarlanmamış; Excel'i indirip iletebilirsiniz</p>
+      {% endif %}
+    </form>
+    {% if paketler %}
+      <h2>Gönderim paketleri</h2>
+      <div class="tablo">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Paket</th>
+              <th scope="col">Oluşturma</th>
+              <th scope="col">Durum</th>
+              <th scope="col">İşlemler</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for paket in paketler %}
+              <tr>
+                <th scope="row">{{ paket.pk }}</th>
+                <td>{{ paket.olusturma|date:"d.m.Y H:i" }}</td>
+                <td>
+                  {% if paket.bildirim %}{{ paket.bildirim.get_durum_display }}
+                  {% else %}{{ paket.get_durum_display }}{% endif %}
+                </td>
+                <td>
+                  <a href="{% url 'buro_paket_indir' paket.pk %}">Excel indir</a>
+                  {% if not buro_eposta and paket.durum == "HAZIR" %}
+                    <form method="post" action="{% url 'buro_elle_isaretle' paket.pk %}">
+                      {% csrf_token %}
+                      <button type="submit">Gönderildi olarak işaretle</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </main>
+</body>
+</html>

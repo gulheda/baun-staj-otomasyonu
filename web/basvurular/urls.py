@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import komisyon, views
+from . import buro, komisyon, views
 
 urlpatterns = [
     path("", views.anasayfa, name="anasayfa"),
@@ -22,6 +22,11 @@ urlpatterns = [
     path("belgeler/<int:belge_id>/indir/", views.belge_indir, name="belge_indir"),
     path("aydinlatma/", views.aydinlatma_metni, name="aydinlatma_metni"),
     path("komisyon/", komisyon.liste, name="komisyon"),
+    path("komisyon/buro/", buro.secim, name="buro_secim"),
+    path("komisyon/buro/<int:paket_id>/indir/", views.belge_indir, name="buro_paket_indir"),
+    path(
+        "komisyon/buro/<int:paket_id>/elle-isaretle/", buro.elle_isaretle, name="buro_elle_isaretle"
+    ),
     path(
         "komisyon/basvuru/<int:basvuru_id>/", komisyon.ayrinti, name="komisyon_basvuru_ayrinti"
     ),

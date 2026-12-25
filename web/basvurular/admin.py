@@ -166,9 +166,12 @@ class SaltOkunurAdmin(admin.ModelAdmin):
 
 @admin.register(Bildirim)
 class BildirimAdmin(SaltOkunurAdmin):
-    list_display = ("id", "basvuru", "alici_eposta", "hedef_durum", "durum", "deneme_sayisi")
+    list_display = (
+        "id", "basvuru", "paket", "alici_eposta", "hedef_durum", "durum", "deneme_sayisi"
+    )
     list_filter = ("durum", "hedef_durum")
-    list_select_related = ("basvuru",)
+    list_select_related = ("basvuru", "paket")
+    exclude = ("ek_dosya",)
     readonly_fields = (
         *list_display, "kaynak_durum", "konu", "metin", "hata_metni",
         "olusturma", "guncelleme", "alinma_zamani", "gonderilme_zamani",
@@ -219,8 +222,8 @@ class BelgeAdmin(SaltOkunurAdmin):
 
 @admin.register(BelgeErisimKaydi)
 class BelgeErisimKaydiAdmin(SaltOkunurAdmin):
-    list_display = ("belge", "kullanici", "erisim_zamani")
-    list_select_related = ("belge", "kullanici")
+    list_display = ("belge", "paket", "kullanici", "erisim_zamani")
+    list_select_related = ("belge", "paket", "kullanici")
     readonly_fields = list_display
 
 

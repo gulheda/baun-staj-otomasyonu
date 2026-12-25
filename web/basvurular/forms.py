@@ -17,7 +17,22 @@ _DOSYA_KURALLARI = {
     Belge.Tur.EK1_IMZALI: _PDF,
     Belge.Tur.EK1_EXCEL: (".xlsx", b"PK", 5),
     Belge.Tur.EK2_PDF: _PDF,
+    Belge.Tur.KABUL_BELGESI: _PDF,
 }
+
+
+def _dosya_denetle(tur: str, dosya: UploadedFile) -> UploadedFile:
+    uzanti, imza, sinir_mb = _DOSYA_KURALLARI[tur]
+    etiket = Belge.Tur(tur).label
+    if Path(dosya.name).suffix.lower() != uzanti:
+        raise forms.ValidationError(f"{etiket} için {uzanti} uzantılı dosya yükleyin.")
+    if dosya.size > sinir_mb * 1024 * 1024:
+        raise forms.ValidationError(f"{etiket} dosyası en fazla {sinir_mb} MB olabilir.")
+    dosya_imzasi = dosya.read(len(imza))
+    dosya.seek(0)
+    if dosya_imzasi != imza:
+        raise forms.ValidationError(f"Dosyanın içeriği {uzanti} biçimiyle uyuşmuyor.")
+    return dosya
 
 
 class BasvuruFormu(forms.ModelForm):
@@ -107,21 +122,44 @@ class BelgeFormu(forms.Form):
         alanlar = super().clean()
         tur: str | None = alanlar.get("tur")
         dosya: UploadedFile | None = alanlar.get("dosya")
-        if tur is None or dosya is None:
-            return alanlar
-
-        uzanti, imza, sinir_mb = _DOSYA_KURALLARI[tur]
-        etiket = Belge.Tur(tur).label
-        if Path(dosya.name).suffix.lower() != uzanti:
-            self.add_error("dosya", f"{etiket} için {uzanti} uzantılı dosya yükleyin.")
-        elif dosya.size > sinir_mb * 1024 * 1024:
-            self.add_error("dosya", f"{etiket} dosyası en fazla {sinir_mb} MB olabilir.")
-        else:
-            dosya_imzasi = dosya.read(len(imza))
-            dosya.seek(0)
-            if dosya_imzasi != imza:
-                self.add_error("dosya", f"Dosyanın içeriği {uzanti} biçimiyle uyuşmuyor.")
+        if tur is not None and dosya is not None:
+            try:
+                _dosya_denetle(tur, dosya)
+            except forms.ValidationError as hata:
+                self.add_error("dosya", hata)
         return alanlar
+
+
+class KabulBelgesiFormu(forms.Form):
+    dosya = forms.FileField(
+        label="Kabul belgesi (PDF)",
+        max_length=255,
+        widget=forms.ClearableFileInput(attrs={"accept": ".pdf,application/pdf"}),
+    )
+
+    def clean_dosya(self) -> UploadedFile:
+        return _dosya_denetle(Belge.Tur.KABUL_BELGESI, self.cleaned_data["dosya"])
+
+
+class BuroFiltreFormu(forms.Form):
+    staj_turu = forms.ChoiceField(
+        label="Staj türü", choices=(("", "Tümü"), *Basvuru.StajTuru.choices), required=False
+    )
+    baslangic_tarihi = forms.DateField(
+        label="Başlangıç tarihi",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        required=False,
+    )
+
+
+class BuroSecimFormu(forms.Form):
+    basvurular = forms.ModelMultipleChoiceField(
+        queryset=Basvuru.objects.none(),
+        error_messages={
+            "required": "En az bir başvuru seçin.",
+            "invalid_choice": "Seçilen başvuruların hepsi onaylanmış olmalıdır.",
+        },
+    )
 
 
 class GonderimFormu(forms.Form):
