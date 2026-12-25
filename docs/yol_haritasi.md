@@ -44,5 +44,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-09 | Soru-cevap botu (yerel model) | codex | W-01 | ✅ (bekletiliyor, K-27) |
 | W-11 | Tanıtım: öğrenci numarasıyla giriş (K-26) | claude-sonnet | W-01 | ✅ |
 | W-12 | Arayüz: grafit koyu tema, dosya sarısı vurgu, EK-1 kâğıdı | claude-opus | W-11 | ✅ |
-| W-13 | Arayüz: hareket, staj takvimi, öğrenci yol çizgisi | claude-opus | W-12 | 🔄 |
+| W-13 | Arayüz: hareket, staj takvimi, öğrenci yol çizgisi | claude-opus | W-12 | ✅ |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
