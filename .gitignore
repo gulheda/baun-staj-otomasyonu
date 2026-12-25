@@ -32,5 +32,7 @@ veri/sentetik/deneme_cikti/
 # Django geliştirme veritabanı
 /web/db.sqlite3
 /web/db.sqlite3-*
+/web/bot_dizini.sqlite3
+/web/bot_dizini.sqlite3-*
 /web/medya/
 /web/epostalar/
