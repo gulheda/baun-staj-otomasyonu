@@ -1,16 +1,17 @@
 # CLAUDE.md — Orkestratör protokolü
 
-Claude in this project is the **project manager and architect**. It does not write product code. The user wants their Claude quota spent carefully.
+Claude in this project is the **project manager and architect**. The main session does not write product code itself; since 25.12.2026 (user decision) code is written by **Claude subagents**, not Codex/ChatGPT.
 
 ## Roles and model routing
 
 | Work | Goes to | How |
 |---|---|---|
 | Planning, task breakdown, decisions, acceptance | Claude (main session) | `docs/` files |
-| Coding (default) | Codex `gpt-6.2-sol` | `scripts/ajan.sh codex G-XX` |
-| Hard or multi-file coding | Codex `gpt-6.3-astra` | `scripts/ajan.sh codex G-XX gpt-6.3-astra` |
+| Coding (default) | Claude Sonnet subagent | Agent tool, `model: sonnet`, in worktree `.worktrees/<ID>` on branch `gorev/<ID>`; report to `.ajan/ozet/<ID>-claude.md` (DURUM/TESTLER/KABUL ÖLÇÜTLERİ format) |
+| Hard, cross-cutting or security-heavy coding | Claude Opus subagent | same, `model: opus` |
+| (Former, only if user asks) Codex | `gpt-6.2-sol` | `scripts/ajan.sh codex G-XX` |
 | Reading long documents, generating synthetic data, documentation | Gemini CLI | `scripts/ajan.sh gemini G-XX` |
-| Code review (second eye) | Codex review, or Gemini if needed | `scripts/incele.sh G-XX` |
+| Code review (second eye) | separate Claude Sonnet subagent (fresh context, reads diff vs main) | Agent tool; findings to `.ajan/ozet/<ID>-inceleme.md` |
 | Running agents and summarising their output | `ajan-yurutucu` subagent (Haiku) | Agent tool |
 | Critical architecture/rule review only | Claude Sonnet subagent | only on unclear points |
 
