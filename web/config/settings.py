@@ -9,6 +9,8 @@ from django.core.management.utils import get_random_secret_key
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("SECRET_KEY") or get_random_secret_key()
 DEBUG = os.environ.get("DEBUG", "").lower() in {"1", "true", "yes", "on"}
+# K-26: tanıtımda öğrenci şifresiz, yalnız numarayla girer. Canlıda açılmaz.
+DEMO_GIRIS = os.environ.get("DEMO_GIRIS", "").lower() in {"1", "true", "yes", "on"}
 # K-22: canlı web akışında tarama modele gitmez. Eski W-03 testleri bu ayarı
 # sahte istemciyle açar.
 ON_KONTROL_MODEL = False
@@ -76,6 +78,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "basvurular.views.tanitim_modu",
             ],
         },
     },

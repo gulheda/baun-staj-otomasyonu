@@ -6,13 +6,24 @@
   <title>Staj otomasyonu · Giriş</title>
 </head>
 <body>
+  {% include "basvurular/tanitim_seridi.html" %}
   <main>
     <h1>Staj otomasyonuna giriş</h1>
-    <form method="post">
+    <form method="post" action="{% url 'giris' %}">
       {% csrf_token %}
       {{ form.as_p }}
       <button type="submit">Giriş yap</button>
     </form>
+    {% if DEMO_GIRIS %}
+      <section>
+        <h2>Tanıtım: öğrenci numarasıyla gir</h2>
+        <form method="post" action="{% url 'tanitim_giris' %}">
+          {% csrf_token %}
+          {{ tanitim_formu.as_p }}
+          <button type="submit">Tanıtım girişi</button>
+        </form>
+      </section>
+    {% endif %}
   </main>
 </body>
 </html>

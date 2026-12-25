@@ -14,6 +14,7 @@
   </style>
 </head>
 <body>
+  {% include "basvurular/tanitim_seridi.html" %}
   <main>
     <a href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
     <h1>Staj defteri · Başvuru {{ basvuru.pk }}</h1>
