@@ -7,6 +7,7 @@ from .models import GonderimPaketi
 urlpatterns = [
     path("", views.anasayfa, name="anasayfa"),
     path("giris/", views.GirisView.as_view(), name="giris"),
+    path("giris/tanitim/", views.tanitim_giris, name="tanitim_giris"),
     path("cikis/", LogoutView.as_view(next_page="giris"), name="cikis"),
     path("soru/", bot.soru_sor, name="soru_sor"),
     path("basvurularim/", views.basvurularim, name="basvurularim"),

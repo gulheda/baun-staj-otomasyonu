@@ -40,6 +40,15 @@ def _dosya_denetle(tur: str, dosya: UploadedFile) -> UploadedFile:
     return dosya
 
 
+class TanitimGirisFormu(forms.Form):
+    ogrenci_no = forms.RegexField(
+        r"^[0-9]{6,12}$",
+        label="Öğrenci numarası",
+        error_messages={"invalid": "Öğrenci numarası 6–12 rakam olmalıdır."},
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+    )
+
+
 class BasvuruFormu(forms.ModelForm):
     class Meta:
         model = Basvuru

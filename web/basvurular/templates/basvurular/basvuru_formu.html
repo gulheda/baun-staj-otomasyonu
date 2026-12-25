@@ -6,6 +6,7 @@
   <title>{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}</title>
 </head>
 <body>
+  {% include "basvurular/tanitim_seridi.html" %}
   <main>
     <h1>{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}</h1>
     <form method="post">

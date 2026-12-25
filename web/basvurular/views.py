@@ -1,10 +1,14 @@
 from django.conf import settings
+from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import LoginView
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.forms import model_to_dict
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,6 +29,7 @@ from .forms import (
     ItirazFormu,
     KabulBelgesiFormu,
     ModelBasvuruFormu,
+    TanitimGirisFormu,
 )
 from .models import (
     Basvuru,
@@ -79,6 +84,57 @@ class GirisView(LoginView):
 
     def get_success_url(self) -> str:
         return reverse(_rol_sayfasi(self.request.user))
+
+    def get_context_data(self, **ek: object) -> dict[str, object]:
+        return super().get_context_data(tanitim_formu=TanitimGirisFormu(), **ek)
+
+
+def tanitim_modu(request: HttpRequest) -> dict[str, bool]:
+    return {"DEMO_GIRIS": settings.DEMO_GIRIS}
+
+
+def _sinir_asildi(request: HttpRequest) -> bool:
+    # shortcut: sayaç süreç belleğinde ve REMOTE_ADDR'a göre; çok süreçli veya
+    # vekil arkasında yayında ortak önbellek ve gerçek istemci IP'si gerekir.
+    anahtar = f"tanitim-giris:{request.META.get('REMOTE_ADDR')}"
+    cache.add(anahtar, 0, 60)
+    return cache.incr(anahtar) > 10
+
+
+def _tanitim_hesabi(ogrenci_no: str) -> Kullanici | None:
+    eposta = f"{ogrenci_no}@demo.invalid"
+    adaylar = Kullanici.objects.filter(Q(ogrenci_no=ogrenci_no) | Q(email=eposta))
+    # Numaraya bağlı tek bir yetkili veya kapalı hesap bile varsa giriş reddedilir.
+    if adaylar.exclude(
+        rol=Kullanici.Rol.OGRENCI, is_superuser=False, is_active=True
+    ).exists():
+        return None
+    return adaylar.order_by("pk").first() or Kullanici.objects.get_or_create(
+        email=eposta, defaults={"ogrenci_no": ogrenci_no, "password": make_password(None)}
+    )[0]
+
+
+def tanitim_giris(request: HttpRequest) -> HttpResponse:
+    if not settings.DEMO_GIRIS:
+        raise Http404
+    if request.method != "POST":
+        return redirect("giris")
+    sinirda = _sinir_asildi(request)
+    form = TanitimGirisFormu(request.POST)
+    if sinirda:
+        form.add_error(None, "Çok fazla deneme. Bir dakika sonra yeniden deneyin.")
+    elif form.is_valid():
+        hesap = _tanitim_hesabi(form.cleaned_data["ogrenci_no"])
+        if hesap:
+            login(request, hesap)
+            return redirect("basvurularim")
+        form.add_error(None, "Bu numarayla tanıtım girişi yapılamaz.")
+    return render(
+        request,
+        "basvurular/giris.html",
+        {"form": AuthenticationForm(request), "tanitim_formu": form},
+        status=429 if sinirda else 400,
+    )
 
 
 @login_required

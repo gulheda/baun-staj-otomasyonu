@@ -6,6 +6,7 @@
   <title>EK-1 formu · {{ basvuru }}</title>
 </head>
 <body>
+  {% include "basvurular/tanitim_seridi.html" %}
   <main>
     <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
     <h1>EK-1 zorunlu staj kabul formu</h1>
