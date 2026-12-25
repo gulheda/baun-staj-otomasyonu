@@ -226,6 +226,13 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         return f"Başvuru {self.pk} ({self.get_staj_turu_display()})"
 
     @property
+    def evrak_no(self) -> str:
+        """Yalnız gösterim: oluşturma yılı ve sıfır dolgulu kimlik (YYYY/NNNN)."""
+        if not (self.pk and self.olusturma):
+            return ""
+        return f"{timezone.localtime(self.olusturma).year}/{self.pk:04d}"
+
+    @property
     def ogrenci_duzenleyebilir(self) -> bool:
         return self.durum in {self.Durum.TASLAK, self.Durum.DUZELTME_BEKLIYOR}
 

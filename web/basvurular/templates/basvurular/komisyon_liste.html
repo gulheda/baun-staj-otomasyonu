@@ -1,66 +1,72 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Komisyon başvuruları</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; }
-    .filtreler { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-block: 1.5rem; }
-    .filtreler label { display: block; }
-    .tablo { overflow-x: auto; margin-block: 1.5rem; }
-    table { border-collapse: collapse; width: 100%; text-align: left; }
-    td, th { padding: .65rem; border-bottom: 1px solid #ccc; }
-  </style>
-</head>
-<body>
-  {% include "basvurular/tanitim_seridi.html" %}
-  <nav><a href="{% url 'soru_sor' %}">Soru sor</a></nav>
-  <main>
-    <h1>Komisyon başvuruları</h1>
-    {% if request.user.rol == "KOMISYON" %}
-      <p><a href="{% url 'buro_secim' %}">Staj bürosuna gönderim</a></p>
-      <p><a href="{% url 'aktar_secim' %}">Tamamlanan stajları aktar</a></p>
-      <p><a href="{% url 'admin:basvurular_bildirim_tercihi' %}">E-posta bildirim tercihi</a></p>
-    {% endif %}
-    <form method="get" class="filtreler">
-      {% for alan in filtre %}
-        <div>{{ alan.errors }}{{ alan.label_tag }}{{ alan }}</div>
-      {% endfor %}
-      <button type="submit">Filtrele</button>
-    </form>
-    <div class="tablo">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Başvuru</th>
-            <th scope="col">Öğrenci</th>
-            <th scope="col">Öğrenci numarası</th>
-            <th scope="col">Staj türü</th>
-            <th scope="col">Durum</th>
-            <th scope="col">Gönderim tarihi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for basvuru in basvurular %}
-            <tr>
-              <th scope="row"><a href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}">Başvuru {{ basvuru.pk }}</a></th>
-              <td>{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
-              <td>{{ basvuru.ek1_formu.ogrenci_no|default:basvuru.ogrenci.ogrenci_no|default:"—" }}</td>
-              <td>{{ basvuru.get_staj_turu_display }}</td>
-              <td>{{ basvuru.get_durum_display }}</td>
-              <td>{{ basvuru.gonderim_zamani|date:"d.m.Y H:i"|default:"—" }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="6">Başvuru bulunamadı.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+{% extends "basvurular/base.html" %}
+{% block baslik %}Komisyon başvuruları{% endblock %}
+{% block icerik_sinifi %}icerik icerik-genis{% endblock %}
+{% block icerik %}
+  <div class="sayfa-baslik">
+    <div>
+      <h1>Komisyon başvuruları</h1>
+      <p class="baslik-alt">{% now "j F Y l" %}</p>
     </div>
-    <form method="post" action="{% url 'cikis' %}">
-      {% csrf_token %}
-      <button type="submit">Çıkış yap</button>
+    {% if request.user.rol == "KOMISYON" %}
+      <p class="baglanti-satiri">
+        <a class="dugme" href="{% url 'buro_secim' %}"><svg class="i"><use href="#i-sheet"/></svg>Staj bürosuna gönderim</a>
+        <a class="dugme" href="{% url 'aktar_secim' %}"><svg class="i"><use href="#i-out"/></svg>Tamamlanan stajları aktar</a>
+      </p>
+    {% endif %}
+  </div>
+
+  <nav class="ozet-serit kart" aria-label="Duruma göre süz">
+    {% for oge in ozet %}
+      <a class="ozet-oge" href="?durum={{ oge.durum }}"{% if oge.secili %} aria-current="true"{% endif %}>
+        <span class="ozet-etiket"><i class="nokta" data-durum="{{ oge.durum }}"></i>{{ oge.etiket }}</span>
+        <span class="ozet-sayi">{{ oge.sayi }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  <section class="kart tablo-karti">
+    <div class="kart-baslik">
+      <h2>Tüm başvurular</h2>
+      <span class="ikincil">{{ basvurular|length }} gösteriliyor</span>
+    </div>
+    <form method="get" class="suzgec">
+      {% for alan in filtre %}
+        <div class="alan{% if alan.errors %} hatali{% endif %} suzgec-{{ alan.name }}">{{ alan.label_tag }}{{ alan }}{{ alan.errors }}</div>
+      {% endfor %}
+      <button type="submit" class="dugme">Süz</button>
     </form>
-  </main>
-</body>
-</html>
+    <table class="tablo tablo-kart tablo-tikla">
+      <thead>
+        <tr>
+          <th scope="col">Evrak no</th>
+          <th scope="col">Öğrenci</th>
+          <th scope="col">Staj türü</th>
+          <th scope="col">Firma</th>
+          <th scope="col">Staj tarihleri</th>
+          <th scope="col">Durum</th>
+          <th scope="col" class="sag">Gönderim</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for basvuru in basvurular %}
+          <tr>
+            <th scope="row"><a class="evrak" href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}" aria-label="Başvuru {{ basvuru.pk }}, evrak {{ basvuru.evrak_no }}">{{ basvuru.evrak_no }}</a></th>
+            <td data-etiket="Öğrenci" class="vurgulu">{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}<span class="alt-mono">{{ basvuru.ek1_formu.ogrenci_no|default:basvuru.ogrenci.ogrenci_no }}</span></td>
+            <td data-etiket="Staj türü">{{ basvuru.get_staj_turu_display }}</td>
+            <td data-etiket="Firma">{{ basvuru.ek1_formu.firma_adi|default:basvuru.firma_adi|default:"—" }}</td>
+            <td data-etiket="Staj tarihleri" class="sayi">{% with ilk=basvuru.ek1_formu.baslangic|default:basvuru.baslangic_tarihi son=basvuru.ek1_formu.bitis|default:basvuru.bitis_tarihi %}{% if ilk %}{{ ilk|date:"d.m" }} – {{ son|date:"d.m.Y" }}{% else %}—{% endif %}{% endwith %}</td>
+            <td data-etiket="Durum"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></td>
+            <td data-etiket="Gönderim" class="sayi sag">{{ basvuru.gonderim_zamani|date:"d.m.Y H:i"|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr class="bos-satir-tablo">
+            <td colspan="7">
+              <p class="bos-baslik">Bu süzgece uyan başvuru yok.</p>
+              <p class="ikincil"><a href="?durum=">Tüm durumları göster</a></p>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

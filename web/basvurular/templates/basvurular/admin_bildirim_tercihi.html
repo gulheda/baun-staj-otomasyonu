@@ -1,10 +1,13 @@
-{% extends "admin/base_site.html" %}
-
-{% block content %}
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Kaydet</button>
-</form>
-<p><a href="{% url 'komisyon' %}">Komisyon başvurularına dön</a></p>
+{% extends "basvurular/base.html" %}
+{% block baslik %}Bildirim tercihi{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'komisyon' %}">Komisyon başvurularına dön</a>{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>Bildirim tercihi</h1>
+    <form method="post" class="form panel">
+      {% csrf_token %}
+      {% include "basvurular/_alanlar.html" with form=form %}
+      <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Kaydet</button></div>
+    </form>
+  </div>
 {% endblock %}

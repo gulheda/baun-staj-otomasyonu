@@ -40,3 +40,5 @@ veri/sentetik/deneme_cikti/
 # Tasarım: başkalarına ait örnek görseller ve taslaklar (yayınlanmaz)
 .impeccable/reference/
 .impeccable/mocks/
+/web/statik/
+.impeccable/review/

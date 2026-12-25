@@ -1,169 +1,230 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  {% if denetim_suruyor or uretim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}
-  <title>{{ basvuru }}</title>
-</head>
-<body>
-  {% include "basvurular/tanitim_seridi.html" %}
-  <main>
-    <a href="{% url liste %}">Başvuru listesi</a>
-    <h1>{{ basvuru }}</h1>
-    <dl>
-      <dt>Durum</dt><dd>{{ basvuru.get_durum_display }}</dd>
-      <dt>Firma adı</dt><dd>{{ basvuru.firma_adi|default:"—" }}</dd>
-      <dt>Staj başlangıç tarihi</dt><dd>{{ basvuru.baslangic_tarihi|date:"d.m.Y"|default:"—" }}</dd>
-      <dt>Staj bitiş tarihi</dt><dd>{{ basvuru.bitis_tarihi|date:"d.m.Y"|default:"—" }}</dd>
+{% extends "basvurular/base.html" %}
+{% load arayuz %}
+{% block bas_ek %}{% if denetim_suruyor or uretim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block baslik %}{{ basvuru }}{% endblock %}
+{% block geri %}<a class="geri" href="{% url liste %}">Başvuru listesi</a>{% endblock %}
+{% block icerik %}
+  {% adimlar basvuru as ilerleme %}
+  <div class="sayfa-baslik">
+    <div>
+      <span class="evrak-no">{{ basvuru.evrak_no }}</span>
+      <h1>{{ basvuru }}</h1>
+    </div>
+  </div>
+
+  <section class="kart ilerleme" aria-label="İlerleme">
+    <div class="ilerleme-ust">
+      <p class="ilerleme-sayi"><span>{{ ilerleme.biten }}</span><small>/{{ ilerleme.toplam }}</small></p>
+      <p class="ikincil">adım tamam</p>
+    </div>
+    <div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>
+    <dl class="ozet ozet-ogrenci">
+      <div class="ozet-oge ozet-durum">
+        <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></dd>
+      </div>
+      <div class="ozet-oge">
+        <dt>Staj başlangıç tarihi</dt><dd class="ozet-deger sayi">{{ basvuru.baslangic_tarihi|date:"d.m.Y"|default:"—" }}</dd>
+      </div>
+      <div class="ozet-oge">
+        <dt>Staj bitiş tarihi</dt><dd class="ozet-deger sayi">{{ basvuru.bitis_tarihi|date:"d.m.Y"|default:"—" }}</dd>
+      </div>
+      <div class="ozet-oge">
+        <dt>Firma adı</dt><dd class="ozet-deger">{{ basvuru.firma_adi|default:"—" }}</dd>
+      </div>
       {% if basvuru.aydinlatma_okuma_zamani %}
-        <dt>Aydınlatma metninin okunma zamanı</dt>
-        <dd>{{ basvuru.aydinlatma_okuma_zamani|date:"d.m.Y H:i" }}</dd>
+        <div class="ozet-oge">
+          <dt>Aydınlatma metninin okunma zamanı</dt>
+          <dd class="ozet-deger sayi">{{ basvuru.aydinlatma_okuma_zamani|date:"d.m.Y H:i" }}</dd>
+        </div>
       {% endif %}
     </dl>
-    {% if hoca_kontrolu %}
-      <section>
-        <h2>Hoca kararları</h2>
-        {% include "basvurular/hoca_kararlari.html" with kontrol=hoca_kontrolu only %}
-      </section>
-    {% endif %}
-    {% if onceki_duzeltme_notu %}
-      <section>
-        <h2>Önceki düzeltme notu</h2>
-        {{ onceki_duzeltme_notu|linebreaks }}
-      </section>
-    {% endif %}
-    {% if duzenlenebilir %}
-      <p><a href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a></p>
-      {% if not model_akisi %}
-        <p><a href="{% url 'ek1_formu' basvuru.pk %}">EK-1 formunu doldur veya düzenle</a></p>
-        {% if uretim_suruyor %}
-          <p role="status">EK-1 hazırlanıyor. Hazır olduğunda indirme bağlantısı görünecek.</p>
-        {% elif uretim_hatasi %}
-          <p role="alert">EK-1 oluşturulamadı. Formu açıp yeniden oluşturmayı deneyin.</p>
-        {% elif uretilen %}
-          {% if uretilen.ozgun_ad|slice:"-5:" == ".docx" %}
-            <p role="alert">PDF dönüştürücü bulunamadı. EK-1'i DOCX olarak indirin.</p>
-          {% endif %}
-          <p>EK-1'i indirip yazdırın. Onay tarihini yazıp imzalayın. Firmaya imzalatıp kaşeletin ve imzalı nüshayı tarayıp PDF olarak yükleyin.</p>
-        {% endif %}
-      {% endif %}
-    {% endif %}
-    <h2>Belgeler</h2>
-    <ul>
-      {% for belge in belgeler %}
-        <li>
-          {{ belge.get_tur_display }} · {{ belge.ozgun_ad }}
-          {% url 'belge_indir' belge.pk as indirme_adresi %}
-          <a href="{{ indirme_adresi }}">İndir</a>
-          {% if belge.tur != "EK1_EXCEL" and belge.ozgun_ad|slice:"-5:" != ".docx" %}
-            <a href="{{ indirme_adresi }}?goruntule=1">Görüntüle</a>
-          {% endif %}
-        </li>
-      {% empty %}
-        <li>Henüz belge yüklenmedi.</li>
+    <ol class="adim-listesi">
+      {% for adim in ilerleme.liste %}
+        <li class="{{ adim.hal }}"{% if adim.hal == "simdi" %} aria-current="step"{% endif %}><span class="isaret">{% if adim.hal == "bitti" %}<svg class="i"><use href="#i-check"/></svg>{% endif %}</span>{{ adim.ad }}</li>
       {% endfor %}
-    </ul>
-    {% if kabul_yuklenebilir %}
-      <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="tur" value="KABUL_BELGESI">
-        {{ kabul_formu.as_p }}
-        <button type="submit">Kabul belgesini yükle</button>
-      </form>
-    {% endif %}
-    {% if defter_notlari %}
-      <section>
-        <h2>Defter düzeltme notları</h2>
-        <ul>
-          {% for sayfa_notu in defter_notlari %}
+    </ol>
+  </section>
+
+  {% if denetim_suruyor %}
+    <p role="status" class="uyari uyari-bilgi">Ön kontrol sürüyor</p>
+  {% elif denetim_hatasi %}
+    <p role="status" class="uyari uyari-hata">Ön kontrol tamamlanamadı. Komisyon denetim işini yeniden başlatabilir.</p>
+  {% endif %}
+
+  <div class="iki-kolon">
+    <div class="kolon">
+      {% if duzenlenebilir %}
+        <section class="panel">
+          <h2>Sıradaki adım</h2>
+          {% if not model_akisi %}
+            {% if uretim_suruyor %}
+              <p role="status" class="uyari uyari-bilgi">EK-1 hazırlanıyor. Hazır olduğunda indirme bağlantısı görünecek.</p>
+            {% elif uretim_hatasi %}
+              <p role="alert" class="uyari uyari-hata">EK-1 oluşturulamadı. Formu açıp yeniden oluşturmayı deneyin.</p>
+            {% elif uretilen %}
+              {% if uretilen.ozgun_ad|slice:"-5:" == ".docx" %}
+                <p role="alert" class="uyari uyari-hata">PDF dönüştürücü bulunamadı. EK-1'i DOCX olarak indirin.</p>
+              {% endif %}
+              <p>EK-1'i indirip yazdırın. Onay tarihini yazıp imzalayın. Firmaya imzalatıp kaşeletin ve imzalı nüshayı tarayıp PDF olarak yükleyin.</p>
+            {% endif %}
+          {% endif %}
+          <p class="baglanti-satiri">
+            {% if not model_akisi %}<a class="dugme dugme-birincil" href="{% url 'ek1_formu' basvuru.pk %}">EK-1 formunu doldur veya düzenle</a>{% endif %}
+            <a class="dugme" href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a>
+          </p>
+        </section>
+      {% endif %}
+
+      {% if hoca_kontrolu %}
+        <section class="panel">
+          <h2>Hoca kararları</h2>
+          {% include "basvurular/hoca_kararlari.html" with kontrol=hoca_kontrolu only %}
+        </section>
+      {% endif %}
+      {% if onceki_duzeltme_notu %}
+        <section class="panel panel-kiremit">
+          <h2>Önceki düzeltme notu</h2>
+          {{ onceki_duzeltme_notu|linebreaks }}
+        </section>
+      {% endif %}
+
+      {% if defter_notlari %}
+        <section class="panel panel-kiremit">
+          <h2>Defter düzeltme notları</h2>
+          <ul class="not-listesi">
+            {% for sayfa_notu in defter_notlari %}
+              <li>
+                <a href="{% url 'defter_sayfa' sayfa_notu.belge_id sayfa_notu.sayfa_no %}">Sayfa {{ sayfa_notu.sayfa_no }}</a>
+                <div>{{ sayfa_notu.not_metni|default:"Düzeltme gerekli."|linebreaksbr }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if duzenlenebilir and model_akisi or duzenlenebilir and uretilen or duzenlenebilir and belge_formu.errors %}
+        <section class="panel">
+          <h2>Belge yükle</h2>
+          <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
+            {% csrf_token %}
+            {% include "basvurular/_alanlar.html" with form=belge_formu %}
+            {% if model_akisi %}
+              <p class="ipucu">EK-1 PDF ve EK-1 Excel zorunludur. EK-2 PDF isteğe bağlıdır.</p>
+            {% else %}
+              <p class="ipucu">İmzalı EK-1 PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
+            {% endif %}
+            <div class="eylemler"><button type="submit" class="dugme">Belge yükle</button></div>
+          </form>
+        </section>
+      {% endif %}
+
+      {% if kabul_yuklenebilir %}
+        <section class="panel">
+          <h2>Kabul belgesi</h2>
+          <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="tur" value="KABUL_BELGESI">
+            {% include "basvurular/_alanlar.html" with form=kabul_formu %}
+            <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Kabul belgesini yükle</button></div>
+          </form>
+        </section>
+      {% endif %}
+
+      {% if defter_yuklenebilir %}
+        <section class="panel">
+          <h2>Staj defteri</h2>
+          <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="tur" value="DEFTER">
+            {% include "basvurular/_alanlar.html" with form=defter_formu %}
+            <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Defteri yükle</button></div>
+          </form>
+        </section>
+      {% endif %}
+
+      {% if duzenlenebilir and model_akisi or duzenlenebilir and imzali or duzenlenebilir and gonderim_formu.errors %}
+        <section class="panel">
+          <h2>Başvuruyu gönder</h2>
+          <p><a href="{% url 'aydinlatma_metni' %}" target="_blank" rel="noopener">Aydınlatma metni</a></p>
+          <form method="post" action="{% url 'basvuru_gonder' basvuru.pk %}" class="form">
+            {% csrf_token %}
+            {% include "basvurular/_alanlar.html" with form=gonderim_formu %}
+            <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Gönder</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+
+    <div class="kolon">
+      <section class="panel">
+        <h2>Belgeler</h2>
+        <ul class="belge-listesi">
+          {% for belge in belgeler %}
             <li>
-              <a href="{% url 'defter_sayfa' sayfa_notu.belge_id sayfa_notu.sayfa_no %}">Sayfa {{ sayfa_notu.sayfa_no }}</a>
-              {{ sayfa_notu.not_metni|default:"Düzeltme gerekli."|linebreaksbr }}
+              <span class="belge-ad"><span class="belge-tur">{{ belge.get_tur_display }}</span> · {{ belge.ozgun_ad }}</span>
+              <span class="belge-eylem">
+                {% url 'belge_indir' belge.pk as indirme_adresi %}
+                <a href="{{ indirme_adresi }}">İndir</a>
+                {% if belge.tur != "EK1_EXCEL" and belge.ozgun_ad|slice:"-5:" != ".docx" %}
+                  <a href="{{ indirme_adresi }}?goruntule=1">Görüntüle</a>
+                {% endif %}
+              </span>
             </li>
+          {% empty %}
+            <li class="bos-satir">Henüz belge yüklenmedi.</li>
           {% endfor %}
         </ul>
       </section>
-    {% endif %}
-    {% if defter_yuklenebilir %}
-      <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="tur" value="DEFTER">
-        {{ defter_formu.as_p }}
-        <button type="submit">Defteri yükle</button>
-      </form>
-    {% endif %}
-    {% if denetim_suruyor %}
-      <p role="status">Ön kontrol sürüyor</p>
-    {% elif denetim_hatasi %}
-      <p role="status">Ön kontrol tamamlanamadı. Komisyon denetim işini yeniden başlatabilir.</p>
-    {% endif %}
-    {{ itiraz_hatalari|default_if_none:"" }}
-    {% if maddeler %}
+    </div>
+  </div>
+
+  {{ itiraz_hatalari|default_if_none:"" }}
+  {% if maddeler %}
+    <section class="bolum">
       <h2>{% if hoca_kontrolu %}EK-1 denetim sonucu{% else %}EK-1 ön kontrol sonucu{% endif %}</h2>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Madde</th>
-            <th scope="col">Sonuç</th>
-            <th scope="col">Gerekçe</th>
-            {% if itiraz_edebilir %}<th scope="col">İtiraz</th>{% endif %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for madde in maddeler %}
+      <div class="tablo-cerceve">
+        <table class="tablo tablo-kart">
+          <thead>
             <tr>
-              <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
-              <td>
-                {% if madde.karar_turu == "HOCA" %}
-                  {% if madde.karar == "DOGRU" %}Uygun{% elif madde.karar == "YANLIS" %}Uygun değil{% else %}Seçilmedi{% endif %}
-                {% elif imzali and madde.karar == "BELIRSIZ" %}Komisyon inceleyecek
-                {% else %}{{ madde.etiket.value }}{% endif %}
-              </td>
-              <td>{{ madde.gerekce|linebreaksbr }}</td>
-              {% if itiraz_edebilir %}
-                <td>
-                  {% if madde.itiraz %}
-                    <p>İtiraz kaydedildi</p>
-                    <p>{{ madde.itiraz.metin }}</p>
-                  {% elif madde.itiraz_edilebilir %}
-                    <form method="post" action="{% url 'itiraz_birak' basvuru.pk madde.pk %}">
-                      {% csrf_token %}
-                      <label for="itiraz-{{ madde.pk }}">{{ madde.madde }}. madde itirazı</label>
-                      <textarea id="itiraz-{{ madde.pk }}" name="metin" maxlength="500" required></textarea>
-                      <button type="submit">İtiraz bırak</button>
-                    </form>
-                  {% endif %}
-                </td>
-              {% endif %}
+              <th scope="col">Madde</th>
+              <th scope="col">Sonuç</th>
+              <th scope="col">Gerekçe</th>
+              {% if itiraz_edebilir %}<th scope="col">İtiraz</th>{% endif %}
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% endif %}
-    {% if duzenlenebilir %}
-      {% if model_akisi or uretilen or belge_formu.errors %}
-      <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}">
-        {% csrf_token %}
-        {{ belge_formu.as_p }}
-        {% if model_akisi %}
-          <p>EK-1 PDF ve EK-1 Excel zorunludur. EK-2 PDF isteğe bağlıdır.</p>
-        {% else %}
-          <p>İmzalı EK-1 PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
-        {% endif %}
-        <button type="submit">Belge yükle</button>
-      </form>
-      {% endif %}
-      {% if model_akisi or imzali or gonderim_formu.errors %}
-      <h2>Başvuruyu gönder</h2>
-      <p><a href="{% url 'aydinlatma_metni' %}" target="_blank" rel="noopener">Aydınlatma metni</a></p>
-      <form method="post" action="{% url 'basvuru_gonder' basvuru.pk %}">
-        {% csrf_token %}
-        {{ gonderim_formu.as_p }}
-        <button type="submit">Gönder</button>
-      </form>
-      {% endif %}
-    {% endif %}
-  </main>
-</body>
-</html>
+          </thead>
+          <tbody>
+            {% for madde in maddeler %}
+              <tr>
+                <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="{{ madde.karar }}">
+                  {% if madde.karar_turu == "HOCA" %}
+                    {% if madde.karar == "DOGRU" %}Uygun{% elif madde.karar == "YANLIS" %}Uygun değil{% else %}Seçilmedi{% endif %}
+                  {% elif imzali and madde.karar == "BELIRSIZ" %}Komisyon inceleyecek
+                  {% else %}{{ madde.etiket.value }}{% endif %}
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">{{ madde.gerekce|linebreaksbr }}</td>
+                {% if itiraz_edebilir %}
+                  <td data-etiket="İtiraz">
+                    {% if madde.itiraz %}
+                      <p class="karar" data-karar="DOGRU">İtiraz kaydedildi</p>
+                      <p>{{ madde.itiraz.metin }}</p>
+                    {% elif madde.itiraz_edilebilir %}
+                      <form method="post" action="{% url 'itiraz_birak' basvuru.pk madde.pk %}" class="form form-sik">
+                        {% csrf_token %}
+                        <label for="itiraz-{{ madde.pk }}">{{ madde.madde }}. madde itirazı</label>
+                        <textarea id="itiraz-{{ madde.pk }}" name="metin" maxlength="500" required rows="2"></textarea>
+                        <button type="submit" class="dugme dugme-kucuk">İtiraz bırak</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}
