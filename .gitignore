@@ -36,3 +36,7 @@ veri/sentetik/deneme_cikti/
 /web/bot_dizini.sqlite3-*
 /web/medya/
 /web/epostalar/
+
+# Tasarım: başkalarına ait örnek görseller ve taslaklar (yayınlanmaz)
+.impeccable/reference/
+.impeccable/mocks/
