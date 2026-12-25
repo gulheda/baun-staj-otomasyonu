@@ -65,6 +65,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A14 Belge saklama ve silme süresi.** Yüklenen başvuru belgeleri (EK-1, Excel, EK-2, defter, sicil fişi) ve erişim kayıtları ne kadar saklanacak? Öneri: mezuniyetten sonra mevzuatın öngördüğü süre (staj belgeleri öğrenci dosyasının parçası sayılır); web sistemi yalnızca iş akışı kopyasını tutar ve AKTARILDI durumundan N ay sonra siler. N için bölüm/staj komisyonunun görüşü gerekir.
 
+**K-A15 Komisyon ayrıntısında maskeli T.C. ve telefon.** Komisyon başvuru ayrıntısındaki "Form bilgileri" listesi T.C. no'yu maskeli (son haneler) ve telefonları açık gösteriyor (W-12 öncesinden beri). EK-1 kâğıdı görünümünde bunlar yok. Hocanın ekranda bunları görmesi gerekiyor mu? Öneri: T.C. hiç gösterilmesin (yalnız büro Excel'inde, K-24); telefon komisyon ekranında görünebilir (firmayla iletişim için).
+
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
 
 **K-22 (22.12.2026) EK-1 web formuyla doldurulur.** Kullanıcı kararı: öğrenci EK-1'i kâğıttan taratıp yüklemez; web formunda doldurur. Sistem bilgileri EK-1 şablonuna (KDYS.FR.0296) yerleştirip PDF üretir. Öğrenci PDF'i yazdırır, firmaya imzalatıp kaşeletir, imzalı nüshayı taratıp yükler.
