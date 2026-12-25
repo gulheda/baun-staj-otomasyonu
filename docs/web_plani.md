@@ -32,7 +32,7 @@ EK-1 artık web formuyla doldurulur; sistem PDF üretir, öğrenci imzalı/kaşe
 | W-10 | **K-22:** EK-1 web formu, anlık kural denetimi, şablondan PDF üretimi, imzalı nüsha yükleme | W-03 |
 | W-04 | Komisyon paneli (imza/kaşe/onay tarihi için hoca kontrol listesi dahil): liste ve filtre, PDF ile denetim sonuçları yan yana, onayla / not ile düzeltme iste, geçmiş | W-03 |
 | W-05 | Staj bürosuna toplu gönderim: seçme, birleşik Excel, e-posta (adres ayarlardan); kabul belgesinin geri yüklenmesi | W-04 |
-| W-06 | Staj sonu: defter yükleme, sayfa bazında ret, sicil fişi taraması, onay, "Aktar" (önce Excel indirme) | W-05 |
+| W-06 | Staj sonu: defter yükleme, sayfa bazında ret, sicil fişi geldi işareti (K-25, dosya yok), onay, "Aktar" (önce Excel indirme) | W-05 |
 | W-07 | E-posta bildirimleri: her durum değişiminde | W-03 |
 | W-09 | Soru-cevap botu (RAG, yerel model) | W-01 |
 | W-08 | **En son:** Microsoft (üniversite) hesabıyla giriş ve çevrim içi Excel'e Graph ile "Aktar" (bilgi işlem başvurusu da o zaman yapılır) | K-18 |
