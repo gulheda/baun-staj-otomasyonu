@@ -50,7 +50,7 @@ def _basvuru(ogrenci: Kullanici, durum: Durum) -> Basvuru:
         (Durum.STAJDA, "defter_yukle", Durum.DEFTER_YUKLENDI, "ogrenci", False),
         (Durum.DEFTER_YUKLENDI, "defter_duzeltme_iste", Durum.DEFTER_DUZELTME, "komisyon", True),
         (Durum.DEFTER_DUZELTME, "defteri_yeniden_yukle", Durum.DEFTER_YUKLENDI, "ogrenci", False),
-        (Durum.DEFTER_DUZELTME, "defteri_onayla", Durum.SICIL_YUKLENDI, "komisyon", False),
+        (Durum.DEFTER_YUKLENDI, "defteri_onayla", Durum.SICIL_YUKLENDI, "komisyon", False),
         (Durum.SICIL_YUKLENDI, "tamamla", Durum.TAMAMLANDI, "komisyon", True),
         (Durum.TAMAMLANDI, "aktar", Durum.AKTARILDI, "komisyon", False),
     ],
@@ -85,6 +85,8 @@ def test_gecise_gore_her_aliciya_bir_eposta(
         )
     basvuru = _basvuru(ogrenci, kaynak)
     yapan = request.getfixturevalue(aktor) if isinstance(aktor, str) else aktor
+    if metod == "tamamla":
+        basvuru.sicil_fisini_isaretle(komisyon)
     getattr(basvuru, metod)(yapan)
     basvuru.save(update_fields=["durum"])
     basvuru.save(update_fields=["guncelleme"])

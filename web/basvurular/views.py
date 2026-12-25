@@ -19,6 +19,7 @@ from .denetim import maddeleri_kaydet
 from .forms import (
     BasvuruFormu,
     BelgeFormu,
+    DefterYuklemeFormu,
     Ek1GirisFormu,
     GonderimFormu,
     ItirazFormu,
@@ -209,6 +210,7 @@ def _ayrintiyi_goster(
     gonderim_formu: GonderimFormu | None = None,
     itiraz_formu: ItirazFormu | None = None,
     kabul_formu: KabulBelgesiFormu | None = None,
+    defter_formu: DefterYuklemeFormu | None = None,
     durum_kodu: int = 200,
 ) -> HttpResponse:
     belgeler = basvuru.belgeler.filter(etkin=True)
@@ -216,6 +218,10 @@ def _ayrintiyi_goster(
     son_is = ek1.denetim_isleri.order_by("-pk").first() if ek1 else None
     uretilen = next((b for b in belgeler if b.tur == Belge.Tur.EK1_URETILEN), None)
     imzali = next((b for b in belgeler if b.tur == Belge.Tur.EK1_IMZALI), None)
+    defter = next((b for b in belgeler if b.tur == Belge.Tur.DEFTER), None)
+    sahibi = request.user.pk == basvuru.ogrenci_id and request.user.rol == Kullanici.Rol.OGRENCI
+    defter_duzeltmede = basvuru.durum == Basvuru.Durum.DEFTER_DUZELTME
+    defter_notlari = defter.sayfa_notlari.all() if sahibi and defter_duzeltmede and defter else ()
     uretim = (
         DenetimIsi.objects.filter(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
         .order_by("-pk")
@@ -250,11 +256,12 @@ def _ayrintiyi_goster(
             ),
             "belge_formu": belge_formu or BelgeFormu(model_akisi=basvuru.model_akisi),
             "kabul_formu": kabul_formu if kabul_formu is not None else KabulBelgesiFormu(),
-            "kabul_yuklenebilir": (
-                basvuru.durum == Basvuru.Durum.BUROYA_GONDERILDI
-                and request.user.pk == basvuru.ogrenci_id
-                and request.user.rol == Kullanici.Rol.OGRENCI
+            "kabul_yuklenebilir": sahibi and basvuru.durum == Basvuru.Durum.BUROYA_GONDERILDI,
+            "defter_formu": defter_formu if defter_formu is not None else DefterYuklemeFormu(),
+            "defter_yuklenebilir": sahibi and (
+                defter_duzeltmede or basvuru.durum == Basvuru.Durum.STAJDA
             ),
+            "defter_notlari": defter_notlari,
             "gonderim_formu": gonderim_formu if gonderim_formu is not None else GonderimFormu(),
             "itiraz_hatalari": itiraz_formu.errors if itiraz_formu is not None else None,
             "itiraz_edebilir": basvuru.model_akisi
@@ -282,8 +289,11 @@ def basvuru_ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 @login_required
 @require_POST
 def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
-    if request.POST.get("tur") == Belge.Tur.KABUL_BELGESI:
+    tur = request.POST.get("tur")
+    if tur == Belge.Tur.KABUL_BELGESI:
         return _kabul_belgesi_yukle(request, basvuru_id)
+    if tur == Belge.Tur.DEFTER:
+        return _defter_yukle(request, basvuru_id)
     belge = Belge(yukleyen=request.user)
     with belge_islemi(belge):
         basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
@@ -318,6 +328,28 @@ def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             basvuru.save(update_fields=["durum"])
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, kabul_formu=form, durum_kodu=400)
+
+
+def _defter_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    belge = Belge(yukleyen=request.user, tur=Belge.Tur.DEFTER)
+    with belge_islemi(belge):
+        basvuru = get_object_or_404(
+            _ogrenci_basvurulari(request.user).select_for_update(), pk=basvuru_id
+        )
+        if basvuru.durum == Basvuru.Durum.STAJDA:
+            gecis = basvuru.defter_yukle
+        elif basvuru.durum == Basvuru.Durum.DEFTER_DUZELTME:
+            gecis = basvuru.defteri_yeniden_yukle
+        else:
+            raise PermissionDenied("Bu durumda defter yüklenemez.")
+        form = DefterYuklemeFormu(request.POST, request.FILES)
+        if form.is_valid():
+            belge.basvuru = basvuru
+            belge_kaydet(belge, form.cleaned_data["dosya"])
+            gecis(request.user)
+            basvuru.save(update_fields=["durum"])
+            return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    return _ayrintiyi_goster(request, basvuru, defter_formu=form, durum_kodu=400)
 
 
 @login_required
@@ -397,7 +429,8 @@ def aydinlatma_metni(request: HttpRequest) -> HttpResponse:
 @never_cache
 @require_safe
 def belge_indir(
-    request: HttpRequest, belge_id: int | None = None, paket_id: int | None = None
+    request: HttpRequest, belge_id: int | None = None, paket_id: int | None = None,
+    paket_turu: str = GonderimPaketi.Tur.BURO,
 ) -> FileResponse:
     kullanici = request.user
     if paket_id is not None:
@@ -405,7 +438,7 @@ def belge_indir(
             raise Http404
         if kullanici.rol != Kullanici.Rol.KOMISYON:
             raise Http404
-        paket = get_object_or_404(GonderimPaketi, pk=paket_id)
+        paket = get_object_or_404(GonderimPaketi, pk=paket_id, tur=paket_turu)
         erisim = BelgeErisimKaydi(paket=paket, kullanici=kullanici)
         dosya_alani, ad, content_type = paket.dosya, paket.dosya_adi, XLSX_ICERIK_TURU
     else:

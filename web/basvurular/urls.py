@@ -1,7 +1,8 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import buro, komisyon, views
+from . import aktar, buro, defter, komisyon, views
+from .models import GonderimPaketi
 
 urlpatterns = [
     path("", views.anasayfa, name="anasayfa"),
@@ -20,8 +21,16 @@ urlpatterns = [
         name="itiraz_birak",
     ),
     path("belgeler/<int:belge_id>/indir/", views.belge_indir, name="belge_indir"),
+    path(
+        "belgeler/<int:belge_id>/sayfa/<int:sayfa_no>/", defter.sayfa_resmi, name="defter_sayfa"
+    ),
     path("aydinlatma/", views.aydinlatma_metni, name="aydinlatma_metni"),
     path("komisyon/", komisyon.liste, name="komisyon"),
+    path("komisyon/aktar/", aktar.secim, name="aktar_secim"),
+    path(
+        "komisyon/aktar/<int:paket_id>/indir/", views.belge_indir,
+        {"paket_turu": GonderimPaketi.Tur.AKTARIM}, name="aktar_paket_indir",
+    ),
     path("komisyon/buro/", buro.secim, name="buro_secim"),
     path("komisyon/buro/<int:paket_id>/indir/", views.belge_indir, name="buro_paket_indir"),
     path(
@@ -30,4 +39,5 @@ urlpatterns = [
     path(
         "komisyon/basvuru/<int:basvuru_id>/", komisyon.ayrinti, name="komisyon_basvuru_ayrinti"
     ),
+    path("komisyon/basvuru/<int:basvuru_id>/defter/", defter.incele, name="defter_incele"),
 ]

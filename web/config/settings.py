@@ -95,6 +95,9 @@ LOGIN_URL = "giris"
 LOGIN_REDIRECT_URL = "anasayfa"
 SIMPLE_HISTORY_REVERT_DISABLED = True
 DENETIM_IS_ZAMAN_ASIMI_DAKIKA = int(os.environ.get("DENETIM_IS_ZAMAN_ASIMI_DAKIKA", "15"))
+DEFTER_AZAMI_SAYFA = int(os.environ.get("DEFTER_AZAMI_SAYFA", "200"))
+# Her sayfa için kutu ve not, ayrıca CSRF, belge ve işlem alanları.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = max(1000, 2 * DEFTER_AZAMI_SAYFA + 3)
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")
 BURO_EPOSTA = os.environ.get("BURO_EPOSTA", "").strip()

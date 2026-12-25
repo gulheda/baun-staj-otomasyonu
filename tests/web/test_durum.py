@@ -33,7 +33,7 @@ def _basvuru(ogrenci: Kullanici, durum: Durum = Durum.TASLAK) -> Basvuru:
         (Durum.STAJDA, "defter_yukle", Durum.DEFTER_YUKLENDI, "ogrenci"),
         (Durum.DEFTER_YUKLENDI, "defter_duzeltme_iste", Durum.DEFTER_DUZELTME, "komisyon"),
         (Durum.DEFTER_DUZELTME, "defteri_yeniden_yukle", Durum.DEFTER_YUKLENDI, "ogrenci"),
-        (Durum.DEFTER_DUZELTME, "defteri_onayla", Durum.SICIL_YUKLENDI, "komisyon"),
+        (Durum.DEFTER_YUKLENDI, "defteri_onayla", Durum.SICIL_YUKLENDI, "komisyon"),
         (Durum.SICIL_YUKLENDI, "tamamla", Durum.TAMAMLANDI, "komisyon"),
         (Durum.TAMAMLANDI, "aktar", Durum.AKTARILDI, "komisyon"),
     ],
@@ -48,6 +48,8 @@ def test_gecerli_gecisler_aktor_ve_gecmisle_kaydedilir(
 ) -> None:
     yapan = request.getfixturevalue(aktor) if isinstance(aktor, str) else aktor
     basvuru = _basvuru(ogrenci, kaynak)
+    if metod == "tamamla":
+        basvuru.sicil_fisini_isaretle(yapan)
     gecis = getattr(basvuru, metod)
 
     assert has_transition_perm(gecis, yapan)
@@ -56,7 +58,7 @@ def test_gecerli_gecisler_aktor_ve_gecmisle_kaydedilir(
     basvuru.refresh_from_db()
 
     assert basvuru.durum == hedef
-    yeni, eski = basvuru.history.all()
+    yeni, eski = basvuru.history.all()[:2]
     degisim = yeni.diff_against(eski).changes[0]
     assert (degisim.field, degisim.old, degisim.new) == ("durum", kaynak, hedef)
     gerekce = f"{kaynak} → {hedef}"
@@ -76,6 +78,8 @@ def test_gecerli_gecisler_aktor_ve_gecmisle_kaydedilir(
         (Durum.TASLAK, "onayla"),
         (Durum.INCELEMEDE, "buroya_gonder"),
         (Durum.AKTARILDI, "duzeltme_iste"),
+        (Durum.DEFTER_DUZELTME, "defteri_onayla"),
+        (Durum.SICIL_YUKLENDI, "tamamla"),
     ],
 )
 def test_gecersiz_gecisler_reddedilir(
@@ -118,13 +122,16 @@ def test_gecis_yetkisi_dogrudan_cagrida_da_denetlenir(
     else:
         yapan = request.getfixturevalue(aktor) if isinstance(aktor, str) else aktor
     basvuru = _basvuru(ogrenci, kaynak)
+    if metod == "tamamla":
+        basvuru.sicil_fisini_isaretle(request.getfixturevalue("komisyon"))
+    gecmis_sayisi = basvuru.history.count()
     gecis = getattr(basvuru, metod)
 
     assert not has_transition_perm(gecis, yapan)
     with pytest.raises(PermissionDenied):
         gecis(yapan)
     assert basvuru.durum == kaynak
-    assert basvuru.history.count() == 1
+    assert basvuru.history.count() == gecmis_sayisi
 
 
 def test_eski_durum_uzerine_yazilamaz(ogrenci: Kullanici, komisyon: Kullanici) -> None:

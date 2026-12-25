@@ -3,13 +3,17 @@ from pathlib import Path
 
 import yaml
 from django import forms
+from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
+from django.forms.boundfield import BoundWidget
 from django.utils import timezone
+from pypdfium2 import PdfiumError
 
 from staj_denetim.sonuc import Karar, KuralSonucu
 
+from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
-from .models import Basvuru, Belge, Ek1Formu, HocaKontrolu
+from .models import Basvuru, Belge, Ek1Formu, GonderimPaketi, HocaKontrolu
 
 _PDF = (".pdf", b"%PDF-", 10)
 _DOSYA_KURALLARI = {
@@ -18,6 +22,7 @@ _DOSYA_KURALLARI = {
     Belge.Tur.EK1_EXCEL: (".xlsx", b"PK", 5),
     Belge.Tur.EK2_PDF: _PDF,
     Belge.Tur.KABUL_BELGESI: _PDF,
+    Belge.Tur.DEFTER: _PDF,
 }
 
 
@@ -141,6 +146,57 @@ class KabulBelgesiFormu(forms.Form):
         return _dosya_denetle(Belge.Tur.KABUL_BELGESI, self.cleaned_data["dosya"])
 
 
+class DefterYuklemeFormu(forms.Form):
+    dosya = forms.FileField(
+        label="Staj defteri (PDF)",
+        max_length=255,
+        widget=forms.ClearableFileInput(attrs={"accept": ".pdf,application/pdf"}),
+    )
+
+    def clean_dosya(self) -> UploadedFile:
+        dosya = _dosya_denetle(Belge.Tur.DEFTER, self.cleaned_data["dosya"])
+        try:
+            sayfa_sayisi = pdf_sayfa_sayisi(dosya.read())
+        except PdfiumError as hata:
+            raise forms.ValidationError("Staj defteri PDF'i açılamadı.") from hata
+        finally:
+            dosya.seek(0)
+        if not sayfa_sayisi:
+            raise forms.ValidationError("Staj defteri PDF'i en az bir sayfa içermelidir.")
+        if sayfa_sayisi > settings.DEFTER_AZAMI_SAYFA:
+            raise forms.ValidationError(
+                f"Staj defteri PDF'i en fazla {settings.DEFTER_AZAMI_SAYFA} sayfa olabilir."
+            )
+        return dosya
+
+
+class DefterDuzeltmeFormu(forms.Form):
+    sayfalar = forms.TypedMultipleChoiceField(
+        coerce=int,
+        widget=forms.CheckboxSelectMultiple,
+        error_messages={
+            "required": "Düzeltme için en az bir sayfa işaretleyin.",
+            "invalid_choice": "Yalnız defterde bulunan sayfaları işaretleyebilirsiniz.",
+        },
+    )
+
+    def __init__(self, *args: object, sayfa_sayisi: int, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["sayfalar"].choices = [
+            (no, "Düzeltme gerekli") for no in range(1, sayfa_sayisi + 1)
+        ]
+        for no in range(1, sayfa_sayisi + 1):
+            self.fields[f"not_{no}"] = forms.CharField(
+                label=f"{no}. sayfa notu", required=False, widget=forms.Textarea(attrs={"rows": 3})
+            )
+
+    def sayfa_alanlari(self) -> list[tuple[int, BoundWidget, forms.BoundField]]:
+        return [
+            (no, kutu, self[f"not_{no}"])
+            for no, kutu in enumerate(self["sayfalar"], start=1)
+        ]
+
+
 class BuroFiltreFormu(forms.Form):
     staj_turu = forms.ChoiceField(
         label="Staj türü", choices=(("", "Tümü"), *Basvuru.StajTuru.choices), required=False
@@ -158,6 +214,26 @@ class BuroSecimFormu(forms.Form):
         error_messages={
             "required": "En az bir başvuru seçin.",
             "invalid_choice": "Seçilen başvuruların hepsi onaylanmış olmalıdır.",
+        },
+    )
+
+
+class AktarimSecimFormu(forms.Form):
+    basvurular = forms.ModelMultipleChoiceField(
+        queryset=Basvuru.objects.none(),
+        error_messages={
+            "required": "En az bir başvuru seçin.",
+            "invalid_choice": "Seçilen başvuruların hepsi tamamlanmış olmalıdır.",
+        },
+    )
+
+
+class AktarimPaketiFormu(forms.Form):
+    paket = forms.ModelChoiceField(
+        queryset=GonderimPaketi.objects.filter(tur=GonderimPaketi.Tur.AKTARIM),
+        error_messages={
+            "required": "Bir aktarım paketi seçin.",
+            "invalid_choice": "Geçerli bir aktarım paketi seçin.",
         },
     )
 
