@@ -77,3 +77,5 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - Staj bürosunun e-posta adresi şimdilik boş; yönetici ayarlardan girer. Adres yoksa gönderim yapılmaz, Excel yalnız indirilir.
 - Büroya giden Excel form bilgilerinden standart bir listeyle üretilir (büro başka bir biçim isterse sonra uyarlanır).
 - Kabul belgesini öğrenci yükler; "staja başladı" staj başlangıç tarihinde sistem tarafından işaretlenir; "tamamlandı" ve "aktarıldı" adımlarını komisyon üyesi (hoca) yapar.
+
+**K-24 (24.12.2026) Büro Excel'inde T.C. no.** Kullanıcı öneriyi kabul etti: büroya giden birleşik Excel'de T.C. kimlik no bulunur (SGK girişi için gerekli). Sistem bu Excel'i e-postayla yalnız izin verilen üniversite alan adındaki (ayar: `BURO_IZINLI_ALAN_ADI`, varsayılan `balikesir.edu.tr`) bir adrese gönderir; başka adrese gönderim reddedilir. Dosya komisyon tarafından ayrıca indirilebilir; her indirme erişim kaydına yazılır.
