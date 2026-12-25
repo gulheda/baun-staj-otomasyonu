@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -7,6 +7,7 @@ from basvurular.models import Basvuru, Ek1Formu, Kullanici
 from basvurular.templatetags.arayuz import adimlar, is_gunu
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 UYGULAMA = Path(__file__).resolve().parents[2] / "web" / "basvurular"
 SABLONLAR = UYGULAMA / "templates" / "basvurular"
@@ -222,3 +223,210 @@ def test_is_gunu_cumartesi_ve_tatil_sayilmaz() -> None:
     # 03.08–28.08.2026: dört hafta, hafta içi 20 gün (cumartesi sayılmaz, K-07).
     assert is_gunu(date(2026, 8, 3), date(2026, 8, 28)) == 20
     assert is_gunu(None, date(2026, 8, 28)) == "—"
+
+
+# ── W-13: staj takvimi, yol çizgisi, hareket kuralları ──
+
+
+def _stajyer(
+    ogrenci: Kullanici, durum: str, ilk: date | None, son: date | None, firma: str = "Ege Veri"
+) -> Basvuru:
+    return Basvuru.objects.create(
+        ogrenci=ogrenci,
+        staj_turu=Basvuru.StajTuru.ZORUNLU_1,
+        durum=durum,
+        firma_adi=firma,
+        baslangic_tarihi=ilk,
+        bitis_tarihi=son,
+    )
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_yalniz_tarihli_ve_ilgili_durumlar(ogrenci: Kullanici) -> None:
+    from basvurular.komisyon import staj_takvimi
+
+    D = Basvuru.Durum
+    stajda = _stajyer(ogrenci, D.STAJDA, date(2026, 7, 1), date(2026, 7, 31))
+    onayli = _stajyer(ogrenci, D.ONAYLANDI, date(2026, 8, 3), date(2026, 8, 28), "Ada Oyun")
+    buro = _stajyer(ogrenci, D.BUROYA_GONDERILDI, date(2026, 9, 1), date(2026, 9, 30))
+    _stajyer(ogrenci, D.STAJDA, None, None)  # tarihsiz: hata vermez, görünmez
+    _stajyer(ogrenci, D.INCELEMEDE, date(2026, 7, 1), date(2026, 7, 31))
+    _stajyer(ogrenci, D.TAMAMLANDI, date(2026, 7, 1), date(2026, 7, 31))
+
+    takvim = staj_takvimi(date(2026, 7, 16))
+    assert [s["basvuru"] for s in takvim["satirlar"]] == [stajda, onayli, buro]
+    assert (takvim["toplam"], takvim["fazla"]) == (3, 0)
+    assert [a["ad"] for a in takvim["aylar"]] == ["Temmuz", "Ağustos", "Eylül"]
+    ilk = takvim["satirlar"][0]
+    # 1 Tem–30 Eyl = 92 gün; temmuz 31 gün; 16 Tem'de 31 günün 15'i geçti.
+    assert (ilk["x"], ilk["genislik"]) == ("0.000", f"{31 / 92 * 100:.3f}")
+    assert ilk["gecen"] == f"{15 / 31 * 100:.3f}"
+    assert takvim["satirlar"][1]["gecen"] == "0.000"
+    assert takvim["bugun"]["etiket"] == "Bugün · 16 Tem"
+    # Kayıtlar pencerede ama bugün eksenin dışında: bugün çizgisi yok.
+    assert staj_takvimi(date(2026, 11, 15))["bugun"] is None
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_ek1_tarihini_tercih_eder(ek1_basvurusu: Basvuru) -> None:
+    from basvurular.komisyon import staj_takvimi
+
+    # Başvurudaki tarih farklı: EK-1'deki tarih kazanır.
+    Basvuru.objects.filter(pk=ek1_basvurusu.pk).update(
+        durum=Basvuru.Durum.STAJDA,
+        baslangic_tarihi=date(2026, 9, 7),
+        bitis_tarihi=date(2026, 10, 2),
+        firma_adi="Başka Firma",
+    )
+    satir = staj_takvimi(date(2026, 8, 10))["satirlar"][0]
+    assert (satir["ilk"], satir["son"], satir["ad"], satir["firma"]) == (
+        date(2026, 8, 3), date(2026, 8, 28), "Ayşe Yılmaz", "Kuzey Yazılım"
+    )
+    # EK-1 tarihi yoksa başvurudaki tarihe düşülür.
+    Ek1Formu.objects.filter(basvuru=ek1_basvurusu).update(baslangic=None, bitis=None)
+    satir = staj_takvimi(date(2026, 8, 10))["satirlar"][0]
+    assert (satir["ilk"], satir["son"]) == (date(2026, 9, 7), date(2026, 10, 2))
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_on_iki_sinir_ve_fazlasi(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    bugun = timezone.localdate()
+    for gun in range(15):
+        ilk = bugun + timedelta(days=gun)
+        _stajyer(ogrenci, Basvuru.Durum.STAJDA, ilk, ilk + timedelta(days=30))
+    client.force_login(komisyon)
+    yanit = client.get(reverse("komisyon"))
+    takvim = yanit.context["takvim"]
+    assert (len(takvim["satirlar"]), takvim["toplam"], takvim["fazla"]) == (12, 15, 3)
+    sayfa = yanit.content.decode()
+    assert sayfa.count('class="t-satir"') == 12
+    assert "+3 başvuru daha" in sayfa
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_bos_durum(client: Client, komisyon: Kullanici) -> None:
+    client.force_login(komisyon)
+    sayfa = client.get(reverse("komisyon")).content.decode()
+    assert 'class="takvim-bos"' in sayfa and "t-satir" not in sayfa
+
+
+@pytest.mark.parametrize(
+    ("durum", "simdi", "oran", "sorun"),
+    [
+        (Basvuru.Durum.TASLAK, 0, 0, False),
+        (Basvuru.Durum.DUZELTME_BEKLIYOR, 1, 14, True),
+        (Basvuru.Durum.INCELEMEDE, 1, 14, False),
+        (Basvuru.Durum.ONAYLANDI, 3, 43, False),
+        (Basvuru.Durum.STAJDA, 4, 57, False),
+        (Basvuru.Durum.DEFTER_DUZELTME, 5, 71, True),
+        (Basvuru.Durum.SICIL_YUKLENDI, 6, 86, False),
+        (Basvuru.Durum.TAMAMLANDI, None, 100, False),
+    ],
+)
+def test_yol_cizgisi_dogru_adim_ve_oran(
+    durum: str, simdi: int | None, oran: int, sorun: bool
+) -> None:
+    sonuc = adimlar(Basvuru(durum=durum))
+    haller = [a["hal"] for a in sonuc["liste"]]
+    assert (haller.index("simdi") if "simdi" in haller else None) == simdi
+    assert (sonuc["oran"], sonuc["sorun"]) == (oran, sorun)
+    assert bool(sonuc["metin"]) == (simdi is not None)
+
+
+@pytest.mark.django_db
+def test_ogrenci_ayrintisinda_ve_listede_yol_cizgisi(
+    client: Client, ogrenci: Kullanici, ek1_basvurusu: Basvuru
+) -> None:
+    client.force_login(ogrenci)
+    sayfa = client.get(reverse("basvuru_ayrinti", args=[ek1_basvurusu.pk])).content.decode()
+    yol = re.search(r'<ol class="yol.*?</ol>', sayfa, re.S).group(0)
+    assert yol.count('class="yol-adim bitti"') == 1
+    simdiki = r'yol-adim simdi" aria-current="step">.*?Komisyon incelemesi.*?yol-simdi'
+    assert re.search(simdiki, yol, re.S)
+    liste = client.get(reverse("basvurularim")).content.decode()
+    assert 'class="yol' in liste and "basvuru-karti-ana" in liste
+
+
+def _css() -> str:
+    return re.sub(r"/\*.*?\*/", "", (STATIK / "site.css").read_text(encoding="utf-8"), flags=re.S)
+
+
+def test_hareket_kurallari_statik_tarama() -> None:
+    css = _css()
+    assert "@view-transition" in css and "prefers-reduced-motion: reduce" in css
+    assert "infinite" not in css
+    assert "infinite" not in (STATIK / "hareket.js").read_text(encoding="utf-8")
+    yasak = re.compile(
+        r"(?<![\w-])(width|height|top|left|right|bottom|margin[\w-]*|inset)(?![\w-])"
+    )
+    for blok in re.findall(r"@keyframes[^{]+\{((?:[^{}]*\{[^}]*\})*)\s*\}", css):
+        ozellikler = re.findall(r"([\w-]+)\s*:", blok)
+        assert not any(yasak.fullmatch(o) for o in ozellikler), blok
+    for deger in re.findall(r"transition(?:-property)?\s*:\s*([^;}]+)", css):
+        assert not yasak.search(deger), deger
+    assert "cubic-bezier(0.22, 1, 0.36, 1)" in css
+    assert not re.search(r"cubic-bezier\((?!0\.22, 1, 0\.36, 1\))", css)
+
+
+def test_acilis_hareketleri_yalniz_js_sinifi_altinda() -> None:
+    # JS yoksa .acilis sınıfı eklenmez: hiçbir açılış animasyonu çalışmaz, sayfa son durumda.
+    govde = re.sub(r"@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*\s*\}", "", _css())
+    for secici, kurallar in re.findall(r"([^{}]+)\{([^{}]*)\}", govde):
+        if re.search(r"(?<![\w-])animation(-name)?\s*:", kurallar) and "none" not in kurallar:
+            for parca in secici.split(","):
+                # .acilis: ilk yükleme açılışı; .js: yalnız JS'in eklediği tik çizimi.
+                assert parca.strip().startswith(("::view-transition", ".acilis", ".js ")), parca
+
+
+@pytest.mark.django_db
+def test_js_kapaliyken_rakam_ve_cubuklar_son_durumda(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    ay_basi = timezone.localdate().replace(day=1)
+    ay_sonu = (ay_basi + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+    for _ in range(3):
+        _stajyer(ogrenci, Basvuru.Durum.STAJDA, ay_basi, ay_sonu)
+    _stajyer(ogrenci, Basvuru.Durum.INCELEMEDE, None, None)
+    client.force_login(komisyon)
+    sayfa = client.get(reverse("komisyon")).content.decode()
+    assert '<span class="ozet-sayi" data-say>3</span>' in sayfa
+    assert 'class="ozet-pay-dolu" width="75.0%"' in sayfa
+    assert 'class="ozet-pay-dolu" width="25.0%"' in sayfa
+    assert re.search(r'class="t-cubuk" x="0\.000%" y="32" width="100\.000%"', sayfa)
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_uc_ve_eski_tarihleri_cokmeden_disarida_birakir(ogrenci: Kullanici) -> None:
+    from basvurular.komisyon import staj_takvimi
+
+    D = Basvuru.Durum
+    gecerli = _stajyer(ogrenci, D.STAJDA, date(2026, 12, 1), date(2027, 1, 15))
+    _stajyer(ogrenci, D.STAJDA, date(2026, 12, 1), date(9999, 12, 31))  # yazım hatası
+    _stajyer(ogrenci, D.ONAYLANDI, date(2206, 7, 1), date(2206, 7, 31))  # yazım hatası
+    _stajyer(ogrenci, D.STAJDA, date(26, 7, 1), date(2026, 12, 1))  # 0026
+    _stajyer(ogrenci, D.STAJDA, date(2026, 7, 1), date(2026, 10, 25))  # 61 gün önce bitti
+    _stajyer(ogrenci, D.ONAYLANDI, date(2027, 12, 26), date(2028, 1, 20))  # 365 günden sonra
+    sinirda = _stajyer(ogrenci, D.STAJDA, date(2026, 9, 1), date(2026, 10, 26))  # tam 60 gün
+    takvim = staj_takvimi(date(2026, 12, 25))
+    assert [s["basvuru"] for s in takvim["satirlar"]] == [sinirda, gecerli]
+    assert takvim["toplam"] == 2
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_baslangica_gore_sirali_ve_yil_asan_eksen(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from basvurular.komisyon import staj_takvimi
+
+    D = Basvuru.Durum
+    gec = _stajyer(ogrenci, D.ONAYLANDI, date(2027, 2, 1), date(2027, 3, 5))
+    erken = _stajyer(ogrenci, D.STAJDA, date(2026, 11, 23), date(2027, 1, 1))
+    takvim = staj_takvimi(date(2026, 12, 25))
+    assert [s["basvuru"] for s in takvim["satirlar"]] == [erken, gec]
+    assert takvim["aralik"] == "Kasım 2026 – Mart 2027"
+    monkeypatch.setattr("basvurular.komisyon.timezone.localdate", lambda: date(2026, 12, 25))
+    client.force_login(komisyon)
+    sayfa = client.get(reverse("komisyon")).content.decode()
+    assert "Kasım 2026 – Mart 2027 · 2 başvuru" in sayfa

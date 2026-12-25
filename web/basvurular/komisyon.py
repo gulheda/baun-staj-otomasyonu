@@ -1,3 +1,6 @@
+from calendar import monthrange
+from datetime import date, timedelta
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -6,6 +9,7 @@ from django.db.models.functions import Coalesce, Concat
 from django.forms import model_to_dict
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
@@ -22,6 +26,20 @@ _OZET_DURUMLARI = (
     Basvuru.Durum.STAJDA,
     Basvuru.Durum.DEFTER_YUKLENDI,
     Basvuru.Durum.TAMAMLANDI,
+)
+_TAKVIM_DURUMLARI = (
+    Basvuru.Durum.ONAYLANDI,
+    Basvuru.Durum.BUROYA_GONDERILDI,
+    Basvuru.Durum.KABUL_BELGESI_YUKLENDI,
+    Basvuru.Durum.STAJDA,
+)
+TAKVIM_SINIRI = 12
+# Görünüm kararı (kural değil): yakın geçmişte bitmiş ve bir yıl içinde başlayacak stajlar.
+TAKVIM_GECMIS = timedelta(days=60)
+TAKVIM_GELECEK = timedelta(days=365)
+_AYLAR = (
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
 )
 
 
@@ -79,7 +97,12 @@ def liste(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "basvurular/komisyon_liste.html",
-        {"filtre": filtre, "basvurular": basvurular, "ozet": _durum_ozeti(filtre)},
+        {
+            "filtre": filtre,
+            "basvurular": basvurular,
+            "ozet": _durum_ozeti(filtre),
+            "takvim": staj_takvimi(timezone.localdate()),
+        },
     )
 
 
@@ -91,15 +114,96 @@ def _durum_ozeti(filtre: KomisyonFiltreFormu) -> list[dict[str, object]]:
         .annotate(sayi=Count("pk"))
     )
     secili = filtre.data.get("durum")
+    toplam = sum(sayilar.values())
     return [
         {
             "durum": durum,
             "etiket": durum.label,
             "sayi": sayilar.get(durum, 0),
             "secili": secili == durum,
+            # SVG öznitelikleri için noktalı yüzde (yerel biçim virgül basar).
+            "pay": f"{sayilar.get(durum, 0) / toplam * 100:.1f}" if toplam else "0",
         }
         for durum in _OZET_DURUMLARI
     ]
+
+
+def _yuzde(deger: float) -> str:
+    return f"{max(0.0, min(deger, 1.0)) * 100:.3f}"
+
+
+def _aralik(bas: date, bitis: date) -> str:
+    ilk, son = _AYLAR[bas.month - 1], _AYLAR[bitis.month - 1]
+    if bas.year != bitis.year:
+        return f"{ilk} {bas.year} – {son} {bitis.year}"
+    return f"{ilk} – {son} {bitis.year}" if ilk != son else f"{son} {bitis.year}"
+
+
+def staj_takvimi(bugun: date) -> dict[str, object]:
+    """Liste üstündeki Gantt: tarihli, onaylanmış ve stajdaki başvurular; en çok 12 satır."""
+    kayitlar = (
+        Basvuru.objects.filter(durum__in=_TAKVIM_DURUMLARI)
+        .annotate(
+            ilk=Coalesce("ek1_formu__baslangic", "baslangic_tarihi"),
+            son=Coalesce("ek1_formu__bitis", "bitis_tarihi"),
+        )
+        .filter(ilk__isnull=False, son__gte=F("ilk"))
+        .filter(
+            son__gte=bugun - TAKVIM_GECMIS,
+            ilk__lte=bugun + TAKVIM_GELECEK,
+            # Yazım hatalı uç yıllar (ör. 0026, 9999) ekseni bozmasın, ay sayacı taşmasın.
+            ilk__gte=bugun - 2 * TAKVIM_GELECEK,
+            son__lte=bugun + 2 * TAKVIM_GELECEK,
+        )
+        .select_related("ogrenci", "ek1_formu")
+        .defer("ek1_formu__tc_kimlik")
+        .order_by("ilk", "son", "pk")
+    )
+    toplam = kayitlar.count()
+    secilen = list(kayitlar[:TAKVIM_SINIRI])
+    if not secilen:
+        return {"satirlar": [], "toplam": 0, "fazla": 0}
+    bas = min(k.ilk for k in secilen).replace(day=1)
+    en_son = max(k.son for k in secilen)
+    bitis = en_son.replace(day=monthrange(en_son.year, en_son.month)[1])
+    gun = (bitis - bas).days + 1
+
+    aylar, ay = [], bas
+    while ay <= bitis:
+        aylar.append({"ad": _AYLAR[ay.month - 1], "x": _yuzde((ay - bas).days / gun)})
+        ay = date(ay.year + ay.month // 12, ay.month % 12 + 1, 1)
+
+    satirlar = []
+    for sira, k in enumerate(secilen):
+        ek1 = getattr(k, "ek1_formu", None)
+        sure = (k.son - k.ilk).days + 1
+        satirlar.append({
+            "basvuru": k,
+            "ad": (ek1 and ek1.ad_soyad) or k.ogrenci.get_full_name() or "—",
+            "firma": (ek1 and ek1.firma_adi) or k.firma_adi or "—",
+            "ilk": k.ilk,
+            "son": k.son,
+            "x": _yuzde((k.ilk - bas).days / gun),
+            "genislik": _yuzde(sure / gun),
+            "gecen": _yuzde((bugun - k.ilk).days / sure),
+            "y": 24 + sira * 36,
+        })
+    bugun_icinde = bas <= bugun <= bitis
+    bugun_x = (bugun - bas).days / gun + 0.5 / gun
+    return {
+        "satirlar": satirlar,
+        "toplam": toplam,
+        "fazla": toplam - len(secilen),
+        "aylar": aylar,
+        "aralik": _aralik(bas, bitis),
+        "yukseklik": 24 + len(satirlar) * 36 + 24,
+        "izgara_alt": 24 + len(satirlar) * 36,
+        "bugun": {
+            "x": _yuzde(bugun_x),
+            "etiket": f"Bugün · {bugun.day} {_AYLAR[bugun.month - 1][:3]}",
+            "sona_yakin": bugun_x > 0.78,
+        } if bugun_icinde else None,
+    }
 
 
 def _madde_kararlarini_kaydet(kontrol: HocaKontrolu, sonuc: DenetimSonucu | None) -> None:

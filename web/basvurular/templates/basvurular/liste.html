@@ -13,7 +13,7 @@
   <ul class="basvuru-kartlari">
     {% for basvuru in basvurular %}
       {% adimlar basvuru as ilerleme %}
-      <li class="basvuru-karti kart">
+      <li class="basvuru-karti kart{% if forloop.first %} basvuru-karti-ana{% endif %}">
         <span class="evrak-no">{{ basvuru.evrak_no }}</span>
         <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">{{ basvuru }}</a>
         <p class="kart-alt">{{ basvuru.firma_adi|default:"Firma henüz yazılmadı" }} · Oluşturma <span class="sayi">{{ basvuru.olusturma|date:"d.m.Y" }}</span></p>
@@ -21,7 +21,7 @@
           <span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span>
           <span class="ikincil"><span class="sayi">{{ ilerleme.biten }}/{{ ilerleme.toplam }}</span> adım</span>
         </div>
-        <div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>
+        {% if forloop.first %}{% include "basvurular/_yol.html" %}{% else %}<div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>{% endif %}
       </li>
     {% empty %}
       <li class="bos kart">

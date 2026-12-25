@@ -19,10 +19,13 @@
     {% for oge in ozet %}
       <a class="ozet-oge" href="?durum={{ oge.durum }}"{% if oge.secili %} aria-current="true"{% endif %}>
         <span class="ozet-etiket"><i class="nokta" data-durum="{{ oge.durum }}"></i>{{ oge.etiket }}</span>
-        <span class="ozet-sayi">{{ oge.sayi }}</span>
+        <span class="ozet-sayi" data-say>{{ oge.sayi }}</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="{{ oge.pay }}%" height="2" rx="1"/></svg>
       </a>
     {% endfor %}
   </nav>
+
+  {% include "basvurular/_takvim.html" %}
 
   <section class="kart tablo-karti">
     <div class="kart-baslik">
@@ -51,7 +54,7 @@
         {% for basvuru in basvurular %}
           <tr>
             <th scope="row"><a class="evrak" href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}" aria-label="Başvuru {{ basvuru.pk }}, evrak {{ basvuru.evrak_no }}">{{ basvuru.evrak_no }}</a></th>
-            <td data-etiket="Öğrenci" class="vurgulu">{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}<span class="alt-mono">{{ basvuru.ek1_formu.ogrenci_no|default:basvuru.ogrenci.ogrenci_no }}</span></td>
+            <td data-etiket="Öğrenci" class="vurgulu"><span class="vt-ad">{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</span><span class="alt-mono">{{ basvuru.ek1_formu.ogrenci_no|default:basvuru.ogrenci.ogrenci_no }}</span></td>
             <td data-etiket="Staj türü">{{ basvuru.get_staj_turu_display }}</td>
             <td data-etiket="Firma">{{ basvuru.ek1_formu.firma_adi|default:basvuru.firma_adi|default:"—" }}</td>
             <td data-etiket="Staj tarihleri" class="sayi">{% with ilk=basvuru.ek1_formu.baslangic|default:basvuru.baslangic_tarihi son=basvuru.ek1_formu.bitis|default:basvuru.bitis_tarihi %}{% if ilk %}{{ ilk|date:"d.m" }} – {{ son|date:"d.m.Y" }}{% else %}—{% endif %}{% endwith %}</td>
