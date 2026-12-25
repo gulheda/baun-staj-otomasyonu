@@ -83,3 +83,5 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 **K-25 (25.12.2026) Sicil fişi sitede yer almaz.** Kullanıcı kararı: sicil fişi sisteme yüklenmez, kâğıt olarak bölümde kalır. Hoca, fiş eline geçince başvuruda "Sicil fişi geldi" diye işaretler; sistem yalnız bu işareti, işaretleyeni ve tarihini tutar. Öğrenci ve sistem fişin içeriğini görmez.
 
 **K-26 (25.12.2026) W-08 ertelendi; tanıtım girişi.** Kullanıcı kararı: Microsoft girişi (W-08) şimdilik yapılmaz. Sistem hocaya tanıtılırken öğrenci, şifresiz olarak yalnız öğrenci numarasıyla girer (hesap yoksa oluşturulur). Bu giriş yalnız `DEMO_GIRIS=1` ayarıyla açılır, varsayılan kapalıdır. Hoca/komisyon e-posta ve şifreyle girmeye devam eder. Hoca beğenirse W-08 sonra yapılır.
+
+**K-27 (25.12.2026) Soru-cevap botu bekletiliyor.** Kullanıcı kararı: hoca kendi yaptığı botu verecek, sistemde o geliştirilecek. W-09'daki bot (FTS5 arama, isteğe bağlı yerel model) şimdilik olduğu gibi kalır; yerel model kurulmaz, bot yalnız ilgili belge bölümlerini gösterir. Hocanın botu gelince entegrasyon için yeni görev açılır.

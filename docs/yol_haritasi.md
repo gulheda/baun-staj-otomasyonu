@@ -41,6 +41,6 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-05 | Staj bürosuna toplu gönderim | codex | W-04 | ✅ |
 | W-06 | Staj sonu: defter, sicil fişi işareti (K-25), Aktar | codex | W-05 | ✅ |
 | W-07 | E-posta bildirimleri | codex | W-04 | ✅ |
-| W-09 | Soru-cevap botu (yerel model) | codex | W-01 | ✅ |
+| W-09 | Soru-cevap botu (yerel model) | codex | W-01 | ✅ (bekletiliyor, K-27) |
 | W-11 | Tanıtım: öğrenci numarasıyla giriş (K-26) | claude-sonnet | W-01 | ✅ |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
