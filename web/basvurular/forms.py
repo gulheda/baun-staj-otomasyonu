@@ -3,6 +3,7 @@ from pathlib import Path
 
 import yaml
 from django import forms
+from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 from django.forms.boundfield import BoundWidget
 from django.utils import timezone
@@ -12,7 +13,7 @@ from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
-from .models import Basvuru, Belge, Ek1Formu, HocaKontrolu
+from .models import Basvuru, Belge, Ek1Formu, GonderimPaketi, HocaKontrolu
 
 _PDF = (".pdf", b"%PDF-", 10)
 _DOSYA_KURALLARI = {
@@ -155,12 +156,17 @@ class DefterYuklemeFormu(forms.Form):
     def clean_dosya(self) -> UploadedFile:
         dosya = _dosya_denetle(Belge.Tur.DEFTER, self.cleaned_data["dosya"])
         try:
-            if not pdf_sayfa_sayisi(dosya.read()):
-                raise forms.ValidationError("Staj defteri PDF'i en az bir sayfa içermelidir.")
+            sayfa_sayisi = pdf_sayfa_sayisi(dosya.read())
         except PdfiumError as hata:
             raise forms.ValidationError("Staj defteri PDF'i açılamadı.") from hata
         finally:
             dosya.seek(0)
+        if not sayfa_sayisi:
+            raise forms.ValidationError("Staj defteri PDF'i en az bir sayfa içermelidir.")
+        if sayfa_sayisi > settings.DEFTER_AZAMI_SAYFA:
+            raise forms.ValidationError(
+                f"Staj defteri PDF'i en fazla {settings.DEFTER_AZAMI_SAYFA} sayfa olabilir."
+            )
         return dosya
 
 
@@ -218,6 +224,16 @@ class AktarimSecimFormu(forms.Form):
         error_messages={
             "required": "En az bir başvuru seçin.",
             "invalid_choice": "Seçilen başvuruların hepsi tamamlanmış olmalıdır.",
+        },
+    )
+
+
+class AktarimPaketiFormu(forms.Form):
+    paket = forms.ModelChoiceField(
+        queryset=GonderimPaketi.objects.filter(tur=GonderimPaketi.Tur.AKTARIM),
+        error_messages={
+            "required": "Bir aktarım paketi seçin.",
+            "invalid_choice": "Geçerli bir aktarım paketi seçin.",
         },
     )
 

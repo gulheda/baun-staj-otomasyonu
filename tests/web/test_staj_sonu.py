@@ -92,6 +92,7 @@ def test_defter_yukleme_sahibe_acik(client: Client, ogrenci: Kullanici) -> None:
     ("defter.pdf", b"%PDF-1.4\n", "PDF'i açılamadı"),
     ("defter.pdf", _pdf(0), "PDF'i açılamadı"),
     ("defter.pdf", b"%PDF-" + b" " * (10 * 1024 * 1024), "10 MB olabilir"),
+    ("defter.pdf", _pdf(201), "en fazla 200 sayfa olabilir"),
 ])
 def test_defter_yukleme_pdf_kontrolleri(
     client: Client, ogrenci: Kullanici, dosya_adi: str, icerik: bytes, mesaj: str
@@ -106,6 +107,46 @@ def test_defter_yukleme_pdf_kontrolleri(
     assert not basvuru.belgeler.exists()
     basvuru.refresh_from_db()
     assert basvuru.durum == Durum.STAJDA
+
+
+def test_defter_sayfa_siniri_ayarlanabilir(client: Client, ogrenci: Kullanici, settings) -> None:
+    settings.DEFTER_AZAMI_SAYFA = 2
+    basvuru = _basvuru(ogrenci)
+    client.force_login(ogrenci)
+    yanit = client.post(reverse("belge_yukle", args=[basvuru.pk]), {
+        "tur": Belge.Tur.DEFTER, "dosya": SimpleUploadedFile("defter.pdf", _pdf(3)),
+    })
+    assert yanit.status_code == 400
+    assert "en fazla 2 sayfa olabilir" in yanit.text
+    assert not basvuru.belgeler.exists()
+
+
+def test_200_sayfalik_defterin_tum_inceleme_alanlari_gonderilebilir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    basvuru = _basvuru(ogrenci)
+    client.force_login(ogrenci)
+    belge = _yukle(client, basvuru, 200)
+    inceleme = reverse("defter_incele", args=[basvuru.pk])
+    hoca = Client(enforce_csrf_checks=True)
+    hoca.force_login(komisyon)
+    sayfa = hoca.get(inceleme)
+    assert sayfa.status_code == 200
+    assert list(sayfa.context["form"].fields)[-1] == "not_200"
+
+    sayfalar = list(range(1, 201))
+    yanit = hoca.post(inceleme, {
+        "csrfmiddlewaretoken": hoca.cookies["csrftoken"].value,
+        "islem": "duzeltme_iste",
+        "belge": belge.pk,
+        "sayfalar": sayfalar,
+        **{f"not_{no}": f"Sentetik not {no}" for no in sayfalar},
+    })
+    assert yanit.status_code == 302
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Durum.DEFTER_DUZELTME
+    assert belge.sayfa_notlari.count() == 200
+    assert belge.sayfa_notlari.get(sayfa_no=200).not_metni == "Sentetik not 200"
 
 
 def test_defter_duzeltme_notu_eposta_ve_yeni_surum(
@@ -163,6 +204,29 @@ def test_defter_duzeltme_notu_eposta_ve_yeni_surum(
     son_notlar = client.get(ayrinti).text
     assert "Yeni not" in son_notlar and "Taramayı yenileyin." not in son_notlar
     assert DefterSayfaNotu.objects.count() == 2
+
+
+def test_defter_epostasi_bolunmus_numaralari_maskeler(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, mailoutbox: list[EmailMessage]
+) -> None:
+    basvuru = _basvuru(ogrenci)
+    client.force_login(ogrenci)
+    belge = _yukle(client, basvuru)
+    client.force_login(komisyon)
+    ilk_not = "Kimlik:\t\t1234\n5678901\n\nKontrol   edin."
+    ikinci_not = "Kimlik: 1234-567.8901, telefon: 0532.123-45\n\t67."
+    yanit = client.post(reverse("defter_incele", args=[basvuru.pk]), {
+        "islem": "duzeltme_iste", "belge": belge.pk,
+        "sayfalar": [1, 2], "not_1": ilk_not, "not_2": ikinci_not,
+    })
+    assert yanit.status_code == 302
+    assert belge.sayfa_notlari.get(sayfa_no=1).not_metni == ilk_not
+    assert belge.sayfa_notlari.get(sayfa_no=2).not_metni == ikinci_not
+    assert bekleyen_bildirimi_gonder()
+    (eposta,) = mailoutbox
+    assert "Sayfa 1: Kimlik: [numara gizlendi] Kontrol edin." in eposta.body
+    assert "Sayfa 2: Kimlik: [numara gizlendi], telefon: [numara gizlendi]." in eposta.body
+    assert all(parca not in eposta.body for parca in ("1234", "5678901", "0532"))
 
 
 def test_defter_sayfa_resmi_yetki_ve_erisim_kaydi(
@@ -259,7 +323,15 @@ def test_aktar_excel_ve_toplu_isaretleme(
     paket = GonderimPaketi.objects.get(tur=GonderimPaketi.Tur.AKTARIM)
     assert set(paket.basvurular.values_list("pk", flat=True)) == set(secilenler)
     indirme_adresi = reverse("aktar_paket_indir", args=[paket.pk])
-    assert indirme_adresi in client.get(adres).text
+    paket_islemi = {"islem": "aktar", "paket": paket.pk}
+    sayfa = client.get(adres).text
+    assert indirme_adresi in sayfa
+    assert "Aktarıldı olarak işaretle" not in sayfa
+    with closing(client.head(indirme_adresi)) as yanit:
+        assert yanit.status_code == 200
+    assert not paket.erisim_kayitlari.exists()
+    assert client.post(adres, paket_islemi).status_code == 400
+    assert Basvuru.objects.filter(pk__in=secilenler, durum=Durum.TAMAMLANDI).count() == 2
     with closing(client.get(indirme_adresi)) as yanit:
         assert yanit.status_code == 200
         kitap = load_workbook(BytesIO(b"".join(yanit.streaming_content)))
@@ -282,18 +354,62 @@ def test_aktar_excel_ve_toplu_isaretleme(
     assert client.get(reverse("buro_paket_indir", args=[paket.pk])).status_code == 404
     assert client.post(reverse("buro_elle_isaretle", args=[paket.pk])).status_code == 404
 
-    assert client.post(adres, {"islem": "aktar", "basvurular": secilenler}).status_code == 302
+    assert "Aktarıldı olarak işaretle" in client.get(adres).text
+    assert client.post(adres, {"islem": "aktar", "basvurular": secilenler}).status_code == 400
+    assert client.post(adres, paket_islemi).status_code == 302
     assert Basvuru.objects.filter(pk__in=secilenler, durum=Durum.AKTARILDI).count() == 2
     assert not client.get(adres).context["basvurular"]
+    assert "Aktarıldı olarak işaretle" not in client.get(adres).text
+    assert client.post(adres, paket_islemi).status_code == 409
     assert client.post(adres, {"islem": "excel", "basvurular": secilenler}).status_code == 400
     client.force_login(ogrenci)
     assert client.get(indirme_adresi).status_code == 404
+
+
+def test_aktarimda_paket_disindakiler_ve_indirilmemis_paket_reddedilir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    ilk, ikinci, disarida = [_basvuru(ogrenci, Durum.TAMAMLANDI) for _ in range(3)]
+    client.force_login(komisyon)
+    adres = reverse("aktar_secim")
+    secim = [ilk.pk, ikinci.pk]
+    assert client.post(adres, {"islem": "excel", "basvurular": secim}).status_code == 302
+    paket = GonderimPaketi.objects.get()
+    with closing(client.get(reverse("aktar_paket_indir", args=[paket.pk]))) as yanit:
+        assert yanit.status_code == 200
+    assert client.post(adres, {"islem": "excel", "basvurular": [ilk.pk]}).status_code == 302
+    indirilmemis = GonderimPaketi.objects.exclude(pk=paket.pk).get()
+    buro = GonderimPaketi.objects.create(
+        olusturan=komisyon, tur=GonderimPaketi.Tur.BURO, dosya=paket.dosya.name
+    )
+    buro.basvurular.add(disarida)
+    with closing(client.get(reverse("buro_paket_indir", args=[buro.pk]))) as yanit:
+        assert yanit.status_code == 200
+    for istek in (
+        {"paket": paket.pk, "basvurular": [*secim, disarida.pk]},
+        {"paket": indirilmemis.pk, "basvurular": [ilk.pk]},
+        {"paket": buro.pk, "basvurular": [disarida.pk]},
+    ):
+        assert client.post(adres, {"islem": "aktar", **istek}).status_code == 400
+        assert Basvuru.objects.filter(durum=Durum.TAMAMLANDI).count() == 3
+    assert client.post(adres, {"islem": "aktar", "paket": paket.pk}).status_code == 302
+    assert Basvuru.objects.filter(durum=Durum.AKTARILDI).count() == 2
+    disarida.refresh_from_db()
+    assert disarida.durum == Durum.TAMAMLANDI
 
 
 def test_aktarimda_bir_kayit_yazilamazsa_toplu_gecis_geri_alinir(
     client: Client, ogrenci: Kullanici, komisyon: Kullanici, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ilk, ikinci = [_basvuru(ogrenci, Durum.TAMAMLANDI) for _ in range(2)]
+    adres = reverse("aktar_secim")
+    client.force_login(komisyon)
+    assert client.post(adres, {
+        "islem": "excel", "basvurular": [ilk.pk, ikinci.pk],
+    }).status_code == 302
+    paket = GonderimPaketi.objects.get()
+    with closing(client.get(reverse("aktar_paket_indir", args=[paket.pk]))) as yanit:
+        assert yanit.status_code == 200
     asil_save = Basvuru.save
 
     def save(basvuru: Basvuru, **kwargs: object) -> None:
@@ -302,9 +418,8 @@ def test_aktarimda_bir_kayit_yazilamazsa_toplu_gecis_geri_alinir(
         asil_save(basvuru, **kwargs)
 
     monkeypatch.setattr(Basvuru, "save", save)
-    client.force_login(komisyon)
     with pytest.raises(RuntimeError, match="Sentetik kayıt hatası"):
-        client.post(reverse("aktar_secim"), {"islem": "aktar", "basvurular": [ilk.pk, ikinci.pk]})
+        client.post(adres, {"islem": "aktar", "paket": paket.pk})
 
     ilk.refresh_from_db()
     ikinci.refresh_from_db()

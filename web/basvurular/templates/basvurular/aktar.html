@@ -48,7 +48,6 @@
           </table>
         </div>
         <button type="submit" name="islem" value="excel">Excel oluştur</button>
-        <button type="submit" name="islem" value="aktar">Aktarıldı olarak işaretle</button>
       </form>
     {% else %}
       <p>Aktarılmayı bekleyen tamamlanmış staj bulunamadı.</p>
@@ -57,7 +56,21 @@
       <h2>Aktarım dosyaları</h2>
       <ul>
         {% for paket in paketler %}
-          <li><a href="{% url 'aktar_paket_indir' paket.pk %}">{{ paket.dosya_adi }} dosyasını indir</a> · {{ paket.olusturma|date:"d.m.Y H:i" }}</li>
+          <li>
+            <a href="{% url 'aktar_paket_indir' paket.pk %}">{{ paket.dosya_adi }} dosyasını indir</a>
+            · {{ paket.olusturma|date:"d.m.Y H:i" }}
+            {% if paket.basvuru_sayisi and paket.basvuru_sayisi == paket.tamamlanan_sayisi %}
+              {% if paket.indirildi %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="paket" value="{{ paket.pk }}">
+                  <button type="submit" name="islem" value="aktar">Aktarıldı olarak işaretle</button>
+                </form>
+              {% else %}
+                <p>İndirdikten sonra <a href="{% url 'aktar_secim' %}">listeyi yenile</a>.</p>
+              {% endif %}
+            {% endif %}
+          </li>
         {% endfor %}
       </ul>
     {% endif %}

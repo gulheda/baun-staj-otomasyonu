@@ -74,7 +74,8 @@ def incele(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 ]
                 DefterSayfaNotu.objects.bulk_create(notlar)
                 not_metni = "\n".join(
-                    f"Sayfa {not_.sayfa_no}: {not_.not_metni or 'Düzeltme gerekli.'}"
+                    f"Sayfa {not_.sayfa_no}: "
+                    f"{' '.join(not_.not_metni.split()) or 'Düzeltme gerekli.'}"
                     for not_ in notlar
                 )
                 basvuru.defter_duzeltme_iste(request.user, not_metni=not_metni)

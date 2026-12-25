@@ -3,7 +3,8 @@ from uuid import uuid4
 
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
-from django.db.models import OuterRef, QuerySet, Subquery
+from django.db import transaction
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
@@ -12,9 +13,9 @@ from django.views.decorators.http import require_http_methods
 from staj_denetim.takvim import is_gunleri
 
 from .belgeler import belge_islemi, excel_dosyasi
-from .forms import AktarimSecimFormu
+from .forms import AktarimPaketiFormu, AktarimSecimFormu
 from .komisyon import komisyon_uyesi_gerekli
-from .models import Basvuru, GonderimPaketi
+from .models import Basvuru, BelgeErisimKaydi, GonderimPaketi
 
 _BASLIKLAR = (
     "Sıra", "Öğrenci No", "Ad Soyad", "Staj Türü", "Başlangıç", "Bitiş", "İş Günü",
@@ -70,7 +71,13 @@ def _sayfa(request: HttpRequest, hata: str = "", *, durum_kodu: int = 200) -> Ht
         {
             "basvurular": _tamamlanan_basvurular(),
             "secilenler": request.POST.getlist("basvurular"),
-            "paketler": GonderimPaketi.objects.filter(tur=GonderimPaketi.Tur.AKTARIM),
+            "paketler": GonderimPaketi.objects.filter(tur=GonderimPaketi.Tur.AKTARIM).annotate(
+                indirildi=Exists(BelgeErisimKaydi.objects.filter(paket_id=OuterRef("pk"))),
+                basvuru_sayisi=Count("basvurular"),
+                tamamlanan_sayisi=Count(
+                    "basvurular", filter=Q(basvurular__durum=Basvuru.Durum.TAMAMLANDI)
+                ),
+            ),
             "hata": hata,
         },
         status=durum_kodu,
@@ -86,25 +93,45 @@ def secim(request: HttpRequest) -> HttpResponse:
         return _sayfa(request)
 
     islem = request.POST.get("islem")
-    if islem not in {"excel", "aktar"}:
+    if islem == "aktar":
+        return _paketi_aktar(request)
+    if islem != "excel":
         return HttpResponseBadRequest("Geçersiz işlem.")
 
     paket = GonderimPaketi(tur=GonderimPaketi.Tur.AKTARIM, olusturan=request.user)
     with belge_islemi(paket):
         form = AktarimSecimFormu(request.POST)
-        basvurular = _tamamlanan_basvurular() if islem == "excel" else Basvuru.objects.filter(
-            durum=Basvuru.Durum.TAMAMLANDI
-        ).order_by("pk")
-        form.fields["basvurular"].queryset = basvurular.select_for_update(of=("self",))
+        form.fields["basvurular"].queryset = _tamamlanan_basvurular().select_for_update(
+            of=("self",)
+        )
         if not form.is_valid():
             return _sayfa(request, form.errors["basvurular"][0], durum_kodu=400)
         basvurular = list(form.cleaned_data["basvurular"])
-        if islem == "excel":
-            excel = excel_dosyasi("Tamamlanan stajlar", _BASLIKLAR, _excel_satirlari(basvurular))
-            paket.dosya.save(f"{uuid4()}.xlsx", ContentFile(excel))
-            paket.basvurular.set(basvurular)
-        else:
-            for basvuru in basvurular:
-                basvuru.aktar(request.user)
-                basvuru.save(update_fields=["durum"])
+        excel = excel_dosyasi("Tamamlanan stajlar", _BASLIKLAR, _excel_satirlari(basvurular))
+        paket.dosya.save(f"{uuid4()}.xlsx", ContentFile(excel))
+        paket.basvurular.set(basvurular)
+    return redirect("aktar_secim")
+
+
+@transaction.atomic
+def _paketi_aktar(request: HttpRequest) -> HttpResponse:
+    form = AktarimPaketiFormu(request.POST)
+    if not form.is_valid():
+        return _sayfa(request, form.errors["paket"][0], durum_kodu=400)
+    paket = form.cleaned_data["paket"]
+    if not paket.erisim_kayitlari.exists():
+        return _sayfa(request, "Önce bu paketin Excel dosyasını indirin.", durum_kodu=400)
+
+    basvurular = list(paket.basvurular.select_for_update().order_by("pk"))
+    if "basvurular" in request.POST and set(request.POST.getlist("basvurular")) != {
+        str(basvuru.pk) for basvuru in basvurular
+    }:
+        return _sayfa(request, "Seçim bu aktarım paketiyle eşleşmiyor.", durum_kodu=400)
+    if not basvurular or any(b.durum != Basvuru.Durum.TAMAMLANDI for b in basvurular):
+        return _sayfa(
+            request, "Paketteki başvuruların hepsi tamamlanmış olmalıdır.", durum_kodu=409
+        )
+    for basvuru in basvurular:
+        basvuru.aktar(request.user)
+        basvuru.save(update_fields=["durum"])
     return redirect("aktar_secim")
