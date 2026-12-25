@@ -1,80 +1,71 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Staj aktarımı</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; }
-    .tablo { overflow-x: auto; margin-block: 1rem; }
-    table { border-collapse: collapse; text-align: left; }
-    td, th { padding: .6rem; border-bottom: 1px solid #ccc; }
-  </style>
-</head>
-<body>
-  {% include "basvurular/tanitim_seridi.html" %}
-  <main>
-    <a href="{% url 'komisyon' %}">Komisyon başvuruları</a>
-    <h1>Tamamlanan stajları aktar</h1>
-    {% if hata %}<p role="alert">{{ hata }}</p>{% endif %}
-    {% if basvurular %}
-      <form method="post">
-        {% csrf_token %}
-        <div class="tablo">
-          <table>
-            <thead>
+{% extends "basvurular/base.html" %}
+{% block baslik %}Staj aktarımı{% endblock %}
+{% block icerik_sinifi %}icerik icerik-genis{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'komisyon' %}">Komisyon başvuruları</a>{% endblock %}
+{% block icerik %}
+  <h1>Tamamlanan stajları aktar</h1>
+  {% if hata %}<p role="alert" class="uyari uyari-hata">{{ hata }}</p>{% endif %}
+  {% if basvurular %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="tablo-cerceve">
+        <table class="tablo tablo-kart">
+          <thead>
+            <tr>
+              <th scope="col">Başvuru</th>
+              <th scope="col">Öğrenci</th>
+              <th scope="col">Staj türü</th>
+              <th scope="col" class="sag">Tamamlanma tarihi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for basvuru in basvurular %}
               <tr>
-                <th scope="col">Başvuru</th>
-                <th scope="col">Öğrenci</th>
-                <th scope="col">Staj türü</th>
-                <th scope="col">Tamamlanma tarihi</th>
+                <td class="hucre-baslik">
+                  <label class="secim">
+                    <input type="checkbox" name="basvurular" value="{{ basvuru.pk }}"
+                      {% if basvuru.pk|stringformat:"s" in secilenler %}checked{% endif %}>
+                    Başvuru {{ basvuru.pk }}
+                  </label>
+                </td>
+                <td data-etiket="Öğrenci" class="vurgulu">{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
+                <td data-etiket="Staj türü">{{ basvuru.get_staj_turu_display }}</td>
+                <td data-etiket="Tamamlanma tarihi" class="sayi sag">{{ basvuru.tamamlanma_tarihi|date:"d.m.Y"|default:"—" }}</td>
               </tr>
-            </thead>
-            <tbody>
-              {% for basvuru in basvurular %}
-                <tr>
-                  <td>
-                    <label>
-                      <input type="checkbox" name="basvurular" value="{{ basvuru.pk }}"
-                        {% if basvuru.pk|stringformat:"s" in secilenler %}checked{% endif %}>
-                      Başvuru {{ basvuru.pk }}
-                    </label>
-                  </td>
-                  <td>{{ basvuru.ek1_formu.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" }}</td>
-                  <td>{{ basvuru.get_staj_turu_display }}</td>
-                  <td>{{ basvuru.tamamlanma_tarihi|date:"d.m.Y"|default:"—" }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <button type="submit" name="islem" value="excel">Excel oluştur</button>
-      </form>
-    {% else %}
-      <p>Aktarılmayı bekleyen tamamlanmış staj bulunamadı.</p>
-    {% endif %}
-    {% if paketler %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="eylemler"><button type="submit" name="islem" value="excel" class="dugme dugme-birincil">Excel oluştur</button></div>
+    </form>
+  {% else %}
+    <div class="bos">
+      <p class="bos-baslik">Aktarılmayı bekleyen tamamlanmış staj bulunamadı.</p>
+      <p class="ikincil">Sicil fişi gelip tamamlanan stajlar burada toplanır.</p>
+    </div>
+  {% endif %}
+  {% if paketler %}
+    <section class="bolum">
       <h2>Aktarım dosyaları</h2>
-      <ul>
+      <ul class="paket-listesi">
         {% for paket in paketler %}
           <li>
-            <a href="{% url 'aktar_paket_indir' paket.pk %}">{{ paket.dosya_adi }} dosyasını indir</a>
-            · {{ paket.olusturma|date:"d.m.Y H:i" }}
+            <span><a href="{% url 'aktar_paket_indir' paket.pk %}">{{ paket.dosya_adi }} dosyasını indir</a>
+            <span class="ikincil sayi">· {{ paket.olusturma|date:"d.m.Y H:i" }}</span></span>
             {% if paket.basvuru_sayisi and paket.basvuru_sayisi == paket.tamamlanan_sayisi %}
               {% if paket.indirildi %}
                 <form method="post">
                   {% csrf_token %}
                   <input type="hidden" name="paket" value="{{ paket.pk }}">
-                  <button type="submit" name="islem" value="aktar">Aktarıldı olarak işaretle</button>
+                  <button type="submit" name="islem" value="aktar" class="dugme dugme-kucuk">Aktarıldı olarak işaretle</button>
                 </form>
               {% else %}
-                <p>İndirdikten sonra <a href="{% url 'aktar_secim' %}">listeyi yenile</a>.</p>
+                <p class="ipucu">İndirdikten sonra <a href="{% url 'aktar_secim' %}">listeyi yenile</a>.</p>
               {% endif %}
             {% endif %}
           </li>
         {% endfor %}
       </ul>
-    {% endif %}
-  </main>
-</body>
-</html>
+    </section>
+  {% endif %}
+{% endblock %}

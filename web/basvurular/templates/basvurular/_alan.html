@@ -1,0 +1,14 @@
+<div class="alan{% if alan.field.required %} zorunlu{% endif %}{% if alan.errors %} hatali{% endif %}{% if alan.widget_type == 'checkbox' %} alan-kutu{% endif %}">
+  {% if alan.use_fieldset %}
+    <fieldset>
+      <legend>{{ alan.label }}</legend>
+      {{ alan }}
+  {% elif alan.widget_type == 'checkbox' %}
+    {{ alan }}{{ alan.label_tag }}
+  {% else %}
+    {{ alan.label_tag }}{{ alan }}
+  {% endif %}
+  {% if alan.help_text %}<small class="ipucu" id="{{ alan.auto_id }}_helptext">{{ alan.help_text }}</small>{% endif %}
+  {{ alan.errors }}
+  {% if alan.use_fieldset %}</fieldset>{% endif %}
+</div>

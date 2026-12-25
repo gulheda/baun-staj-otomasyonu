@@ -1,8 +1,8 @@
-<p>
+<p class="ikincil">
   {{ kontrol.yapan.get_full_name|default:kontrol.yapan.email }}
   · {{ kontrol.olusturma|date:"d.m.Y H:i" }}
 </p>
-<dl>
+<dl class="karar-listesi">
   {% for etiket, karar in kontrol.kararlar %}
     <dt>{{ etiket }}</dt><dd>{{ karar }}</dd>
   {% endfor %}

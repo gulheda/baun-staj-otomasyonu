@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, OuterRef, Q, Subquery, Value
+from django.db.models import Count, F, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce, Concat
 from django.forms import model_to_dict
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
@@ -15,6 +15,14 @@ from .forms import HocaKontrolFormu, KomisyonFiltreFormu
 from .models import Basvuru, Belge, DenetimSonucu, HocaKontrolu, Itiraz, Kullanici, MaddeSonucu
 
 _KOMISYON_ROLLERI = {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}
+_OZET_DURUMLARI = (
+    Basvuru.Durum.INCELEMEDE,
+    Basvuru.Durum.DUZELTME_BEKLIYOR,
+    Basvuru.Durum.ONAYLANDI,
+    Basvuru.Durum.STAJDA,
+    Basvuru.Durum.DEFTER_YUKLENDI,
+    Basvuru.Durum.TAMAMLANDI,
+)
 
 
 def _erisim_yetkisi(kullanici: Kullanici) -> None:
@@ -69,8 +77,29 @@ def liste(request: HttpRequest) -> HttpResponse:
     else:
         basvurular = basvurular.none()
     return render(
-        request, "basvurular/komisyon_liste.html", {"filtre": filtre, "basvurular": basvurular}
+        request,
+        "basvurular/komisyon_liste.html",
+        {"filtre": filtre, "basvurular": basvurular, "ozet": _durum_ozeti(filtre)},
     )
+
+
+def _durum_ozeti(filtre: KomisyonFiltreFormu) -> list[dict[str, object]]:
+    """Liste üstündeki rakam şeridi: durum başına gerçek başvuru sayısı."""
+    sayilar = dict(
+        Basvuru.objects.filter(durum__in=_OZET_DURUMLARI)
+        .values_list("durum")
+        .annotate(sayi=Count("pk"))
+    )
+    secili = filtre.data.get("durum")
+    return [
+        {
+            "durum": durum,
+            "etiket": durum.label,
+            "sayi": sayilar.get(durum, 0),
+            "secili": secili == durum,
+        }
+        for durum in _OZET_DURUMLARI
+    ]
 
 
 def _madde_kararlarini_kaydet(kontrol: HocaKontrolu, sonuc: DenetimSonucu | None) -> None:

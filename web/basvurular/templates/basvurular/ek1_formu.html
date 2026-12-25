@@ -1,59 +1,58 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EK-1 formu · {{ basvuru }}</title>
-</head>
-<body>
-  {% include "basvurular/tanitim_seridi.html" %}
-  <main>
-    <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
-    <h1>EK-1 zorunlu staj kabul formu</h1>
-    <p>Staj süresi 20 iş günüdür. Komisyon onayına kadar cumartesi iş günü sayılmaz.</p>
-    <p>Bilgileri değiştirirseniz belgeyi yeniden imzalatıp yüklemeniz gerekir.</p>
+{% extends "basvurular/base.html" %}
+{% block baslik %}EK-1 formu · {{ basvuru }}{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>{% endblock %}
+{% block icerik %}
+  <div class="form-sayfa">
+    <header class="form-baslik">
+      <h1>EK-1 zorunlu staj kabul formu</h1>
+      <p class="ikincil">Staj süresi 20 iş günüdür. Komisyon onayına kadar cumartesi iş günü sayılmaz.</p>
+      <p class="ikincil">Bilgileri değiştirirseniz belgeyi yeniden imzalatıp yüklemeniz gerekir.</p>
+      <p class="ipucu">Kontrol et, eksik ya da kurala uymayan alanları gösterir.</p>
+    </header>
     {% if kaydedildi %}
-      <p role="status">Form kaydedildi. {% if form.errors and not form.non_field_errors %}İşaretli alanları düzeltin.{% endif %}</p>
+      <p role="status" class="uyari uyari-tamam">Form kaydedildi. {% if form.errors and not form.non_field_errors %}İşaretli alanları düzeltin.{% endif %}</p>
     {% elif form.errors and not form.non_field_errors %}
-      <p role="alert">İşaretli alanları düzeltin.</p>
+      <p role="alert" class="uyari uyari-hata">İşaretli alanları düzeltin.</p>
     {% endif %}
-    <form method="post" novalidate>
+    <form method="post" novalidate class="form ek1-form">
       {% csrf_token %}
       {{ form.non_field_errors }}
       {% for alan in form %}
-        {% if alan.name == "ogrenci_no" %}<h2>Öğrenci bilgileri</h2>
-        {% elif alan.name == "firma_adi" %}<h2>Firma bilgileri</h2>
-        {% elif alan.name == "yurt_disi" %}<h2>Staj bilgileri</h2>
-        {% elif alan.name == "yetkili_ad_soyad" %}<h2>İşveren veya yetkili</h2>{% endif %}
-        <div>
-          {% if alan.use_fieldset %}<fieldset><legend>{{ alan.label }}</legend>
-          {% else %}{{ alan.label_tag }}{% endif %}
-          {{ alan }}
-          {% if alan.help_text %}<small id="{{ alan.auto_id }}_helptext">{{ alan.help_text }}</small>{% endif %}
-          {{ alan.errors }}
-          {% if alan.use_fieldset %}</fieldset>{% endif %}
-        </div>
+        {% if alan.name == "ogrenci_no" %}<section class="form-bolum"><h2>Öğrenci bilgileri</h2><div class="alan-izgara">
+        {% elif alan.name == "firma_adi" %}</div></section><section class="form-bolum"><h2>Firma bilgileri</h2><div class="alan-izgara">
+        {% elif alan.name == "yurt_disi" %}</div></section><section class="form-bolum"><h2>Staj bilgileri</h2><div class="alan-izgara">
+        {% elif alan.name == "yetkili_ad_soyad" %}</div></section><section class="form-bolum"><h2>İşveren veya yetkili</h2><div class="alan-izgara">{% endif %}
+        {% include "basvurular/_alan.html" %}
+        {% if forloop.last %}</div></section>{% endif %}
       {% endfor %}
-      <button type="submit" name="islem" value="kontrol">Kontrol et</button>
-      {% if maddeler and not form.errors %}
-        <button type="submit" name="islem" value="olustur">EK-1'i oluştur</button>
-      {% endif %}
+      <div class="kaydet-cubugu">
+        <p class="ipucu">Kontrol, formu kaydeder ve kuralları denetler.</p>
+        <div class="eylemler">
+          <button type="submit" name="islem" value="kontrol" class="dugme{% if not maddeler or form.errors %} dugme-birincil{% endif %}">Kontrol et</button>
+          {% if maddeler and not form.errors %}
+            <button type="submit" name="islem" value="olustur" class="dugme dugme-birincil">EK-1'i oluştur</button>
+          {% endif %}
+        </div>
+      </div>
     </form>
     {% if maddeler %}
-      <h2>Kontrol sonuçları</h2>
-      <table>
-        <thead><tr><th>Madde</th><th>Sonuç</th><th>Gerekçe</th></tr></thead>
-        <tbody>
-          {% for madde in maddeler %}
-            <tr>
-              <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
-              <td>{% if madde.karar == "DOGRU" %}Doğru{% elif madde.karar == "YANLIS" %}Yanlış{% else %}Belirsiz{% endif %}</td>
-              <td>{{ madde.gerekce }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <section class="bolum">
+        <h2>Kontrol sonuçları</h2>
+        <div class="tablo-cerceve">
+          <table class="tablo tablo-kart">
+            <thead><tr><th>Madde</th><th>Sonuç</th><th>Gerekçe</th></tr></thead>
+            <tbody>
+              {% for madde in maddeler %}
+                <tr>
+                  <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
+                  <td data-etiket="Sonuç"><span class="karar" data-karar="{{ madde.karar }}">{% if madde.karar == "DOGRU" %}Doğru{% elif madde.karar == "YANLIS" %}Yanlış{% else %}Belirsiz{% endif %}</span></td>
+                  <td data-etiket="Gerekçe" class="gerekce">{{ madde.gerekce }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
     {% endif %}
-  </main>
-</body>
-</html>
+  </div>
+{% endblock %}

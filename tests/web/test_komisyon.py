@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
@@ -462,3 +463,14 @@ def test_pdf_goruntuleme_yetkisi_ve_kimlik_maskesi(
     client.logout()
     assert client.get(imzali_url).status_code == 404
     assert BelgeErisimKaydi.objects.count() == 1
+
+
+def test_kontrol_formunda_enter_kaydet_dugmesini_kullanir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    client.force_login(komisyon)
+    sayfa = client.get(_ayrinti(basvuru)).content.decode()
+    form = sayfa[sayfa.index('id="hoca-kontrolu"') :]
+    ilk_dugme = re.search(r"<button[^>]*>", form[: form.index("</form>")]).group(0)
+    # Örtük gönderim formdaki ilk gönderme düğmesini kullanır; bu "Kontrolü kaydet" olmalı.
+    assert 'value="kaydet"' in ilk_dugme

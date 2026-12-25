@@ -1,29 +1,37 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Staj otomasyonu · Giriş</title>
-</head>
-<body>
-  {% include "basvurular/tanitim_seridi.html" %}
-  <main>
-    <h1>Staj otomasyonuna giriş</h1>
-    <form method="post" action="{% url 'giris' %}">
-      {% csrf_token %}
-      {{ form.as_p }}
-      <button type="submit">Giriş yap</button>
-    </form>
-    {% if DEMO_GIRIS %}
-      <section>
-        <h2>Tanıtım: öğrenci numarasıyla gir</h2>
-        <form method="post" action="{% url 'tanitim_giris' %}">
+{% extends "basvurular/base.html" %}
+{% block baslik %}Staj otomasyonu · Giriş{% endblock %}
+{% block govde_sinifi %}giris-sayfasi{% endblock %}
+{% block icerik %}
+  <div class="giris">
+    <section class="giris-tanitim" aria-labelledby="giris-baslik">
+      <p class="marka-buyuk">Bilgisayar Mühendisliği · Staj Komisyonu</p>
+      <h1 id="giris-baslik">Staj otomasyonuna giriş</h1>
+      <p class="ikincil">Zorunlu staj başvurusu, EK-1 kontrolü ve staj defteri tek yerde. Kurallar form doldurulurken denetlenir; imza ve kaşeye komisyon bakar.</p>
+      <ol class="giris-adimlar">
+        <li><span>EK-1 formunu doldur</span><small>25 madde anında kontrol edilir</small></li>
+        <li><span>İmzalı nüshayı yükle</span><small>Komisyon inceler, onaylar</small></li>
+        <li><span>Defteri teslim et</span><small>Sayfa sayfa geri bildirim</small></li>
+      </ol>
+    </section>
+    <div class="giris-formlar">
+      <section class="panel">
+        <h2>Hesabınla gir</h2>
+        <form method="post" action="{% url 'giris' %}" class="form">
           {% csrf_token %}
-          {{ tanitim_formu.as_p }}
-          <button type="submit">Tanıtım girişi</button>
+          {% include "basvurular/_alanlar.html" with form=form %}
+          <button type="submit" class="dugme dugme-birincil dugme-genis">Giriş yap</button>
         </form>
       </section>
-    {% endif %}
-  </main>
-</body>
-</html>
+      {% if DEMO_GIRIS %}
+        <section class="panel panel-ikincil">
+          <h2>Tanıtım: öğrenci numarasıyla gir</h2>
+          <form method="post" action="{% url 'tanitim_giris' %}" class="form">
+            {% csrf_token %}
+            {% include "basvurular/_alanlar.html" with form=tanitim_formu %}
+            <button type="submit" class="dugme dugme-genis">Tanıtım girişi</button>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

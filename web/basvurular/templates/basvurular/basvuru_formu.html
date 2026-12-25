@@ -1,24 +1,21 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}</title>
-</head>
-<body>
-  {% include "basvurular/tanitim_seridi.html" %}
-  <main>
+{% extends "basvurular/base.html" %}
+{% block baslik %}{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}{% endblock %}
+{% block geri %}
+  {% if basvuru %}
+    <a class="geri" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
+  {% else %}
+    <a class="geri" href="{% url 'basvurularim' %}">Başvurularım</a>
+  {% endif %}
+{% endblock %}
+{% block icerik %}
+  <div class="dar">
     <h1>{% if basvuru %}Başvuruyu düzenle{% else %}Yeni başvuru{% endif %}</h1>
-    <form method="post">
+    <form method="post" class="form panel">
       {% csrf_token %}
-      {{ form.as_p }}
-      <button type="submit">Kaydet</button>
+      {% include "basvurular/_alanlar.html" with form=form %}
+      <div class="eylemler">
+        <button type="submit" class="dugme dugme-birincil">Kaydet</button>
+      </div>
     </form>
-    {% if basvuru %}
-      <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>
-    {% else %}
-      <a href="{% url 'basvurularim' %}">Başvurularım</a>
-    {% endif %}
-  </main>
-</body>
-</html>
+  </div>
+{% endblock %}

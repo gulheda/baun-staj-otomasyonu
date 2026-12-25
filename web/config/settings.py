@@ -142,5 +142,6 @@ LANGUAGE_CODE = "tr"
 TIME_ZONE = "Europe/Istanbul"
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "statik"
 MEDIA_ROOT = BASE_DIR / "medya"
 MEDIA_URL = "/medya/"
