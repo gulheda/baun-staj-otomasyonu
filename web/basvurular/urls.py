@@ -1,13 +1,14 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import aktar, buro, defter, komisyon, views
+from . import aktar, bot, buro, defter, komisyon, views
 from .models import GonderimPaketi
 
 urlpatterns = [
     path("", views.anasayfa, name="anasayfa"),
     path("giris/", views.GirisView.as_view(), name="giris"),
     path("cikis/", LogoutView.as_view(next_page="giris"), name="cikis"),
+    path("soru/", bot.soru_sor, name="soru_sor"),
     path("basvurularim/", views.basvurularim, name="basvurularim"),
     path("basvurularim/yeni/", views.basvuru_yeni, name="basvuru_yeni"),
     path("basvurular/<int:basvuru_id>/", views.basvuru_ayrinti, name="basvuru_ayrinti"),

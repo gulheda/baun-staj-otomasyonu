@@ -24,7 +24,26 @@ _KONULAR = {
 }
 _DENEME_SINIRI = 3
 # Serbest metne yazılmış kimlik ve telefon numaralarını da e-postadan çıkar.
-_NUMARA = re.compile(r"\+?\(?\d(?:[ \t\u00a0\u202f().‐‑–—-]*\d){6,}")
+_AYIRAC = r"[ \t\u00a0\u202f().‐‑–—/_-]"
+_NUMARA = re.compile(rf"\+?\(?\d(?:{_AYIRAC}*\d){{6,}}")
+# Bot soruları tarih içerir: tarih ve yıl aralığı korunur, en az 10 haneli diziler
+# (telefon, T.C.) gizlenir.
+_TARIH = (
+    r"(?<!\d)(?:\d{1,2}([./-])\d{1,2}\%s(?:19|20)\d\d"
+    r"|(?:19|20)\d\d-\d\d-\d\d|(?:19|20)\d\d *[-–/] *(?:19|20)\d\d)(?!\d)"
+)
+_BOT_NUMARA = re.compile(
+    rf"(?P<tarih>{_TARIH % 2})|\+?\(?\d(?:{_AYIRAC}*(?!{_TARIH % 3})\d){{9,}}"
+)
+NUMARA_MASKESI = "[numara gizlendi]"
+
+
+def numaralari_maskele(metin: str) -> str:
+    return _NUMARA.sub(NUMARA_MASKESI, metin)
+
+
+def bot_numaralarini_maskele(metin: str) -> str:
+    return _BOT_NUMARA.sub(lambda eslesme: eslesme["tarih"] or NUMARA_MASKESI, metin)
 
 
 def buro_adresi_izinli(adres: str) -> bool:
@@ -96,10 +115,10 @@ def bildirimleri_olustur(
         )
 
     baglam = {
-        "ad": _NUMARA.sub("[numara gizlendi]", ad or ""),
+        "ad": numaralari_maskele(ad or ""),
         "basvuru_id": basvuru_id,
         "durum": Basvuru.Durum(hedef_durum).label,
-        "not_metni": _NUMARA.sub("[numara gizlendi]", not_metni),
+        "not_metni": numaralari_maskele(not_metni),
     }
     bildirimler = []
     for eposta, komisyon_bildirimi in alicilar:

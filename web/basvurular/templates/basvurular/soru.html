@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soru sor</title>
+</head>
+<body>
+  <nav><a href="{% url 'anasayfa' %}">Ana sayfa</a></nav>
+  <main>
+    <header>
+      <h1>Soru sor</h1>
+      <p>Bu yanıtlar bilgilendirme amaçlıdır; kesin karar staj komisyonunundur.</p>
+    </header>
+    <form method="post" action="{% url 'soru_sor' %}" autocomplete="off">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Sor</button>
+    </form>
+    {% if yanit %}
+      <section>
+        <h2>Yanıt</h2>
+        {{ yanit|linebreaks }}
+        {% if parcalar %}
+          <h3>Kaynaklar</h3>
+          <ol>
+            {% for parca in parcalar %}
+              <li>
+                {{ parca.dosya }} · {{ parca.baslik }}
+                {% if parcalari_goster %}{{ parca.metin|linebreaks }}{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        {% endif %}
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>
