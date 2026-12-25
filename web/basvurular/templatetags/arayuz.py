@@ -38,12 +38,32 @@ _TAMAMLANAN = {
 }
 
 
+# Yol çizgisinde şimdiki adımın altındaki "şimdi ne yapmalısın" metni.
+_SIMDI = {
+    D.TASLAK: "EK-1 formunu doldurun, imzalı nüshayı yükleyip başvuruyu gönderin.",
+    D.ON_KONTROLDE: "EK-1 ön kontrolden geçiyor. Sonuç bu sayfada görünecek.",
+    D.DUZELTME_BEKLIYOR: "Düzeltme notunu okuyun, EK-1'i düzeltip yeniden gönderin.",
+    D.INCELEMEDE: "Komisyon EK-1'inizi inceliyor. Sizden bir şey beklenmiyor.",
+    D.ONAYLANDI: "Başvurunuz onaylandı. Komisyon staj bürosuna gönderecek.",
+    D.BUROYA_GONDERILDI: "Büro işlemleri sürüyor. Kabul belgesi gelince yükleyin.",
+    D.KABUL_BELGESI_YUKLENDI: "Kabul belgeniz alındı. Staj tarihinde işyerinde olun.",
+    D.STAJDA: "Stajınız sürüyor. Bitince staj defterini PDF olarak yükleyin.",
+    D.DEFTER_YUKLENDI: "Komisyon staj defterinizi inceliyor.",
+    D.DEFTER_DUZELTME: "Defter düzeltme notlarına bakın, düzeltip yeniden yükleyin.",
+    D.SICIL_YUKLENDI: "Defter onaylandı. Sicil fişi bekleniyor.",
+}
+_SORUNLU = {D.DUZELTME_BEKLIYOR, D.DEFTER_DUZELTME}
+
+
 @register.simple_tag
 def adimlar(basvuru: Basvuru) -> dict[str, object]:
     biten = _TAMAMLANAN.get(basvuru.durum, 0)
     return {
         "biten": biten,
         "toplam": len(ADIMLAR),
+        "oran": round(biten / len(ADIMLAR) * 100),
+        "sorun": basvuru.durum in _SORUNLU,
+        "metin": _SIMDI.get(basvuru.durum, ""),
         "liste": [
             {"ad": ad, "hal": "bitti" if i < biten else "simdi" if i == biten else "sirada"}
             for i, ad in enumerate(ADIMLAR)

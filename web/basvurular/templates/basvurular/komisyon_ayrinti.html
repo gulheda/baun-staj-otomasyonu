@@ -8,8 +8,8 @@
   {% with ad=ek1.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" no=ek1.ogrenci_no|default:basvuru.ogrenci.ogrenci_no ilk=ek1.baslangic|default:basvuru.baslangic_tarihi son=ek1.bitis|default:basvuru.bitis_tarihi firma=ek1.firma_adi|default:basvuru.firma_adi %}
   <div class="sayfa-baslik">
     <div>
-      <span class="evrak-no">{{ basvuru.evrak_no }}</span>
-      <h1>{{ ad }}</h1>
+      <span class="evrak-no vt-evrak">{{ basvuru.evrak_no }}</span>
+      <h1><span class="vt-ad">{{ ad }}</span></h1>
       <p class="baslik-alt">{{ basvuru }}{% if firma %} · {{ firma }}{% endif %} · <span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
     </div>
     {% if defter_incelenebilir %}

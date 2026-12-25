@@ -1,0 +1,9 @@
+<ol class="yol{% if ilerleme.sorun %} yol-sorun{% endif %}" aria-label="Başvuru adımları, {{ ilerleme.toplam }} adımdan {{ ilerleme.biten }} tamam">
+  {% for adim in ilerleme.liste %}
+    <li class="yol-adim {{ adim.hal }}"{% if adim.hal == "simdi" %} aria-current="step"{% endif %}>
+      <span class="yol-isaret" aria-hidden="true">{% if adim.hal == "bitti" %}<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>{% endif %}</span>
+      <span class="yol-ad">{{ adim.ad }}</span>
+      {% if adim.hal == "simdi" and ilerleme.metin %}<span class="yol-simdi">{{ ilerleme.metin }}</span>{% endif %}
+    </li>
+  {% endfor %}
+</ol>

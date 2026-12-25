@@ -17,7 +17,7 @@
       <p class="ilerleme-sayi"><span>{{ ilerleme.biten }}</span><small>/{{ ilerleme.toplam }}</small></p>
       <p class="ikincil">adım tamam</p>
     </div>
-    <div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>
+    {% include "basvurular/_yol.html" %}
     <dl class="ozet ozet-ogrenci">
       <div class="ozet-oge ozet-durum">
         <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></dd>
@@ -38,11 +38,6 @@
         </div>
       {% endif %}
     </dl>
-    <ol class="adim-listesi">
-      {% for adim in ilerleme.liste %}
-        <li class="{{ adim.hal }}"{% if adim.hal == "simdi" %} aria-current="step"{% endif %}><span class="isaret">{% if adim.hal == "bitti" %}<svg class="i"><use href="#i-check"/></svg>{% endif %}</span>{{ adim.ad }}</li>
-      {% endfor %}
-    </ol>
   </section>
 
   {% if denetim_suruyor %}
