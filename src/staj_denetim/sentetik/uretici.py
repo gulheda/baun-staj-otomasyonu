@@ -22,7 +22,7 @@ from staj_denetim.imza_kase import ImzaKaseOkumasi, KutuOkumasi
 from staj_denetim.kurallar import firma, ogrenci, secimler, tarihler, yetkili
 from staj_denetim.kurallar.kase import KaseOkumasi
 from staj_denetim.sentetik.gorseller import YAPISTIRMA_BOYUTLARI, imza_goruntusu, kase_goruntusu
-from staj_denetim.sentetik.varyantlar import Varyant, varyantlar
+from staj_denetim.sentetik.varyantlar import Varyant, donem_varyantlari, varyantlar
 from staj_denetim.sonuc import Karar
 
 _KOK = Path(__file__).resolve().parents[3]
@@ -168,6 +168,7 @@ def _beklenen(alan: Ek1Alanlari, yukleme: date, varyant: Varyant) -> dict[int, K
             alan.bitis or "",
             alan.gun_sayisi_alani or "",
             alan.cumartesi or "",
+            donem_staji=varyant.donem_staji,
         ),
     )
     kararlar = {s.madde: s.karar for s in sonuclar} | varyant.model_kararlari()
@@ -343,7 +344,7 @@ def _docx_kaydet(belge: DocxBelgesi, yol: Path) -> None:
             hedef.writestr(ZipInfo(ad), kaynak.read(ad), compress_type=ZIP_DEFLATED)
 
 
-def uret(adet: int, tohum: int, cikti: Path) -> list[Path]:
+def uret(adet: int, tohum: int, cikti: Path, *, donem: bool = False) -> list[Path]:
     """Eski çıktıları temizler ve varyantlardan DOCX ile etiket JSON'u üretir.
 
     Dönüş değeri üretilen DOCX yollarıdır.
@@ -363,10 +364,12 @@ def uret(adet: int, tohum: int, cikti: Path) -> list[Path]:
             yol.unlink()
     rastgele = Random(tohum)
     belgeler = []
-    for sira, varyant in enumerate(islice(cycle(varyantlar), adet), start=1):
+    kaynak = varyantlar + donem_varyantlari if donem else varyantlar
+    for sira, varyant in enumerate(islice(cycle(kaynak), adet), start=1):
         alanlar, yukleme = _alanlari_uret(varyant, rastgele)
         etiket = {
             "varyant": varyant.ad,
+            "donem_staji": varyant.donem_staji,
             "beklenen": _beklenen(alanlar, yukleme, varyant),
             "alanlar": alanlar.model_dump(mode="json"),
             "aciklama": varyant.aciklama,

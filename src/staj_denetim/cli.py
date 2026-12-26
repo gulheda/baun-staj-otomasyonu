@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 from datetime import date
 from pathlib import Path
 
@@ -30,6 +31,7 @@ class _Etiket(BaseModel):
     imza_kase: ImzaKaseOkumasi
     beklenen: dict[int, Karar]
     yukleme_tarihi: date
+    donem_staji: bool = False
 
 
 def _tarih(metin: str) -> date:
@@ -112,9 +114,18 @@ def _etiketleri_denetle(
                 etiket.imza_kase,
                 etiket.beklenen,
                 bugun,
+                etiket.donem_staji,
             )
         )
     return sonuclar
+
+
+def _donem_staji(yol: Path, kimlik: str) -> bool:
+    """Sentetik belgenin yanındaki etiketten staj türü; etiket yoksa yaz stajı."""
+    etiket = yol.with_name(f"{kimlik}{_ETIKET_UZANTISI}")
+    if not etiket.is_file():
+        return False
+    return json.loads(etiket.read_bytes()).get("donem_staji", False) is True
 
 
 def _modellerle_denetle(
@@ -126,7 +137,7 @@ def _modellerle_denetle(
         raise ValueError(f"Yükleme tarihi bulunamadı ({', '.join(eksik)}).")
     istemci = OpenAIUyumluIstemci(Ayarlar())
     girdiler = [
-        BelgeGirdisi(yol.read_bytes(), kimlik, tarihler[kimlik])
+        BelgeGirdisi(yol.read_bytes(), kimlik, tarihler[kimlik], _donem_staji(yol, kimlik))
         for yol, kimlik in zip(yollar, kimlikler, strict=True)
     ]
     return toplu_denetle(girdiler, istemci, bugun)

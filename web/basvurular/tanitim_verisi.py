@@ -113,7 +113,10 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
         ogrenci_no=f"202313709{900 + sira}",
         password=make_password(None),
     )
-    basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1)
+    # Dönem stajı EK-1A görevine kadar üretilmez; yaz stajları 1 ve 2 dağılır (K-29).
+    tur = (Basvuru.StajTuru.ZORUNLU_1, Basvuru.StajTuru.ZORUNLU_2)[sira % 3 == 0]
+    basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=tur)
+    ilk, son = varyantlar[0].tarihler
 
     alan, _ = _alanlari_uret(varyantlar[0], rastgele)
     firma = _FIRMALAR[(sira - 1) % len(_FIRMALAR)]
@@ -123,6 +126,8 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
             "ogrenci_no": ogrenci.ogrenci_no,
             "eposta": eposta,
             "firma_adi": firma,
+            "baslangic": f"{ilk:%d.%m.%Y}",
+            "bitis": f"{son:%d.%m.%Y}",
             # Sistemin ürettiği formdaki yazımla aynı olsun ("aynı nüsha" kontrolü).
             "muhendis_sayisi_alani": "2 (Bilgisayar)",
             "yetkili_kasesi": KaseOkumasi(
@@ -136,7 +141,6 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
         "cumartesi", "ucret", "yetkili_ad_soyad", "yetkili_unvan", "yetkili_eposta",
         "yetkili_telefon",
     )
-    ilk, son = varyantlar[0].tarihler
     _gonder(
         views.ek1_formu,
         ogrenci,
@@ -214,7 +218,7 @@ def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanic
     _yukle(ogrenci, guncel(), Belge.Tur.KABUL_BELGESI, _sayfalar("KABUL BELGESI"))
     gec("staji_baslat", OtomatikIslem.IS_AKISI)
     if hedef == D.STAJDA:
-        # Form yalnız yaz dönemini kabul eder; "şu an stajda" görünsün diye sonradan kaydırılır.
+        # Form yalnız türün penceresini kabul eder; "şu an stajda" görünsün diye kaydırılır.
         bugun = timezone.localdate()
         ilk, son = bugun - timedelta(days=10), bugun + timedelta(days=17)
         basvuru = guncel()

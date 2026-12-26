@@ -19,6 +19,7 @@ class Varyant:
     yukleme_kalan_gun: int = 24
     tarihler: tuple[date, date] = (date(2026, 8, 3), date(2026, 8, 28))
     firma_kasesi: Literal["yok", "telefonlu"] = "yok"
+    donem_staji: bool = False
 
     def model_kararlari(self) -> dict[int, Karar]:
         return {
@@ -90,5 +91,21 @@ varyantlar = (
     ),
     Varyant(
         "21_gec_yukleme", "Belge başlangıçtan 14 gün önce yüklenmiş.", 21, yukleme_kalan_gun=14
+    ),
+)
+
+# shortcut: EK-1A gelene kadar varsayılan (pilot) setin dışında; yalnız donem=True ile üretilir.
+donem_varyantlari = (
+    Varyant(
+        "donem_dogru",
+        "Dönem stajı güz yarıyılı içinde, bütün maddeler doğru.",
+        tarihler=(date(2026, 11, 2), date(2026, 11, 27)),
+        donem_staji=True,
+    ),
+    Varyant(
+        "26_donem_yaz_tarihi",
+        "Dönem stajı yaz tatilindeki tarihlerle yapılıyor.",
+        26,
+        donem_staji=True,
     ),
 )

@@ -190,6 +190,7 @@ def isi_yurut(is_: DenetimIsi) -> None:
                 yukleme_tarihi=timezone.localdate(is_.belge.yukleme_zamani),
                 istemci=istemci,
                 bugun=timezone.localdate(),
+                donem_staji=is_.basvuru.staj_turu == Basvuru.StajTuru.DONEM,
             )
         _sonucu_kaydet(is_, denetim)
     except Exception as hata:

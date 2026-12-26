@@ -49,13 +49,23 @@ class TanitimGirisFormu(forms.Form):
     )
 
 
+# shortcut: dönem stajı EK-1A formu ve kuralları gelene kadar öğrenci seçemez (EK-1A görevi).
+_OGRENCI_STAJ_TURLERI = [
+    (deger, etiket) for deger, etiket in Basvuru.StajTuru.choices
+    if deger != Basvuru.StajTuru.DONEM
+]
+
+
 class BasvuruFormu(forms.ModelForm):
+    staj_turu = forms.ChoiceField(label="Staj türü", choices=_OGRENCI_STAJ_TURLERI)
+
     class Meta:
         model = Basvuru
         fields = ("staj_turu",)
 
 
 class ModelBasvuruFormu(forms.ModelForm):
+    staj_turu = forms.ChoiceField(label="Staj türü", choices=_OGRENCI_STAJ_TURLERI)
     firma_adi = forms.CharField(label="Firma adı", max_length=255)
     baslangic_tarihi = forms.DateField(
         label="Staj başlangıç tarihi",
