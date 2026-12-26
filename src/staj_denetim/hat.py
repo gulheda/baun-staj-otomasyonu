@@ -68,6 +68,8 @@ class BelgeGirdisi:
     donem_staji: bool = False
     # Dönem stajında başvurudaki staj günleri (0=Pazartesi); belgeden okunmaz.
     staj_gunleri: tuple[int, ...] | None = None
+    # K-34: dönem stajında süre bu güne göre; None ise yükleme tarihi.
+    ilk_gonderim: date | None = None
 
 
 def _firma_telefonu_gerekli(alan: Ek1Alanlari) -> bool:
@@ -88,6 +90,7 @@ def alan_maddesi(
     bugun: date,
     donem_staji: bool = False,
     staj_gunleri: tuple[int, ...] | None = None,
+    ilk_gonderim: date | None = None,
 ) -> KuralSonucu:
     """Okunan veya formdan gelen alanlara aynı madde işlevini uygular."""
     islev, adlar = _ALAN_MADDELERI[madde]
@@ -115,8 +118,10 @@ def alan_maddesi(
     if madde == 26:
         # Staj türü ve günleri belgeden değil başvurudan gelir.
         return islev(*degerler.values(), donem_staji=donem_staji, staj_gunleri=staj_gunleri)
-    if madde in (0, 21, 25):
-        # Dönem stajında EK-1A başlığı ve başlık kutusu (0, 25) ve K-30 süresi (21) beklenir.
+    if madde == 21:
+        return islev(*degerler.values(), donem_staji=donem_staji, ilk_gonderim=ilk_gonderim)
+    if madde in (0, 25):
+        # Dönem stajında EK-1A başlığı ve başlık kutusu beklenir.
         return islev(*degerler.values(), donem_staji=donem_staji)
     return islev(*degerler.values())
 
@@ -216,6 +221,7 @@ def _madde_sonuclari(
     diger: dict[int, KuralSonucu],
     donem_staji: bool = False,
     staj_gunleri: tuple[int, ...] | None = None,
+    ilk_gonderim: date | None = None,
 ) -> list[KuralSonucu]:
     if belge_turu.karar is Karar.KAPSAM_DISI:
         return [
@@ -228,7 +234,9 @@ def _madde_sonuclari(
     return [
         saglanan[madde]
         if madde in saglanan
-        else alan_maddesi(madde, alan, yukleme_tarihi, bugun, donem_staji, staj_gunleri)
+        else alan_maddesi(
+            madde, alan, yukleme_tarihi, bugun, donem_staji, staj_gunleri, ilk_gonderim
+        )
         for madde in _MADDELER
     ]
 
@@ -301,6 +309,7 @@ def _denetle(
             diger,
             belge.donem_staji,
             belge.staj_gunleri,
+            belge.ilk_gonderim,
         )
     )
 
@@ -313,8 +322,11 @@ def belge_denetle(
     bugun: date,
     donem_staji: bool = False,
     staj_gunleri: tuple[int, ...] | None = None,
+    ilk_gonderim: date | None = None,
 ) -> BelgeDenetimSonucu:
-    girdi = BelgeGirdisi(pdf, belge_kimligi, yukleme_tarihi, donem_staji, staj_gunleri)
+    girdi = BelgeGirdisi(
+        pdf, belge_kimligi, yukleme_tarihi, donem_staji, staj_gunleri, ilk_gonderim
+    )
     return toplu_denetle([girdi], istemci, bugun)[0]
 
 

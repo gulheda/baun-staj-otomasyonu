@@ -48,7 +48,11 @@ def sure_eksikleri(basvuru_gunu: date, baslangic: date, donem_staji: bool) -> li
 
 
 def madde_21(
-    onay_tarihi: str, yukleme_tarihi: date, baslangic: str, donem_staji: bool = False
+    onay_tarihi: str,
+    yukleme_tarihi: date,
+    baslangic: str,
+    donem_staji: bool = False,
+    ilk_gonderim: date | None = None,
 ) -> KuralSonucu:
     ilk = tarih_coz(baslangic).tarih
     onay = tarih_coz(onay_tarihi)
@@ -69,10 +73,15 @@ def madde_21(
             kanit,
         )
 
-    fark = (ilk - yukleme_tarihi).days
+    # K-34: dönem stajında düzeltme sonrası yükleme süreyi yeniden başlatmaz.
+    basvuru_gunu, ad = yukleme_tarihi, "Yükleme"
+    if donem_staji and ilk_gonderim:
+        basvuru_gunu, ad = ilk_gonderim, "İlk gönderim"
+        kanit["ilk_gonderim"] = ilk_gonderim
+    fark = (ilk - basvuru_gunu).days
     kanit["takvim_gunu"] = fark
-    sure = f"Yükleme ile staj başlangıcı arasındaki fark {fark} takvim günü."
-    if eksikler := sure_eksikleri(yukleme_tarihi, ilk, donem_staji):
+    sure = f"{ad} ile staj başlangıcı arasındaki fark {fark} takvim günü."
+    if eksikler := sure_eksikleri(basvuru_gunu, ilk, donem_staji):
         return sonuc(21, Karar.YANLIS, " ".join([sure, *eksikler]), kanit)
     return sonuc(21, Karar.DOGRU, f"Onay yüklemeyi geçmiyor. {sure}", kanit)
 

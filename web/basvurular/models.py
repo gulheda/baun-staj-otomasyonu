@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from datetime import date
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -253,6 +254,15 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             return None
         ek1 = getattr(self, "ek1_formu", None)
         return ek1.staj_gunleri if ek1 else []
+
+    def ilk_gonderim_gunu(self, baslangic: date | None) -> date | None:
+        """K-34: başlangıç ilk gönderimdekiyle aynıysa o günü verir; yoksa None (bugün esas)."""
+        ilk = (
+            self.history.filter(history_change_reason="TASLAK → ON_KONTROLDE")
+            .values_list("history_date", "baslangic_tarihi")
+            .last()
+        )
+        return timezone.localdate(ilk[0]) if ilk and ilk[1] == baslangic else None
 
     @property
     def model_akisi(self) -> bool:

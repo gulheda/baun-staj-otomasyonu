@@ -184,6 +184,52 @@ def test_ayrinti_ve_hoca_notu(client: Client, donem: Basvuru) -> None:
     assert masa["sahne"]["hayalet"] == "İmzalı EK-1A"
 
 
+def _gonder(client: Client, basvuru: Basvuru, veri: dict[str, object]) -> object:
+    """Formu oluştur, imzalı nüshayı yükle, gönder."""
+    client.force_login(basvuru.ogrenci)
+    assert client.post(_adres(basvuru), veri | {"islem": "olustur"}).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+    assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "imzali.pdf", PDF).status_code == 302
+    return client.post(
+        reverse("basvuru_gonder", args=[basvuru.pk]), {"aydinlatma_okundu": "on"}
+    )
+
+
+def _duzeltmeye_dondur(basvuru: Basvuru, komisyon: Kullanici) -> None:
+    basvuru.refresh_from_db()
+    basvuru.duzeltme_iste(komisyon)
+    basvuru.save(update_fields=["durum"])
+
+
+def test_duzeltme_sonrasi_sure_ilk_gonderime_gore(
+    client: Client,
+    donem: Basvuru,
+    komisyon: Kullanici,
+    monkeypatch: pytest.MonkeyPatch,
+    bugunu_sabitle,
+) -> None:
+    monkeypatch.setattr(denetim, "pdf_donustur", Mock(return_value=PDF))
+    bugunu_sabitle(2026, 10, 5)
+    hafta_sonra = _DONEM | {"baslangic": "2026-11-09", "bitis": "2026-12-23"}
+    assert _gonder(client, donem, hafta_sonra).status_code == 302
+    _duzeltmeye_dondur(donem, komisyon)
+
+    bugunu_sabitle(2026, 10, 20)  # Son gün (10.10) geçti, 20 günden az kaldı.
+    duzeltilmis = hafta_sonra | {"firma_adi": "Düzeltilmiş AŞ"}
+    assert _gonder(client, donem, duzeltilmis).status_code == 302
+    donem.refresh_from_db()
+    assert donem.durum == Basvuru.Durum.INCELEMEDE
+    belge = donem.belgeler.get(tur=Belge.Tur.EK1_URETILEN, etkin=True)
+    assert belge.ozgun_ad == "EK-1A.pdf"
+
+    # Başlangıç geriye çekilince süre bugüne göre: ilk gönderim (05.10) kurtarmaz.
+    _duzeltmeye_dondur(donem, komisyon)
+    client.force_login(donem.ogrenci)
+    form = client.post(_adres(donem), _DONEM | {"islem": "olustur"}).context["form"]
+    (hata,) = form.errors["baslangic"]
+    assert "En az 20 gün" in hata and "10.10.2026" in hata
+
+
 def test_basvuru_suresi_gecince_gonderilemez(
     client: Client, donem: Basvuru, monkeypatch: pytest.MonkeyPatch, bugunu_sabitle
 ) -> None:

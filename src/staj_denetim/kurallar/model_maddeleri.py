@@ -41,7 +41,7 @@ def _surumleri_yukle() -> dict[str, dict[str, str]]:
 _KABUL_ALANLARI = _kabul_alanlarini_yukle()
 _SURUMLER = _surumleri_yukle()
 # Fakültenin boş dönem içi formunun (EK-1A) başlık kutusu; sistem EK-1A'yı bununla üretir.
-# K-A21 açık: bölüm sayfası KDYS.FR.0297 diyor, indirilen form 0398; karara kadar 0398.
+# K-33: KDYS.FR.0398 kullanılır; denetim eski 0297 yazımını da kabul eder.
 EK1A_BASLIK_KUTUSU = BaslikKutusu(
     dokuman_no="KDYS.FR.0398",
     ilk_yayin_tarihi="10.11.2025",
@@ -57,6 +57,9 @@ _DONEM_SURUMLERI = {
             strict=True,
         )
     )
+}
+_DONEM_SURUMLERI["EK-1A (eski numara)"] = _DONEM_SURUMLERI["EK-1A"] | {
+    "Doküman No": "KDYS.FR.0297"
 }
 
 
