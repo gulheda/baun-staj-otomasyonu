@@ -56,7 +56,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-28 (26.12.2026) Komisyon ekranında T.C. ve telefon.** Kullanıcı kararı: komisyon başvuru ayrıntısındaki maskeli T.C. no ve telefonlar olduğu gibi kalır; kaldırılmaz. (K-A15 kapandı.)
 
-**K-29 (26.12.2026) Staj türleri.** BAÜN Bilgisayar Mühendisliği'nde staj türleri: **Yaz stajı 1**, **Yaz stajı 2** ve **Dönem stajı**. Dönem stajı yaz stajıyla aynı EK-1 formu ve aynı kurallarla başvurulur; tek fark tarih penceresi: dönem içinde (güz/bahar), akademik takvime göre. Uygulamada pencere: güz dönemi başlangıcından bahar finallerinin sonuna kadar (bkz. K-A16).
+**K-29 (26.12.2026) Staj türleri.** BAÜN Bilgisayar Mühendisliği'nde staj türleri: **Yaz stajı 1**, **Yaz stajı 2** ve **Dönem stajı**. Düzeltme (aynı gün): kullanıcı bölüm belgelerinin doğru olduğunu teyit etti — dönem içi stajın ayrı formu **EK-1A** ve ayrı kuralları vardır (haftada en az 3 gün, ders ve sınav günleri sayılmaz, başvuru her ayın 10'una kadar; bkz. `docs/kurallar/diger_belgeler_analizi.md`). EK-1A desteği gelene kadar öğrenci Dönem stajı seçemez. Dönem penceresi: güz başlangıcı – bahar finalleri sonu (bkz. K-A16).
 
 ## Açık sorular (kullanıcı kararı bekliyor)
 
@@ -70,6 +70,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 **K-A14 Belge saklama ve silme süresi.** Yüklenen başvuru belgeleri (EK-1, Excel, EK-2, defter, sicil fişi) ve erişim kayıtları ne kadar saklanacak? Öneri: mezuniyetten sonra mevzuatın öngördüğü süre (staj belgeleri öğrenci dosyasının parçası sayılır); web sistemi yalnızca iş akışı kopyasını tutar ve AKTARILDI durumundan N ay sonra siler. N için bölüm/staj komisyonunun görüşü gerekir.
 
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
+
+**K-A17 Boş EK-1A formu.** Dönem stajı desteği için öğrenci bilgisi içermeyen boş bir EK-1A formu (Word/PDF) gerekiyor; depoda yok. Kullanıcıdan istenecek.
 
 
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
