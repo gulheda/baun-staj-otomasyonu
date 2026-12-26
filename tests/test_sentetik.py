@@ -19,7 +19,7 @@ from staj_denetim.kurallar import firma, model_maddeleri, ogrenci, secimler, tar
 from staj_denetim.pdf_yapisi import kutudaki_yapistirma, pdf_incele
 from staj_denetim.sentetik import uret
 from staj_denetim.sentetik.gorseller import YAPISTIRMA_BOYUTLARI, pdf_sayfasina_uygula
-from staj_denetim.sentetik.varyantlar import varyantlar
+from staj_denetim.sentetik.varyantlar import donem_varyantlari, varyantlar
 from staj_denetim.tekrar import tekrar_gruplari
 
 
@@ -133,7 +133,13 @@ def test_etiketler_kural_sonuclariyla_eslesir(belgeler: list[Path]) -> None:
             yetkili.madde_18(a.yetkili_telefon, a.yetkili_kasesi, a.firma_telefonu, a.firma_kasesi),
             tarihler.madde_21(a.onay_tarihi, yukleme, a.baslangic),
             model_maddeleri.madde_25(a.baslik_kutusu),
-            tarihler.madde_26(a.baslangic, a.bitis, a.gun_sayisi_alani, a.cumartesi),
+            tarihler.madde_26(
+                a.baslangic,
+                a.bitis,
+                a.gun_sayisi_alani,
+                a.cumartesi,
+                donem_staji=etiket["donem_staji"],
+            ),
         )
         beklenen = etiket["beklenen"]
         assert all(beklenen[str(s.madde)] == s.karar for s in sonuclar), varyant.ad
@@ -275,3 +281,18 @@ def test_yeniden_uretim_eski_ciktilari_temizler(tmp_path: Path) -> None:
     }
     for ad in diger_adlar:
         assert (tmp_path / ad).read_text(encoding="utf-8") == "korunacak"
+
+
+def test_donem_varyantlari_yalniz_bayrakla_uretilir(tmp_path: Path) -> None:
+    varsayilan = uret(len(varyantlar), 1, tmp_path / "varsayilan")
+    assert not any(_etiket(yol)["donem_staji"] for yol in varsayilan)
+    tum = uret(len(varyantlar) + len(donem_varyantlari), 1, tmp_path / "donem", donem=True)
+    for yol, varyant in zip(tum[len(varyantlar) :], donem_varyantlari, strict=True):
+        etiket = _etiket(yol)
+        assert etiket["varyant"] == varyant.ad and etiket["donem_staji"] is True
+        a = etiket["alanlar"]
+        karar = tarihler.madde_26(
+            a["baslangic"], a["bitis"], a["gun_sayisi_alani"], a["cumartesi"], donem_staji=True
+        ).karar
+        assert etiket["beklenen"]["26"] == karar
+        assert karar == ("YANLIS" if varyant.bozuk_madde == 26 else "DOGRU")

@@ -5,7 +5,13 @@ from typing import Any
 from staj_denetim.dogrulayicilar import bos_mu, eh_coz, tarih_coz
 from staj_denetim.kurallar.temel import sonuc
 from staj_denetim.sonuc import Karar, KuralSonucu
-from staj_denetim.takvim import gun_dokumu, is_gunleri, resmi_tatiller, staj_penceresi
+from staj_denetim.takvim import (
+    donem_staj_penceresi,
+    gun_dokumu,
+    is_gunleri,
+    resmi_tatiller,
+    staj_penceresi,
+)
 
 _AY_ADLARI = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
 
@@ -52,23 +58,34 @@ def madde_21(onay_tarihi: str, yukleme_tarihi: date, baslangic: str) -> KuralSon
     return sonuc(21, Karar.DOGRU, f"Onay yüklemeyi geçmiyor. {sure}", kanit)
 
 
-def _pencere_karari(ilk: date | None, son: date | None) -> tuple[Karar, str]:
+# shortcut: EK-1A görevi gelene kadar dönem stajı yalnız pencere denetimidir; haftada 3 gün,
+# ders/sınav günleri ve 20 ardışık iş günü kuralları dönem stajına göre uyarlanmadı.
+def _pencere_karari(
+    ilk: date | None, son: date | None, donem_staji: bool = False
+) -> tuple[Karar, str]:
     if ilk is None:
         return Karar.BELIRSIZ, "Başlangıç tarihi okunamadı."
     try:
-        acilis, kapanis = staj_penceresi(ilk.year)
+        acilis, kapanis = donem_staj_penceresi(ilk) if donem_staji else staj_penceresi(ilk.year)
     except KeyError:
-        return Karar.BELIRSIZ, f"{ilk.year} için yaz stajı takvimi bulunamadı."
+        tur = "dönem stajı" if donem_staji else "yaz stajı"
+        return Karar.BELIRSIZ, f"{ilk.year} için {tur} takvimi bulunamadı."
+    if donem_staji and ilk < acilis:
+        return Karar.YANLIS, f"Dönem stajı {acilis:%d.%m.%Y} güz başlangıcından önce başlayamaz."
     if ilk < acilis:
         return Karar.YANLIS, f"Staj {acilis:%d.%m.%Y} tarihinden önce başlayamaz."
     if son is None:
         return Karar.BELIRSIZ, "Bitiş tarihi okunamadı."
     if kapanis is None:
         return Karar.BELIRSIZ, "Staj döneminin bitişi bilinmiyor, takvim henüz yayımlanmadı."
+    if son > kapanis and donem_staji:
+        sinir = f"{kapanis:%d.%m.%Y} bahar finalleri sonundan"
+        return Karar.YANLIS, f"Dönem stajı {sinir} sonra bitemez."
     if son > kapanis:
         guz = kapanis + timedelta(days=1)
         return Karar.YANLIS, f"Staj {guz:%d.%m.%Y} günü başlayan güz yarıyılından önce bitmeli."
-    return Karar.DOGRU, f"Tarihler {acilis:%d.%m.%Y}–{kapanis:%d.%m.%Y} staj döneminde."
+    donem = "dönem stajı penceresinde" if donem_staji else "staj döneminde"
+    return Karar.DOGRU, f"Tarihler {acilis:%d.%m.%Y}–{kapanis:%d.%m.%Y} {donem}."
 
 
 def _pazar_notu(son: date) -> str:
@@ -86,6 +103,7 @@ def madde_26(
     gun_sayisi_alani: str,
     cumartesi_alani: str,
     yarim_gun_sayilir: bool = False,
+    donem_staji: bool = False,
 ) -> KuralSonucu:
     ilk, son = tarih_coz(baslangic).tarih, tarih_coz(bitis).tarih
     cumartesi = eh_coz(cumartesi_alani) is True
@@ -95,13 +113,14 @@ def madde_26(
     if not alan_dogru:
         gerekceler.append("Gün sayısı alanında 20 yazmalıdır.")
 
-    pencere, aciklama = _pencere_karari(ilk, son)
+    pencere, aciklama = _pencere_karari(ilk, son, donem_staji)
     kanit: dict[str, Any] = {
         "cumartesi_sayilir": cumartesi,
         "yarim_gun_sayilir": yarim_gun_sayilir,
         "is_gunu_cumartesili": None,
         "is_gunu_cumartesisiz": None,
         "pencere_karari": pencere,
+        "donem_staji": donem_staji,
     }
     if ilk is None or son is None:
         gerekceler.append(aciklama)
