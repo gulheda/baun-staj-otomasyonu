@@ -46,5 +46,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-12 | Arayüz: grafit koyu tema, dosya sarısı vurgu, EK-1 kâğıdı | claude-opus | W-11 | ✅ |
 | W-13 | Arayüz: hareket, staj takvimi, öğrenci yol çizgisi | claude-opus | W-12 | ✅ |
 | W-16 | Arayüz: 3B dosyalı ana masa ve inceleme ekranı | claude-opus | W-13 | ✅ |
-| W-17 | Tanıtım verisi ve statik önbellek kırma | claude-sonnet | W-16 | 🔄 |
+| W-17 | Tanıtım verisi ve statik önbellek kırma | claude-sonnet | W-16 | ✅ |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
