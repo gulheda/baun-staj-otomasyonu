@@ -71,11 +71,15 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
 
-**K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari, KDYS.FR.0297): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
+**K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari; bölüm sayfası KDYS.FR.0297 diyor, indirilen dosyanın başlık kutusu KDYS.FR.0398 — bkz. K-A21): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
 
 **K-A18 Dönem içi başvuruda "her ayın 10'u".** Bölüm sayfası: "Dönem içi staj başvuruları her ayın 10. gününe kadar (10. gün dâhil) yapılmalıdır." Anlamı ne: (a) staj hangi ay başlayacaksa bir önceki ayın 10'una kadar mı, (b) başlangıç ayının 10'una kadar mı? Ayrıca formdaki "başlangıçtan 20 gün önce teslim" kuralı dönem içinde de aynen geçerli mi? Öneri: (a) ve 20 gün kuralı da geçerli; ikisi birlikte denetlenir.
 
 **K-A19 Dönem içi stajda ders/sınav günleri.** Yönerge 6-ç: "Öğrencinin dersinin veya sınavının olduğu günlerde staj yaptırılamaz." Sistem öğrencinin ders programını bilmiyor. Öneri: öğrenci başvuruda "işaretlediğim günlerde dersim/sınavım yok" beyanını işaretler; hocanın kontrol listesine elle kontrol maddesi eklenir (otomatik karar yok).
+
+**K-A20 Dönem stajında onaysız cumartesi ve "haftada en az 3 gün".** K-07 gereği cumartesi komisyon kabul etmeden iş günü sayılmaz; dönem stajında da süre iki senaryoyla (cumartesili/cumartesisiz) hesaplanır. Açık nokta: öğrenci örneğin Pzt-Sal-Cmt işaretlediyse, cumartesi onaylanmadan "haftada en az 3 gün" şartı sağlanmış sayılır mı? Öneri: hayır; onay yoksa cumartesisiz gün sayısına bakılır, hoca cumartesiyi kabul ederse şart sağlanır.
+
+**K-A21 EK-1A form numarası.** Bölüm sayfası "EK-1A | KDYS.FR.0297" diyor; fakülte sitesinden indirilen boş formun başlık kutusu KDYS.FR.0398 (ilk yayın 10.11.2025, rev. 00) ve başlığı "DÖNEM İÇİ ZORUNLU STAJ KABUL FORMU". Üretilen belgede şimdilik indirilen dosyadaki numara kullanılıyor; denetim ikisini de kabul ediyor. Hangisi geçerli?
 
 
 
