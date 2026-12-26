@@ -49,5 +49,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-17 | Tanıtım verisi ve statik önbellek kırma | claude-sonnet | W-16 | ✅ |
 | W-19 | Öğrenci ekranı: 3B dosya ve kolay kullanım | claude-opus | W-17 | ✅ |
 | W-20 | Staj türleri: Yaz stajı 1-2 (Dönem stajı EK-1A görevini bekliyor) | claude-opus | K-29 | ✅ |
-| W-21 | Dönem stajı (EK-1A) desteği | claude-opus | W-20 | 🔄 |
+| W-21 | Dönem stajı (EK-1A) desteği | claude-opus | W-20 | ✅ |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
