@@ -120,7 +120,7 @@ def test_excel_birlesik_ve_indirmeler_kayitli(
     assert [satir[3] for satir in satirlar] == numaralar
     assert satirlar[0] == (
         1, "2026130000", "Ayşe Yılmaz", numaralar[0], "T.C.", ogrenci.email, "0532 123 45 67",
-        "Zorunlu staj 1", "03.08.2026", "07.08.2026", 5, "=1+1", "0266 123 45 67",
+        "Yaz stajı 1", "03.08.2026", "07.08.2026", 5, "=1+1", "0266 123 45 67",
         "firma@ornek.test", "Deniz Yılmaz", "Bilgisayar Mühendisi", "E", "H", "H",
     )
     assert sayfa["L2"].data_type == "s"

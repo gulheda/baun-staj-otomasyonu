@@ -6,19 +6,40 @@ from importlib.resources import files
 import holidays
 import yaml
 
+type _Pencereler = dict[int, tuple[date, date | None]]
 
-def _staj_pencerelerini_yukle() -> dict[int, tuple[date, date | None]]:
+
+def _staj_pencerelerini_yukle() -> tuple[_Pencereler, _Pencereler]:
     kaynak = files("staj_denetim").joinpath("veri", "akademik_takvim.yaml")
     with kaynak.open(encoding="utf-8") as dosya:
-        pencereler = yaml.safe_load(dosya)["yaz_staj_penceresi"]
-    return {yil: (veri["baslangic"], veri["bitis"]) for yil, veri in pencereler.items()}
+        takvim = yaml.safe_load(dosya)
+    yaz = {
+        yil: (veri["baslangic"], veri["bitis"])
+        for yil, veri in takvim["yaz_staj_penceresi"].items()
+    }
+    # K-29/K-A16: dönem stajı güz başlangıcından bahar finallerinin sonuna kadar,
+    # yarıyıl tatili dahil. "2024-25" kaydındaki guz_baslangic 2025-26 yılını açar.
+    yillar = takvim["egitim_yillari"]
+    donem = {}
+    for ad, veri in yillar.items():
+        yil = int(ad[:4]) + 1
+        if veri.get("guz_baslangic"):
+            sonraki = yillar.get(f"{yil}-{(yil + 1) % 100:02d}")
+            donem[yil] = (veri["guz_baslangic"], sonraki and sonraki["bahar_final"]["bitis"])
+    return yaz, donem
 
 
-_STAJ_PENCERELERI = _staj_pencerelerini_yukle()
+_STAJ_PENCERELERI, _DONEM_PENCERELERI = _staj_pencerelerini_yukle()
 
 
 def staj_penceresi(yil: int) -> tuple[date, date | None]:
     return _STAJ_PENCERELERI[yil]
+
+
+def donem_staj_penceresi(baslangic: date) -> tuple[date, date | None]:
+    """Başlangıcın düştüğü eğitim yılının dönem penceresi; takvim yoksa KeyError."""
+    # Eylülden önceki başlangıç önceki eğitim yılına aittir; yaz ayları iki pencerenin dışında.
+    return _DONEM_PENCERELERI[baslangic.year if baslangic.month >= 9 else baslangic.year - 1]
 
 
 @lru_cache(maxsize=32)

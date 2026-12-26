@@ -4,7 +4,7 @@ import holidays
 import pytest
 
 from staj_denetim import takvim
-from staj_denetim.takvim import is_gunleri, resmi_tatiller, staj_penceresi
+from staj_denetim.takvim import donem_staj_penceresi, is_gunleri, resmi_tatiller, staj_penceresi
 
 
 @pytest.mark.parametrize(
@@ -19,6 +19,25 @@ from staj_denetim.takvim import is_gunleri, resmi_tatiller, staj_penceresi
 )
 def test_staj_penceresi(yil: int, ilk: date, son: date | None) -> None:
     assert staj_penceresi(yil) == (ilk, son)
+
+
+@pytest.mark.parametrize(
+    ("gun", "ilk", "son"),
+    [
+        (date(2023, 10, 2), date(2023, 10, 2), date(2024, 6, 4)),
+        (date(2026, 3, 2), date(2025, 9, 22), date(2026, 6, 30)),
+        (date(2026, 8, 3), date(2025, 9, 22), date(2026, 6, 30)),
+        (date(2026, 11, 2), date(2026, 9, 14), date(2027, 6, 18)),
+    ],
+)
+def test_donem_staj_penceresi(gun: date, ilk: date, son: date) -> None:
+    assert donem_staj_penceresi(gun) == (ilk, son)
+
+
+@pytest.mark.parametrize("gun", [date(2022, 10, 3), date(2027, 9, 20)])
+def test_donem_staj_penceresi_takvim_eksik(gun: date) -> None:
+    with pytest.raises(KeyError):
+        donem_staj_penceresi(gun)
 
 
 def test_iki_uc_dahil_hafta_sonu() -> None:

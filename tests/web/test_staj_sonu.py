@@ -343,7 +343,7 @@ def test_aktar_excel_ve_toplu_isaretleme(
     )
     tamamlanma = timezone.localdate(ilk.history.first().history_date).strftime("%d.%m.%Y")
     assert ilk_satir == (
-        1, "000123", "Ayşe Yılmaz", "Zorunlu staj 1", "03.08.2026", "08.08.2026", 5,
+        1, "000123", "Ayşe Yılmaz", "Yaz stajı 1", "03.08.2026", "08.08.2026", 5,
         "=1+1", tamamlanma,
     )
     assert sayfa["H2"].data_type == "s" and kimlik not in ilk_satir

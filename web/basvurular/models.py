@@ -169,9 +169,10 @@ class BasvuruGecmisAlanlari(models.Model):
 
 class Basvuru(ConcurrentTransitionMixin, models.Model):
     class StajTuru(models.TextChoices):
-        ZORUNLU_1 = "ZORUNLU_1", "Zorunlu staj 1"
-        ZORUNLU_2 = "ZORUNLU_2", "Zorunlu staj 2"
-        ISTEGE_BAGLI = "ISTEGE_BAGLI", "İsteğe bağlı staj"
+        # K-29: eski değerler korunur, yalnız etiketler değişti.
+        ZORUNLU_1 = "ZORUNLU_1", "Yaz stajı 1"
+        ZORUNLU_2 = "ZORUNLU_2", "Yaz stajı 2"
+        DONEM = "DONEM", "Dönem stajı"
 
     class Durum(models.TextChoices):
         TASLAK = "TASLAK", "Taslak"

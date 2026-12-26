@@ -153,3 +153,35 @@ def test_madde_26_eksik_veri() -> None:
     assert madde_26("14.07.2026", "", "20", "H").karar is Karar.YANLIS
     assert madde_26("03.08.2026", "", "30", "H").karar is Karar.YANLIS
     assert madde_26("01.08.2022", "26.08.2022", "20", "H").karar is Karar.BELIRSIZ
+
+
+@pytest.mark.parametrize(
+    ("ilk", "son", "karar", "gerekce"),
+    [
+        ("02.11.2026", "27.11.2026", Karar.DOGRU, "dönem stajı penceresinde"),
+        # Sınır günleri: güz başlangıcı ve bahar finallerinin son günü dahil.
+        ("14.09.2026", "09.10.2026", Karar.DOGRU, "dönem stajı penceresinde"),
+        ("13.09.2026", "09.10.2026", Karar.YANLIS, "güz başlangıcından önce"),
+        ("24.05.2027", "18.06.2027", Karar.DOGRU, "dönem stajı penceresinde"),
+        ("25.05.2027", "19.06.2027", Karar.YANLIS, "bahar finalleri sonundan"),
+        # K-A16: yarıyıl tatili şimdilik pencereye dahil.
+        ("18.01.2027", "12.02.2027", Karar.DOGRU, "14.09.2026–18.06.2027"),
+        ("03.08.2026", "28.08.2026", Karar.YANLIS, "bahar finalleri sonundan"),
+        ("15.06.2026", "10.07.2026", Karar.YANLIS, "30.06.2026 bahar finalleri"),
+        ("01.09.2026", "28.09.2026", Karar.YANLIS, "güz başlangıcından önce"),
+        ("01.11.2027", "26.11.2027", Karar.BELIRSIZ, "dönem stajı takvimi bulunamadı"),
+        ("07.11.2022", "02.12.2022", Karar.BELIRSIZ, "dönem stajı takvimi bulunamadı"),
+    ],
+)
+def test_madde_26_donem_staji_penceresi(ilk: str, son: str, karar: Karar, gerekce: str) -> None:
+    sonuc = madde_26(ilk, son, "20", "H", donem_staji=True)
+    assert sonuc.karar is karar, sonuc.gerekce
+    assert gerekce in sonuc.gerekce
+    assert sonuc.kanit["donem_staji"] is True
+
+
+def test_madde_26_yaz_staji_donem_tarihini_kabul_etmez() -> None:
+    assert madde_26("02.11.2026", "27.11.2026", "20", "H").karar is Karar.YANLIS
+    assert madde_26("03.08.2026", "28.08.2026", "20", "H").karar is Karar.DOGRU
+    # Dönem stajında da 20 iş günü kuralı aynen geçerli.
+    assert madde_26("02.11.2026", "30.11.2026", "20", "H", donem_staji=True).karar is Karar.YANLIS

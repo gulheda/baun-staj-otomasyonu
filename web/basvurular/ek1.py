@@ -8,7 +8,7 @@ from staj_denetim.kurallar.kase import KaseOkumasi
 from staj_denetim.kurallar.temel import sonuc
 from staj_denetim.sonuc import Karar, KuralSonucu
 
-from .models import Ek1Formu
+from .models import Basvuru, Ek1Formu
 
 MADDE_ALANLARI = {
     1: ("ogrenci_no",),
@@ -78,8 +78,11 @@ def form_sonuclari(form: Ek1Formu, bugun: date) -> list[KuralSonucu]:
     alan = ek1_alanlari(form)
     # K-07: beyanı 13'te ve belgede koru, komisyon onayına kadar 26'da sayma.
     hesap = alan.model_copy(update={"cumartesi": "H"})
+    donem = form.basvuru.staj_turu == Basvuru.StajTuru.DONEM
     maddeler = [
-        alan_maddesi(no, hesap if no == 26 else alan, yukleme_tarihi=None, bugun=bugun)
+        alan_maddesi(
+            no, hesap if no == 26 else alan, yukleme_tarihi=None, bugun=bugun, donem_staji=donem
+        )
         for no in MADDE_ALANLARI
     ]
     maddeler.extend(

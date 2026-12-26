@@ -46,6 +46,9 @@ def test_tanitim_verisi_dagilimi_tekrari_ve_ana_masa(
         == 5
     )
     assert not Bildirim.objects.exclude(durum=Bildirim.Durum.IPTAL).exists()
+    assert set(Basvuru.objects.values_list("staj_turu", flat=True)) == {
+        "ZORUNLU_1", "ZORUNLU_2",
+    }
 
     client.force_login(Kullanici.objects.get(rol=Kullanici.Rol.KOMISYON))
     masa = client.get(reverse("ana_masa"))

@@ -10,7 +10,15 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from basvurular import denetim
-from basvurular.models import Basvuru, Belge, DenetimIsi, DenetimSonucu, Itiraz, Kullanici
+from basvurular.models import (
+    Basvuru,
+    Belge,
+    DenetimIsi,
+    DenetimSonucu,
+    Itiraz,
+    Kullanici,
+    MaddeSonucu,
+)
 from django.core.management import call_command
 from django.db import connections, transaction
 from django.test import Client
@@ -503,3 +511,28 @@ def test_imza_maddesinde_dogru_veya_belirsiz_sonuca_itiraz_edilemez(
         adres = reverse("itiraz_birak", args=[basvuru.pk, madde.pk])
         assert client.post(adres, {"metin": "İmza belgede mevcut."}).status_code == 403
     assert not Itiraz.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("tur", "donem"), [(Basvuru.StajTuru.ZORUNLU_1, False), (Basvuru.StajTuru.DONEM, True)]
+)
+def test_model_yolu_staj_turunu_kurala_iletir(
+    client: Client,
+    basvuru: Basvuru,
+    istemci_fabrikasi: Mock,
+    django_capture_on_commit_callbacks,
+    monkeypatch: pytest.MonkeyPatch,
+    tur: str,
+    donem: bool,
+) -> None:
+    Basvuru.objects.filter(pk=basvuru.pk).update(staj_turu=tur)
+    casus = Mock(wraps=denetim.belge_denetle)
+    monkeypatch.setattr(denetim, "belge_denetle", casus)
+    with django_capture_on_commit_callbacks(execute=True):
+        _gonder(client, basvuru)
+    _kuyrugu_isle()
+    assert casus.call_args.kwargs["donem_staji"] is donem
+    madde_26 = MaddeSonucu.objects.get(sonuc__belge__basvuru=basvuru, madde=26)
+    assert madde_26.kanit["donem_staji"] is donem
+    beklenen = Karar.YANLIS if donem else Karar.DOGRU  # Ağustos tarihleri dönem dışında
+    assert madde_26.karar == beklenen

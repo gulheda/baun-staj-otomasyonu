@@ -1,5 +1,6 @@
 import csv
 import json
+from datetime import date
 from pathlib import Path
 from shutil import copyfile
 from typing import Any
@@ -256,3 +257,20 @@ def test_yukleme_tarihleriyle_ayni_yola_cozulen_cikti_reddedilir(
     denetim.assert_not_called()
     assert {yol.name for yol in cikti.iterdir()} == {cikti_adi}
     assert cakisan_yol.read_text(encoding="utf-8") == icerik
+
+
+def test_model_kipi_etiketteki_donem_stajini_iletir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "001.pdf").write_bytes(b"%PDF-")
+    (tmp_path / "001.etiket.json").write_text('{"donem_staji": true}', encoding="utf-8")
+    (tmp_path / "002.pdf").write_bytes(b"%PDF-")
+    yakala = Mock(return_value=[])
+    monkeypatch.setattr(cli, "toplu_denetle", yakala)
+    monkeypatch.setattr(cli, "OpenAIUyumluIstemci", Mock())
+    monkeypatch.setattr(cli, "Ayarlar", Mock())
+    tarih = date(2026, 7, 1)
+    cli._modellerle_denetle(
+        [tmp_path / "001.pdf", tmp_path / "002.pdf"], {"001": tarih, "002": tarih}, tarih
+    )
+    assert [g.donem_staji for g in yakala.call_args.args[0]] == [True, False]
