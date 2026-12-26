@@ -2,21 +2,30 @@
 {% load arayuz %}
 {% block baslik %}{{ basvuru }} · Komisyon{% endblock %}
 {% block icerik_sinifi %}icerik icerik-genis{% endblock %}
-{% block geri %}<a class="geri" href="{% url 'komisyon' %}">Başvurular</a>{% endblock %}
 {% block icerik %}
-  {% adimlar basvuru as ilerleme %}
   {% with ad=ek1.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" no=ek1.ogrenci_no|default:basvuru.ogrenci.ogrenci_no ilk=ek1.baslangic|default:basvuru.baslangic_tarihi son=ek1.bitis|default:basvuru.bitis_tarihi firma=ek1.firma_adi|default:basvuru.firma_adi %}
-  <div class="sayfa-baslik">
-    <div>
-      <span class="evrak-no vt-evrak">{{ basvuru.evrak_no }}</span>
-      <h1><span class="vt-ad">{{ ad }}</span></h1>
-      <p class="baslik-alt">{{ basvuru }}{% if firma %} · {{ firma }}{% endif %} · <span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
-    </div>
+  <div class="inc-ust">
+    {% if user.rol == "KOMISYON" %}
+      <a class="ikon" href="{% url 'ana_masa' %}" aria-label="Ana masaya dön"><svg class="i"><use href="#i-back"/></svg></a>
+    {% else %}
+      <a class="ikon" href="{% url 'komisyon' %}" aria-label="Başvurulara dön"><svg class="i"><use href="#i-back"/></svg></a>
+    {% endif %}
+    <a class="inc-liste" href="{% url 'komisyon' %}">Başvurular</a>
+    {% if sira.k %}
+      <nav class="sayac" aria-label="{% if user.rol == 'KOMISYON' %}İncelemeni bekleyen başvurular{% else %}İncelemede bekleyen başvurular{% endif %}">
+        {% if sira.onceki %}<a class="ikon" href="{% url 'komisyon_basvuru_ayrinti' sira.onceki %}" rel="prev" aria-label="Önceki başvuru"><svg class="i"><use href="#i-prev"/></svg></a>{% else %}<span class="ikon" aria-hidden="true"><svg class="i"><use href="#i-prev"/></svg></span>{% endif %}
+        <span class="sayac-sira" aria-current="page">{{ sira.k }} / {{ sira.n }}</span>
+        {% if sira.sonraki %}<a class="ikon" href="{% url 'komisyon_basvuru_ayrinti' sira.sonraki %}" rel="next" aria-label="Sonraki başvuru"><svg class="i"><use href="#i-next"/></svg></a>{% else %}<span class="ikon" aria-hidden="true"><svg class="i"><use href="#i-next"/></svg></span>{% endif %}
+      </nav>
+    {% elif sira.sonraki_bekleyen %}
+      <a class="inc-sonraki" href="{% url 'komisyon_basvuru_ayrinti' sira.sonraki_bekleyen %}">Sıradaki bekleyen başvuru<svg class="i"><use href="#i-next"/></svg></a>
+    {% endif %}
     {% if defter_incelenebilir %}
-      <p><a class="dugme dugme-birincil" href="{% url 'defter_incele' basvuru.pk %}">Staj defterini incele</a></p>
+      <a class="dugme dugme-birincil inc-sag" href="{% url 'defter_incele' basvuru.pk %}">Staj defterini incele</a>
     {% endif %}
   </div>
 
+  {% adimlar basvuru as ilerleme %}
   <ol class="adim-seridi" aria-label="Süreç adımları">
     {% for adim in ilerleme.liste %}
       <li class="{{ adim.hal }}"{% if adim.hal == "simdi" %} aria-current="step"{% endif %}>{{ adim.ad }}</li>
@@ -25,65 +34,55 @@
 
   <div class="inceleme">
     <figure class="kagit">
-      <svg viewBox="0 0 210 297" role="img" aria-labelledby="kagit-baslik">
+      <svg viewBox="0 0 600 848" role="img" aria-labelledby="kagit-baslik">
         <title id="kagit-baslik">EK-1 staj başvuru formu, başvurudaki bilgilerle</title>
-        <text x="16" y="17" class="k-lab">Bilgisayar Mühendisliği Bölümü</text>
-        <rect x="176" y="11" width="18" height="8" class="k-cizgi"/>
-        <text x="185" y="16.6" class="k-bolum" text-anchor="middle">EK-1</text>
-        <text x="16" y="31" class="k-baslik">Staj başvuru formu</text>
-        <line x1="16" y1="36" x2="194" y2="36" class="k-cizgi-koyu"/>
+        <text x="48" y="62" class="k-lab">Bilgisayar Mühendisliği Bölümü</text>
+        <rect x="496" y="42" width="56" height="26" class="k-kutu-koyu"/>
+        <text x="524" y="60" class="k-ek" text-anchor="middle">EK-1</text>
+        <text x="48" y="112" class="k-baslik">Staj başvuru ve kabul formu</text>
+        <line x1="48" y1="132" x2="552" y2="132" class="k-cizgi-koyu"/>
 
-        <text x="16" y="46" class="k-bolum">1. Öğrenci</text>
-        <rect x="16" y="49" width="178" height="24" class="k-cizgi"/>
-        <line x1="16" y1="61" x2="194" y2="61" class="k-cizgi"/><line x1="105" y1="49" x2="105" y2="73" class="k-cizgi"/>
-        <text x="19" y="53.5" class="k-lab">Adı soyadı</text><text x="19" y="58.6" class="k-deger">{{ ad|truncatechars:32 }}</text>
-        <text x="108" y="53.5" class="k-lab">Öğrenci no</text><text x="108" y="58.6" class="k-deger k-mono">{{ no|default:"—" }}</text>
-        <text x="19" y="65.5" class="k-lab">Bölüm</text><text x="19" y="70.6" class="k-deger">Bilgisayar Mühendisliği</text>
-        <text x="108" y="65.5" class="k-lab">Staj türü</text><text x="108" y="70.6" class="k-deger">{{ basvuru.get_staj_turu_display }}</text>
+        <text x="48" y="166" class="k-bolum">Öğrenci bilgileri</text>
+        <text x="48" y="195" class="k-lab">Adı soyadı</text><rect x="178" y="178" width="374" height="26" class="k-kutu"/><text x="190" y="196" class="k-deger">{{ ad|truncatechars:44 }}</text>
+        <text x="48" y="227" class="k-lab">Öğrenci no</text><rect x="178" y="210" width="374" height="26" class="k-kutu"/><text x="190" y="228" class="k-deger">{{ no|default:"—" }}</text>
+        <text x="48" y="259" class="k-lab">Staj türü</text><rect x="178" y="242" width="374" height="26" class="k-kutu"/><text x="190" y="260" class="k-deger">{{ basvuru.get_staj_turu_display }}</text>
 
-        <text x="16" y="84" class="k-bolum">2. Staj</text>
-        <rect x="16" y="87" width="178" height="24" class="k-cizgi"/>
-        <line x1="16" y1="99" x2="194" y2="99" class="k-cizgi"/><line x1="105" y1="87" x2="105" y2="111" class="k-cizgi"/>
-        <text x="19" y="91.5" class="k-lab">Başlama tarihi</text><text x="19" y="96.6" class="k-deger k-mono">{{ ilk|date:"d.m.Y"|default:"—" }}</text>
-        <text x="108" y="91.5" class="k-lab">Bitiş tarihi</text><text x="108" y="96.6" class="k-deger k-mono">{{ son|date:"d.m.Y"|default:"—" }}</text>
-        <text x="19" y="103.5" class="k-lab">İş günü</text><text x="19" y="108.6" class="k-deger k-mono">{{ ilk|is_gunu:son }}</text>
-        <text x="108" y="103.5" class="k-lab">Cumartesi çalışma</text><text x="108" y="108.6" class="k-deger">{{ ek1.cumartesi|default:"—" }}</text>
+        <text x="48" y="300" class="k-bolum">Staj yeri bilgileri</text>
+        <text x="48" y="329" class="k-lab">Firma adı</text><rect x="178" y="312" width="374" height="26" class="k-kutu"/><text x="190" y="330" class="k-deger">{{ firma|default:"—"|truncatechars:46 }}</text>
+        <text x="48" y="361" class="k-lab">Faaliyet alanı</text><rect x="178" y="344" width="374" height="26" class="k-kutu"/><text x="190" y="362" class="k-deger">{{ ek1.faaliyet_alani|default:"—"|truncatechars:46 }}</text>
+        <text x="48" y="393" class="k-lab">Yetkili / unvan</text><rect x="178" y="376" width="374" height="26" class="k-kutu"/><text x="190" y="394" class="k-deger">{{ ek1.yetkili_ad_soyad|default:"—"|truncatechars:24 }}{% if ek1.yetkili_unvan %} · {{ ek1.yetkili_unvan|truncatechars:20 }}{% endif %}</text>
 
-        <text x="16" y="122" class="k-bolum">3. İşyeri</text>
-        <rect x="16" y="125" width="178" height="36" class="k-cizgi"/>
-        <line x1="16" y1="137" x2="194" y2="137" class="k-cizgi"/><line x1="16" y1="149" x2="194" y2="149" class="k-cizgi"/><line x1="105" y1="149" x2="105" y2="161" class="k-cizgi"/>
-        <text x="19" y="129.5" class="k-lab">Firma adı</text><text x="19" y="134.6" class="k-deger">{{ firma|default:"—"|truncatechars:64 }}</text>
-        <text x="19" y="141.5" class="k-lab">Faaliyet alanı</text><text x="19" y="146.6" class="k-deger">{{ ek1.faaliyet_alani|default:"—"|truncatechars:64 }}</text>
-        <text x="19" y="153.5" class="k-lab">Yetkili</text><text x="19" y="158.6" class="k-deger">{{ ek1.yetkili_ad_soyad|default:"—"|truncatechars:32 }}</text>
-        <text x="108" y="153.5" class="k-lab">Unvanı</text><text x="108" y="158.6" class="k-deger">{{ ek1.yetkili_unvan|default:"—"|truncatechars:32 }}</text>
+        <text x="48" y="434" class="k-bolum">Staj dönemi</text>
+        <text x="48" y="463" class="k-lab">Başlangıç – bitiş</text><rect x="178" y="446" width="374" height="26" class="k-kutu"/><text x="190" y="464" class="k-deger">{{ ilk|date:"d.m.Y"|default:"—" }}  –  {{ son|date:"d.m.Y"|default:"—" }}</text>
+        <text x="48" y="495" class="k-lab">İş günü</text><rect x="178" y="478" width="374" height="26" class="k-kutu"/><text x="190" y="496" class="k-deger">{{ ilk|is_gunu:son }}</text>
+        <text x="48" y="535" class="k-lab">Cumartesi çalışılıyor mu?</text>
+        <rect x="330" y="523" width="14" height="14" class="k-kutu-koyu"/><text x="352" y="535" class="k-lab">Evet</text>
+        <rect x="410" y="523" width="14" height="14" class="k-kutu-koyu"/><text x="432" y="535" class="k-lab">Hayır</text>
+        {% if ek1.cumartesi == "E" %}<path d="M332 530l4 4 7-10" class="k-isaret"/>{% elif ek1.cumartesi == "H" %}<path d="M412 530l4 4 7-10" class="k-isaret"/>{% endif %}
 
-        <text x="16" y="172" class="k-bolum">4. İmza ve onay</text>
-        <rect x="16" y="175" width="178" height="62" class="k-cizgi"/>
-        <line x1="94" y1="175" x2="94" y2="237" class="k-cizgi"/>
-        <text x="19" y="180" class="k-lab">Öğrenci imzası</text>
-        <line x1="22" y1="213" x2="80" y2="213" class="k-cizgi"/>
-        <text x="22" y="219" class="k-lab">Ad soyad</text><text x="22" y="225" class="k-deger">{{ ad|truncatechars:24 }}</text>
-        <text x="97" y="180" class="k-lab">İşyeri yetkilisi · imza ve kaşe</text>
-        <line x1="100" y1="213" x2="150" y2="213" class="k-cizgi"/>
-        <text x="100" y="219" class="k-lab">Ad soyad</text><text x="100" y="225" class="k-deger">{{ ek1.yetkili_ad_soyad|default:"—"|truncatechars:20 }}</text>
-        <text x="100" y="231" class="k-lab">Onay tarihi</text><line x1="122" y1="231.5" x2="150" y2="231.5" class="k-cizgi"/>
-        <circle cx="172" cy="207" r="15" class="k-kase"/>
-        <circle cx="172" cy="207" r="12.2" class="k-kase-ic"/>
+        <text x="48" y="584" class="k-lab">Formdaki bilgilerin doğru olduğunu, staj süresince işyeri kurallarına uyacağımı</text>
+        <text x="48" y="599" class="k-lab">beyan ederim.</text>
 
-        <text x="16" y="248" class="k-lab">Formdaki bilgilerin doğru olduğunu, staj süresince işyeri kurallarına uyacağımı beyan ederim.</text>
-        <text x="16" y="259" class="k-bolum">5. Bölüm staj komisyonu</text>
-        <rect x="16" y="262" width="178" height="14" class="k-cizgi"/>
-        <line x1="105" y1="262" x2="105" y2="276" class="k-cizgi"/>
-        <text x="19" y="266.5" class="k-lab">Karar</text><text x="108" y="266.5" class="k-lab">Tarih · imza</text>
-        <line x1="16" y1="282" x2="194" y2="282" class="k-cizgi"/>
-        <text x="16" y="288" class="k-lab k-mono">Evrak no {{ basvuru.evrak_no }}</text>
-        <text x="194" y="288" class="k-lab" text-anchor="end">Sayfa 1 / 1</text>
+        <line x1="48" y1="740" x2="250" y2="740" class="k-cizgi"/>
+        <text x="48" y="758" class="k-lab">Öğrenci imzası</text>
+        <text x="48" y="776" class="k-lab">Ad soyad: <tspan class="k-deger-kucuk">{{ ad|truncatechars:26 }}</tspan></text>
+        <line x1="330" y1="740" x2="552" y2="740" class="k-cizgi"/>
+        <text x="330" y="758" class="k-lab">İşyeri yetkilisi · imza / kaşe</text>
+        <text x="330" y="776" class="k-lab">Ad soyad: <tspan class="k-deger-kucuk">{{ ek1.yetkili_ad_soyad|default:"—"|truncatechars:22 }}</tspan></text>
+        <text x="330" y="796" class="k-lab">Onay tarihi</text><line x1="398" y1="797" x2="552" y2="797" class="k-cizgi"/>
+        <circle cx="500" cy="690" r="36" class="k-kase"/>
 
-        <path class="kalem" id="kalem"/>
+        <line x1="48" y1="812" x2="552" y2="812" class="k-cizgi"/>
+        <text x="48" y="832" class="k-lab">Evrak no {{ basvuru.evrak_no }}</text>
+        <text x="552" y="832" class="k-lab" text-anchor="end">Sayfa 1 / 1</text>
       </svg>
+      <div class="isik" id="isik" aria-hidden="true"></div>
     </figure>
 
     <section class="kontrol-paneli">
+      <p class="ogr-bilgi"><span class="vt-evrak">{{ basvuru.evrak_no }}</span> · {{ no|default:"—" }} · {{ basvuru.get_staj_turu_display }}</p>
+      <h1><span class="vt-ad">{{ ad }}</span></h1>
+      <p class="ogr-firma">{% if firma %}{{ firma }} · {% endif %}<span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
       <h2>Hoca kontrol listesi</h2>
       <p class="ipucu">İmza, kaşe ve onay tarihine taranmış nüshadan siz bakarsınız; sistem bu maddelere karar vermez.</p>
       {% if eksik_belgeler %}
@@ -94,13 +93,14 @@
           {% csrf_token %}
           {{ form.non_field_errors }}
           {% for gizli in form.hidden_fields %}{{ gizli.errors }}{{ gizli }}{% endfor %}
-          <div class="maddeler" data-kalem-listesi>
+          <div class="maddeler" data-isik-listesi>
             {% for alan in form.visible_fields %}
-              {% if alan.name == "firma_kasesi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="172 207 21 20">
-              {% elif alan.name == "yetkili_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="124 202 30 14">
-              {% elif alan.name == "onay_tarihi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="124 230 28 6">
-              {% elif alan.name == "ogrenci_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="51 203 34 14">
-              {% elif alan.name == "ayni_nusha" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="47 286.5 34 6">
+              {# data-bolge: kâğıtta vurgulanacak alan, 600×848 düzeninde "x y genişlik yükseklik". #}
+              {% if alan.name == "firma_kasesi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="456 646 88 88">
+              {% elif alan.name == "yetkili_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="320 646 134 140">
+              {% elif alan.name == "onay_tarihi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="320 780 240 24">
+              {% elif alan.name == "ogrenci_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 646 218 140">
+              {% elif alan.name == "ayni_nusha" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 816 520 24">
               {% else %}<div class="madde-not">{% endif %}
               {% include "basvurular/_alan.html" %}
               </div>

@@ -48,7 +48,9 @@ from .models import (
 def _rol_sayfasi(kullanici: Kullanici) -> str:
     if kullanici.rol == Kullanici.Rol.OGRENCI:
         return "basvurularim"
-    if kullanici.rol in {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}:
+    if kullanici.rol == Kullanici.Rol.KOMISYON:
+        return "ana_masa"
+    if kullanici.rol == Kullanici.Rol.YONETICI:
         return "komisyon"
     raise PermissionDenied
 
@@ -328,7 +330,7 @@ def _ayrintiyi_goster(
             "maddeler": maddeler if maddeler is not None else (),
             "hoca_kontrolu": hoca_kontrolu,
             "onceki_duzeltme_notu": onceki_not,
-            "liste": _rol_sayfasi(request.user),
+            "liste": "basvurularim" if _rol_sayfasi(request.user) == "basvurularim" else "komisyon",
         },
         status=durum_kodu,
     )

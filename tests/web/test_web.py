@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
     ("rol", "adres", "baslik"),
     [
         (Kullanici.Rol.OGRENCI, "/basvurularim/", "Başvurularım"),
-        (Kullanici.Rol.KOMISYON, "/komisyon/", "Komisyon başvuruları"),
+        (Kullanici.Rol.KOMISYON, "/komisyon/masa/", "Bekleyen başvuru yok"),
         (Kullanici.Rol.YONETICI, "/komisyon/", "Komisyon başvuruları"),
     ],
 )

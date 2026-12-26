@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, F, OuterRef, Q, Subquery, Value
+from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery, Value
 from django.db.models.functions import Coalesce, Concat
 from django.forms import model_to_dict
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
@@ -17,6 +17,7 @@ from staj_denetim.sonuc import Karar
 
 from .forms import HocaKontrolFormu, KomisyonFiltreFormu
 from .models import Basvuru, Belge, DenetimSonucu, HocaKontrolu, Itiraz, Kullanici, MaddeSonucu
+from .templatetags.arayuz import is_gunu
 
 _KOMISYON_ROLLERI = {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}
 _OZET_DURUMLARI = (
@@ -34,6 +35,7 @@ _TAKVIM_DURUMLARI = (
     Basvuru.Durum.STAJDA,
 )
 TAKVIM_SINIRI = 12
+MASA_KAGIT_SINIRI = 8
 # Görünüm kararı (kural değil): yakın geçmişte bitmiş ve bir yıl içinde başlayacak stajlar.
 TAKVIM_GECMIS = timedelta(days=60)
 TAKVIM_GELECEK = timedelta(days=365)
@@ -53,20 +55,121 @@ def komisyon_uyesi_gerekli(kullanici: Kullanici) -> None:
         raise PermissionDenied
 
 
+def _gonderim_zamani() -> Coalesce:
+    gonderim = Basvuru.history.model.objects.filter(
+        id=OuterRef("pk"),
+        history_change_reason__in=("TASLAK → ON_KONTROLDE", "DUZELTME_BEKLIYOR → ON_KONTROLDE"),
+    ).values("history_date")[:1]
+    return Coalesce("aydinlatma_okuma_zamani", Subquery(gonderim))
+
+
+def bekleyen_basvurular() -> QuerySet[Basvuru]:
+    """İncelemesi komisyon üyesini bekleyenler: İNCELEMEDE olanlar, en eski gönderim önce.
+
+    Başvurular üyeye atanmıyor; her komisyon üyesi hepsini görür ve karar verebilir.
+    """
+    return (
+        Basvuru.objects.filter(durum=Basvuru.Durum.INCELEMEDE)
+        .annotate(gonderim_zamani=_gonderim_zamani())
+        .order_by(F("gonderim_zamani").asc(nulls_last=True), "olusturma", "pk")
+    )
+
+
+_GUNLER = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+
+
+@login_required
+@never_cache
+@require_safe
+def ana_masa(request: HttpRequest) -> HttpResponse:
+    komisyon_uyesi_gerekli(request.user)
+    bugun = timezone.localdate()
+    bekleyen = bekleyen_basvurular().select_related("ogrenci", "ek1_formu").defer(
+        "ek1_formu__tc_kimlik"
+    )
+    ilk = bekleyen.first()
+    sayi = bekleyen.count()
+    stajdakiler = Basvuru.objects.filter(durum=Basvuru.Durum.STAJDA).annotate(
+        son=Coalesce("ek1_formu__bitis", "bitis_tarihi")
+    )
+    # Bitiş tarihi geçmiş stajyerden defter beklenir; düzeltme isteneni de yeniden yükleyecek.
+    defter_bekleyen = Q(son__lt=bugun)
+    rakamlar = stajdakiler.aggregate(
+        stajda=Count("pk", filter=~defter_bekleyen | Q(son__isnull=True)),
+        defter=Count("pk", filter=defter_bekleyen),
+    )
+    rakamlar["defter"] += Basvuru.objects.filter(durum=Basvuru.Durum.DEFTER_DUZELTME).count()
+    # Görünüm kararı: defter okumaları N'ye girmez, ana cümlenin altında ayrı satırda durur.
+    defter_okunacak = Basvuru.objects.filter(durum=Basvuru.Durum.DEFTER_YUKLENDI).count()
+    rakamlar["tamam"] = Basvuru.objects.filter(
+        durum__in=(Basvuru.Durum.TAMAMLANDI, Basvuru.Durum.AKTARILDI)
+    ).count()
+    return render(
+        request,
+        "basvurular/ana_masa.html",
+        {
+            "tarih": f"{_GUNLER[bugun.weekday()]}, {bugun.day} {_AYLAR[bugun.month - 1]}",
+            "bekleyen_sayisi": sayi,
+            "kagit_sayisi": min(sayi, MASA_KAGIT_SINIRI),
+            "ilk": ilk,
+            "defter_okunacak": defter_okunacak,
+            "defter_durumu": Basvuru.Durum.DEFTER_YUKLENDI,
+            "rakamlar": rakamlar,
+            "ust_kagit": _ust_kagit(ilk) if ilk else None,
+        },
+    )
+
+
+def _ust_kagit(basvuru: Basvuru) -> dict[str, str]:
+    """Masadaki en üst kâğıdın dokusu: inceleme ekranındaki kâğıdın alanları (T.C./telefon yok)."""
+    ek1 = getattr(basvuru, "ek1_formu", None)
+    bas = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
+    bit = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
+    return {
+        "ad": (ek1 and ek1.ad_soyad) or basvuru.ogrenci.get_full_name(),
+        "no": (ek1 and ek1.ogrenci_no) or basvuru.ogrenci.ogrenci_no,
+        "tur": basvuru.get_staj_turu_display(),
+        "firma": (ek1 and ek1.firma_adi) or basvuru.firma_adi,
+        "alan": ek1.faaliyet_alani if ek1 else "",
+        "yetkili": " · ".join(filter(None, (ek1.yetkili_ad_soyad, ek1.yetkili_unvan)))
+        if ek1
+        else "",
+        "bas": _tarih(bas),
+        "bit": _tarih(bit),
+        "gun": str(is_gunu(bas, bit)),
+        "cumartesi": ek1.cumartesi if ek1 else "",
+    }
+
+
+def _tarih(gun: date | None) -> str:
+    return gun.strftime("%d.%m.%Y") if gun else "—"
+
+
+def _sira(basvuru: Basvuru) -> dict[str, object] | None:
+    """İnceleme ekranındaki k / N sayacı: bekleyenler arasında bu başvurunun yeri."""
+    kimlikler = list(bekleyen_basvurular().values_list("pk", flat=True))
+    if basvuru.pk not in kimlikler:
+        # Karar verilip incelemeden çıkan başvurudan sıradakine geçilebilsin.
+        return {"sonraki_bekleyen": kimlikler[0]} if kimlikler else None
+    i = kimlikler.index(basvuru.pk)
+    return {
+        "k": i + 1,
+        "n": len(kimlikler),
+        "onceki": kimlikler[i - 1] if i else None,
+        "sonraki": kimlikler[i + 1] if i + 1 < len(kimlikler) else None,
+    }
+
+
 @login_required
 @never_cache
 @require_safe
 def liste(request: HttpRequest) -> HttpResponse:
     _erisim_yetkisi(request.user)
     filtre = KomisyonFiltreFormu({"durum": Basvuru.Durum.INCELEMEDE, **request.GET.dict()})
-    gonderim = Basvuru.history.model.objects.filter(
-        id=OuterRef("pk"),
-        history_change_reason__in=("TASLAK → ON_KONTROLDE", "DUZELTME_BEKLIYOR → ON_KONTROLDE"),
-    ).values("history_date")[:1]
     basvurular = (
         Basvuru.objects.select_related("ogrenci", "ek1_formu")
         .defer("ek1_formu__tc_kimlik")
-        .annotate(gonderim_zamani=Coalesce("aydinlatma_okuma_zamani", Subquery(gonderim)))
+        .annotate(gonderim_zamani=_gonderim_zamani())
     )
     if filtre.is_valid():
         alanlar = filtre.cleaned_data
@@ -332,6 +435,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             .select_related("madde_sonucu")
             .order_by("-olusturma", "-pk"),
             "form": form,
+            "sira": _sira(basvuru),
             "guncel_kontrol": guncel,
             "onceki_duzeltme_notu": onceki_not,
             "defter_incelenebilir": karar_yetkisi and basvuru.durum in {
