@@ -26,12 +26,10 @@ def test_uc_secenek_formda_ve_suzgecte(
 
     client.force_login(ogrenci)
     yeni = client.get(reverse("basvuru_yeni")).text
-    assert "Yaz stajı 1" in yeni and "Yaz stajı 2" in yeni
-    # EK-1A görevine kadar öğrenci dönem stajı seçemez.
-    assert "Dönem stajı" not in yeni and 'value="DONEM"' not in yeni
+    assert all(etiket in yeni for etiket in _ETIKETLER) and 'value="DONEM"' in yeni
     yanit = client.post(reverse("basvuru_yeni"), {"staj_turu": Basvuru.StajTuru.DONEM})
-    assert yanit.status_code == 200 and yanit.context["form"].errors["staj_turu"]
-    assert not Basvuru.objects.filter(staj_turu=Basvuru.StajTuru.DONEM).exists()
+    donem_basvurusu = Basvuru.objects.get(staj_turu=Basvuru.StajTuru.DONEM)
+    assert yanit.url == reverse("ek1_formu", args=[donem_basvurusu.pk])
 
     client.force_login(komisyon)
     liste = client.get(reverse("komisyon")).text
@@ -39,7 +37,7 @@ def test_uc_secenek_formda_ve_suzgecte(
     assert eski.get_staj_turu_display() == "Yaz stajı 1"
     assert 'data-etiket="Staj türü">Yaz stajı 1</td>' in liste
     donem = client.get(reverse("komisyon"), {"staj_turu": "DONEM"}).context["basvurular"]
-    assert list(donem) == []
+    assert list(donem) == []  # Dönem başvurusu henüz taslak.
 
 
 def test_donem_staji_tarihi_donem_penceresine_gore_denetlenir(
@@ -48,14 +46,14 @@ def test_donem_staji_tarihi_donem_penceresine_gore_denetlenir(
     settings.MEDIA_ROOT = tmp_path
     monkeypatch.setattr(denetim, "_istemciyi_olustur", lambda: pytest.fail("Model çağrıldı"))
     client.force_login(ogrenci)
-    # Öğrenci formu DONEM'i kabul etmez; kural yolu için kayıt doğrudan açılır.
     basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.DONEM)
     url = reverse("ek1_formu", args=[basvuru.pk])
+    gunler = {"staj_gunleri": ["0", "1", "2", "3", "4"], "ders_yok_beyani": "on", "cumartesi": "H"}
 
-    yaz_tarihi = client.post(url, _GIRDI).context["form"]
+    yaz_tarihi = client.post(url, _GIRDI | gunler).context["form"]
     assert any("Madde 26" in hata for hata in yaz_tarihi.errors.get("bitis", []))
 
-    donem_tarihi = _GIRDI | {"baslangic": "2026-11-02", "bitis": "2026-11-27"}
+    donem_tarihi = _GIRDI | gunler | {"baslangic": "2026-11-02", "bitis": "2026-11-27"}
     form = client.post(url, donem_tarihi).context["form"]
     assert not form.errors, form.errors
 

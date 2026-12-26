@@ -79,3 +79,16 @@ def test_yarim_gun_kategorisi_eksikse_arife_bayramdan_turetilir(
     monkeypatch.setattr(holidays, "TR", lambda **kwargs: Takvim({bayram: "Kurban Bayramı"}))
     assert is_gunleri(arife, bayram, True) == []
     assert is_gunleri(arife, bayram, True, yarim_gun_sayilir=True) == [arife]
+
+
+def test_secili_hafta_gunleri_sayilir() -> None:
+    # W-21: dönem stajında yalnız işaretli günler (0=Pazartesi); pazar ve tatil sayılmaz.
+    pazartesi, pazar = date(2026, 11, 2), date(2026, 11, 8)
+    assert is_gunleri(pazartesi, pazar, True, staj_gunleri=(0, 2, 5)) == [
+        pazartesi, date(2026, 11, 4), date(2026, 11, 7),
+    ]
+    # K-07: işaretli cumartesi de komisyon kabulü olmadan sayılmaz.
+    assert is_gunleri(pazartesi, pazar, False, staj_gunleri=(0, 2, 5)) == [
+        pazartesi, date(2026, 11, 4),
+    ]
+    assert is_gunleri(date(2027, 1, 1), date(2027, 1, 1), False, staj_gunleri=(4,)) == []

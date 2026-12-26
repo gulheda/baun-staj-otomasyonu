@@ -8,6 +8,7 @@ from test_pdf_yapisi import _pdf
 from staj_denetim import hat
 from staj_denetim.alanlar import Ek1Alanlari
 from staj_denetim.imza_kase import ImzaKaseOkumasi
+from staj_denetim.kurallar.model_maddeleri import EK1A_BASLIK_KUTUSU
 from staj_denetim.model_istemcisi import SahteIstemci
 from staj_denetim.sentetik import uret
 from staj_denetim.sonuc import Karar
@@ -131,6 +132,42 @@ def test_kapsam_disi_belgenin_tum_maddeleri_atlanir(
     assert {s.gerekce for s in belge.sonuclar if s.madde != 0} == {
         "Belge EK-1 yaz stajı formu değil"
     }
+
+
+def test_donem_stajinda_ek1a_denetlenir(okumalar: tuple[Ek1Alanlari, ImzaKaseOkumasi]) -> None:
+    """W-21: dönem stajında EK-1A beklenir; günler başvurudan gelir, belgeden okunmaz."""
+    alan, imza = okumalar
+    ek1a = alan.model_copy(
+        update={
+            "sag_ust_ibare": "EK-1A",
+            "baslik_metni": "ZORUNLU STAJ KABUL FORMU (Dönem İçi)",
+            "baslik_kutusu": EK1A_BASLIK_KUTUSU,
+            "baslangic": "02.11.2026",
+            "bitis": "16.12.2026",
+            "onay_tarihi": "01.10.2026",
+        }
+    )
+    yanitlar = [ek1a.model_dump_json(), imza.model_dump_json()] * 2 + [
+        alan.model_dump_json(),
+        imza.model_dump_json(),
+    ]
+    istemci = SahteIstemci(yanitlar)
+    belgeler = [
+        hat.BelgeGirdisi(_pdf(), "dogru", date(2026, 10, 5), True, (0, 2, 4)),
+        hat.BelgeGirdisi(_pdf(), "iki_gun", date(2026, 10, 5), True, (0, 2)),
+        hat.BelgeGirdisi(_pdf(), "yaz_formu", _YUKLEME, True, (0, 2, 4)),
+    ]
+    dogru, iki_gun, yaz_formu = hat.toplu_denetle(belgeler, istemci, _BUGUN)
+    assert dogru.madde(0).karar is Karar.DOGRU
+    assert dogru.madde(25).karar is Karar.DOGRU
+    assert dogru.madde(26).karar is Karar.DOGRU, dogru.madde(26).gerekce
+    assert dogru.madde(26).kanit["staj_gunleri"] == [0, 2, 4]
+    assert iki_gun.madde(26).karar is Karar.YANLIS
+    assert "en az 3 gün" in iki_gun.madde(26).gerekce
+    # Tür uyuşmazlığı: dönem başvurusunda yaz stajı formu uygun değil (kapsam dışı değil).
+    assert yaz_formu.madde(0).karar is Karar.YANLIS
+    assert yaz_formu.madde(25).karar is Karar.YANLIS
+    assert yaz_formu.ozet().get("KAPSAM_DISI", 0) == 0
 
 
 @pytest.mark.parametrize("gecerli_alanlar", [True, False])

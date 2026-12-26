@@ -4,7 +4,13 @@ import pytest
 import yaml
 
 from staj_denetim.alanlar import BaslikKutusu
-from staj_denetim.kurallar.model_maddeleri import madde_0, madde_9, madde_10, madde_25
+from staj_denetim.kurallar.model_maddeleri import (
+    EK1A_BASLIK_KUTUSU,
+    madde_0,
+    madde_9,
+    madde_10,
+    madde_25,
+)
 from staj_denetim.sonuc import Karar, KararTuru
 
 YAZ = "ZORUNLU STAJ KABUL FORMU (Yaz stajı)"
@@ -190,3 +196,37 @@ def test_model_maddeleri_yaml_bilgilerini_ve_kaniti_tasir() -> None:
         assert sonuc.baslik == basliklar[madde]
         assert sonuc.karar_turu == KararTuru.MODEL
         assert sonuc.kanit
+
+
+# ── W-21: dönem stajı (EK-1A) ──
+
+
+@pytest.mark.parametrize(
+    ("ibare", "baslik", "beklenen"),
+    [
+        ("EK-1A", DONEM, Karar.DOGRU),
+        ("EK 1A", "ZORUNLU STAJ KABUL  FORMU (Dönem içi)", Karar.DOGRU),
+        ("", "DÖNEM İÇİ ZORUNLU STAJ KABUL FORMU", Karar.DOGRU),  # fakültenin kendi formu
+        ("EK-1", YAZ, Karar.YANLIS),  # tür uyuşmazlığı: dönem başvurusunda yaz formu
+        ("EK-1", DONEM, Karar.YANLIS),
+        ("EK-1A", YAZ, Karar.YANLIS),
+        ("EK-1A", "ZORUNLU STAJ KABUL FORMU", Karar.YANLIS),
+        (None, DONEM, Karar.BELIRSIZ),
+    ],
+)
+def test_donem_stajinda_ek1a_beklenir(ibare: str | None, baslik: str, beklenen: Karar) -> None:
+    assert madde_0(ibare, baslik, donem_staji=True).karar is beklenen
+
+
+def test_yaz_stajinda_ek1a_kapsam_disi_kalir() -> None:
+    assert madde_0("EK-1A", DONEM).karar is Karar.KAPSAM_DISI
+    assert madde_0("EK-1", YAZ).karar is Karar.DOGRU
+
+
+def test_donem_stajinda_ek1a_baslik_kutusu() -> None:
+    ek1a = EK1A_BASLIK_KUTUSU
+    assert madde_25(ek1a, donem_staji=True).karar is Karar.DOGRU
+    assert madde_25(ek1a).karar is Karar.YANLIS
+    yaz = kutu("01", "08.07.2026")
+    assert madde_25(yaz).karar is Karar.DOGRU
+    assert madde_25(yaz, donem_staji=True).karar is Karar.YANLIS

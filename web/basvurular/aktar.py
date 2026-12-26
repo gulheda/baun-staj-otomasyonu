@@ -35,7 +35,7 @@ def _tamamlanan_basvurular() -> QuerySet[Basvuru]:
             "staj_turu", "firma_adi", "baslangic_tarihi", "bitis_tarihi", "durum",
             "ogrenci__first_name", "ogrenci__last_name", "ogrenci__ogrenci_no",
             "ek1_formu__ogrenci_no", "ek1_formu__ad_soyad", "ek1_formu__firma_adi",
-            "ek1_formu__baslangic", "ek1_formu__bitis",
+            "ek1_formu__baslangic", "ek1_formu__bitis", "ek1_formu__staj_gunleri",
         )
         .annotate(tamamlanma_tarihi=Subquery(tamamlanma))
         .order_by("pk")
@@ -48,8 +48,9 @@ def _excel_satirlari(basvurular: list[Basvuru]) -> Iterator[tuple[object, ...]]:
         ogrenci = basvuru.ogrenci
         ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
         son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
-        # K-07: onay kaydı olmadan cumartesi iş günü sayılmaz.
-        gun_sayisi = len(is_gunleri(ilk, son, cumartesi_sayilir=False)) if ilk and son else None
+        # K-07: onay kaydı olmadan cumartesi iş günü sayılmaz; dönem stajında seçili günler.
+        gunler = basvuru.staj_gunleri
+        gun_sayisi = len(is_gunleri(ilk, son, False, staj_gunleri=gunler)) if ilk and son else None
         tamamlanma = basvuru.tamamlanma_tarihi
         yield (
             sira,

@@ -2,6 +2,8 @@
 
 import json
 import re
+from collections.abc import Sequence
+from copy import deepcopy
 from datetime import date, timedelta
 from io import BytesIO
 from itertools import cycle, islice
@@ -12,7 +14,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from docx import Document
 from docx.document import Document as DocxBelgesi
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Pt
 from docx.text.paragraph import Paragraph
 from PIL import Image
@@ -21,6 +25,8 @@ from staj_denetim.alanlar import BaslikKutusu, Ek1Alanlari
 from staj_denetim.imza_kase import ImzaKaseOkumasi, KutuOkumasi
 from staj_denetim.kurallar import firma, ogrenci, secimler, tarihler, yetkili
 from staj_denetim.kurallar.kase import KaseOkumasi
+from staj_denetim.kurallar.model_maddeleri import EK1A_BASLIK_KUTUSU
+from staj_denetim.kurallar.tarihler import GUN_ADLARI
 from staj_denetim.sentetik.gorseller import YAPISTIRMA_BOYUTLARI, imza_goruntusu, kase_goruntusu
 from staj_denetim.sentetik.varyantlar import Varyant, donem_varyantlari, varyantlar
 from staj_denetim.sonuc import Karar
@@ -139,6 +145,14 @@ def _alanlari_uret(varyant: Varyant, rastgele: Random) -> tuple[Ek1Alanlari, dat
         muhendis_sayisi_deger=2,
         muhendis_alanlari=["Bilgisayar Mühendisi"],
     )
+    if varyant.staj_gunleri is not None:
+        alanlar = alanlar.model_copy(
+            update={
+                "sag_ust_ibare": "EK-1A",
+                "baslik_metni": "ZORUNLU STAJ KABUL FORMU (Dönem İçi)",
+                "baslik_kutusu": EK1A_BASLIK_KUTUSU,
+            }
+        )
     return Ek1Alanlari.model_validate(alanlar.model_dump() | varyant.alanlar), yukleme
 
 
@@ -169,6 +183,7 @@ def _beklenen(alan: Ek1Alanlari, yukleme: date, varyant: Varyant) -> dict[int, K
             alan.gun_sayisi_alani or "",
             alan.cumartesi or "",
             donem_staji=varyant.donem_staji,
+            staj_gunleri=varyant.staj_gunleri,
         ),
     )
     kararlar = {s.madde: s.karar for s in sonuclar} | varyant.model_kararlari()
@@ -235,12 +250,43 @@ def _bindir(
     satir_ici.getparent().replace(satir_ici, anchor)
 
 
-def ek1_docx_uret(alan: Ek1Alanlari) -> bytes:
-    """KDYS.FR.0296 şablonunu elle onaylanacak alanları boş bırakarak doldurur."""
+def _ek1a_bolumu(belge: DocxBelgesi, alan: Ek1Alanlari, staj_gunleri: Sequence[int]) -> None:
+    """EK-1 şablonunu fakültenin EK-1A düzenine çevirir: ibare, başlık ve staj günleri bölümü."""
+    # shortcut: EK-1A, KDYS.FR.0296 şablonundan türetilir (fakülte formu depoda tutulmuyor);
+    # fakülte EK-1A şablonu depoya alınırsa doğrudan o doldurulmalı.
+    # Başlık kutusu numarası (KDYS.FR.0398 / 0297) K-A21 kararını bekliyor.
+    belge.paragraphs[0].runs[-1].text = alan.sag_ust_ibare or ""
+    parantez = re.search(r"\(([^)]*)\)", alan.baslik_metni or "")
+    for metin in belge.sections[0].header._element.iter(qn("w:t")):
+        if metin.text == "Yaz stajı" and parantez:
+            metin.text = parantez.group(1)
+    yetkili = belge.tables[2]._tbl
+    baslik = deepcopy(belge.element.body[list(belge.element.body).index(yetkili) - 1])
+    for fazla in baslik.findall(qn("w:r"))[1:]:
+        baslik.remove(fazla)
+    baslik.find(qn("w:r")).find(qn("w:t")).text = (
+        "DÖNEM İÇİ STAJLARDA STAJ GÜNLERİNİ İŞARETLEYİNİZ (Madde 6-c)"
+    )
+    tablo = belge.add_table(rows=2, cols=len(GUN_ADLARI))
+    tablo.style = "Table Grid"
+    for sira, ad in enumerate(GUN_ADLARI):
+        _yaz(tablo.cell(0, sira).paragraphs[0], ad)
+        isaret = tablo.cell(1, sira).paragraphs[0]
+        _yaz(isaret, "X" if sira in staj_gunleri else "")
+        isaret.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    yetkili.addnext(tablo._tbl)
+    yetkili.addnext(baslik)
+
+
+def ek1_docx_uret(alan: Ek1Alanlari, staj_gunleri: Sequence[int] | None = None) -> bytes:
+    """KDYS.FR.0296 şablonunu elle onaylanacak alanları boş bırakarak doldurur.
+
+    staj_gunleri verilirse (dönem stajı) belge EK-1A olarak, işaretli günlerle üretilir.
+    """
     belge = Document(_SABLON)
     belge.core_properties.author = ""
     belge.core_properties.last_modified_by = ""
-    belge.core_properties.title = "EK-1"
+    belge.core_properties.title = "EK-1" if staj_gunleri is None else "EK-1A"
     for ad, (tablo, satir, sutun) in _HUCRELER.items():
         _yaz(belge.tables[tablo].cell(satir, sutun).paragraphs[0], getattr(alan, ad) or "")
 
@@ -260,15 +306,19 @@ def ek1_docx_uret(alan: Ek1Alanlari) -> bytes:
             baslik.cell(sira, 4).paragraphs[0],
             getattr(alan.baslik_kutusu, ad) or "",
         )
+    if staj_gunleri is not None:
+        _ek1a_bolumu(belge, alan, staj_gunleri)
     cikti = BytesIO()
     belge.save(cikti)
     return cikti.getvalue()
 
 
 def _docx_doldur(alan: Ek1Alanlari, varyant: Varyant, rastgele: Random) -> DocxBelgesi:
-    belge = Document(BytesIO(ek1_docx_uret(alan)))
+    belge = Document(BytesIO(ek1_docx_uret(alan, varyant.staj_gunleri)))
     belge.core_properties.title = "Sentetik EK-1"
-    _, firma_tablosu, yetkili_tablosu, onay_tablosu = belge.tables
+    # EK-1A'da yetkili ile onay tablosu arasında staj günleri tablosu vardır.
+    tablolar = belge.tables
+    firma_tablosu, yetkili_tablosu, onay_tablosu = tablolar[1], tablolar[2], tablolar[-1]
     onay = onay_tablosu.cell(1, 0).paragraphs[-1]
     _yaz(onay, f"Tarih: {alan.onay_tarihi}            İmza:")
     if varyant.bozuk_madde == 25:
@@ -376,6 +426,8 @@ def uret(adet: int, tohum: int, cikti: Path, *, donem: bool = False) -> list[Pat
             "yukleme_tarihi": yukleme.isoformat(),
             "imza_kase": _gorsel_okumalari(varyant).model_dump(mode="json"),
         }
+        if varyant.staj_gunleri is not None:
+            etiket["staj_gunleri"] = list(varyant.staj_gunleri)
         yol = cikti / f"{sira:03d}.docx"
         etiket_yolu = yol.with_suffix(".etiket.json")
         with TemporaryDirectory(dir=cikti) as gecici:

@@ -474,3 +474,32 @@ def test_kontrol_formunda_enter_kaydet_dugmesini_kullanir(
     ilk_dugme = re.search(r"<button[^>]*>", form[: form.index("</form>")]).group(0)
     # Örtük gönderim formdaki ilk gönderme düğmesini kullanır; bu "Kontrolü kaydet" olmalı.
     assert 'value="kaydet"' in ilk_dugme
+
+
+def test_donem_stajinda_ders_gunu_elle_kontrolu(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    """W-21 (K-A19): dönem stajında ek elle madde var, yaz stajında yok; otomatik karar yok."""
+    client.force_login(komisyon)
+    adres = _ayrinti(basvuru)
+    yaz = client.get(adres)
+    assert "ders_gunleri" not in yaz.context["form"].fields
+    assert 'id="madde-ders_gunleri"' not in yaz.content.decode()
+
+    Basvuru.objects.filter(pk=basvuru.pk).update(staj_turu=Basvuru.StajTuru.DONEM)
+    Ek1Formu.objects.filter(basvuru=basvuru).update(staj_gunleri=[0, 2, 4], ders_yok_beyani=True)
+    sayfa = client.get(adres)
+    icerik = sayfa.content.decode()
+    assert 'id="madde-ders_gunleri"' in icerik
+    assert "ders/sınav günleriyle çakışmıyor" in icerik
+    assert ">EK-1A</text>" in icerik and "Pzt · Çar · Cum" in icerik
+    assert "işaretli günlerde dersi veya sınavı olmadığını beyan etti" in icerik
+
+    yanit = client.post(adres, UYGUN | {"surum": _surum(client, basvuru), "islem": "onayla"})
+    assert yanit.status_code == 400 and "altı kontrolün de uygun olması" in yanit.content.decode()
+    tam = UYGUN | {"ders_gunleri": HocaKontrolu.Secim.UYGUN}
+    assert client.post(adres, tam | {"surum": _surum(client, basvuru), "islem": "onayla"}).url
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.ONAYLANDI
+    kontrol = basvuru.hoca_kontrolleri.get()
+    assert kontrol.tumu_uygun and len(kontrol.kararlar) == 6

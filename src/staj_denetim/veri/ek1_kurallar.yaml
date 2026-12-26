@@ -40,6 +40,8 @@ kurallar:
     notlar:
       - 'Not: EK-1 yaz stajı, EK-1A dönem içi stajı formudur. Form yapısında başka farklar da vardır, ama temel ayırt
         edici bu ibaredir. Eski madde 24 (belge türü) bu maddeyle birleştirilmiştir.'
+      - 'Dönem stajı başvurusunda (W-21) bunun tersi beklenir: EK-1A ve başlıkta Dönem İçi; yaz formu ya da çelişkili
+        ibare uygun değildir. Yukarıdaki "çalışmaya alınmaz" yalnız yaz stajı başvurusu için geçerlidir.'
 
   - madde: 1
     baslik: Öğrenci numarası doğru biçimde girilmiş mi?
@@ -407,7 +409,10 @@ kurallar:
         metin: 'Örnek 19: 20.07–21.08.2026 arası 25 iş günü, formda 20 gün yazıyor.'
       - karar: YANLIS
         metin: 'Örnek 01: 21.09–13.10.2026, 14.09.2026''da başlayan güz yarıyılına denk geliyor.'
-    notlar: []
+    notlar:
+      - 'Dönem stajı (EK-1A, W-21): pencere güz başlangıcı – bahar finalleri sonu; haftada en az 3 gün seçilir ve
+        yalnız seçili hafta günleri (resmî tatiller hariç) sayılır. Cumartesi işaretli olsa da yalnız komisyon kabul
+        ederse sayılır (K-07); onaysız cumartesi haftalık 3 güne de sayılmaz (K-A20 önerisi). Günler başvurudan gelir.'
 
   - madde: 23
     baslik: İlgili Makama bölümünde Bilgisayar Mühendisliği belirtilmiş mi?

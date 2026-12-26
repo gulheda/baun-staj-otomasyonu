@@ -46,7 +46,9 @@ def _excel_satirlari(basvurular: list[Basvuru]) -> Iterator[tuple[object, ...]]:
         ilk = ek1.baslangic or basvuru.baslangic_tarihi
         son = ek1.bitis or basvuru.bitis_tarihi
         # K-07: Cumartesi onayı kaydedilene kadar cumartesi iş günü sayılmaz.
-        gun_sayisi = len(is_gunleri(ilk, son, cumartesi_sayilir=False)) if ilk and son else None
+        # Dönem stajında yalnız EK-1A'da işaretli günler sayılır.
+        gunler = basvuru.staj_gunleri
+        gun_sayisi = len(is_gunleri(ilk, son, False, staj_gunleri=gunler)) if ilk and son else None
         yield (
             sira,
             ek1.ogrenci_no or ogrenci.ogrenci_no,

@@ -1,4 +1,5 @@
 import re
+from collections.abc import Collection
 from datetime import date, timedelta
 from typing import Any
 
@@ -13,6 +14,7 @@ from staj_denetim.takvim import (
     staj_penceresi,
 )
 
+GUN_ADLARI = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi")
 _AY_ADLARI = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
 
 
@@ -58,8 +60,8 @@ def madde_21(onay_tarihi: str, yukleme_tarihi: date, baslangic: str) -> KuralSon
     return sonuc(21, Karar.DOGRU, f"Onay yüklemeyi geçmiyor. {sure}", kanit)
 
 
-# shortcut: EK-1A görevi gelene kadar dönem stajı yalnız pencere denetimidir; haftada 3 gün,
-# ders/sınav günleri ve 20 ardışık iş günü kuralları dönem stajına göre uyarlanmadı.
+# shortcut: K-A18 ("her ayın 10'u") ve K-A19 (ders/sınav günleri) kullanıcı kararına kadar
+# uygulanmaz; ders/sınav için yalnız öğrenci beyanı ve hocanın elle kontrolü var.
 def _pencere_karari(
     ilk: date | None, son: date | None, donem_staji: bool = False
 ) -> tuple[Karar, str]:
@@ -104,9 +106,13 @@ def madde_26(
     cumartesi_alani: str,
     yarim_gun_sayilir: bool = False,
     donem_staji: bool = False,
+    staj_gunleri: Collection[int] | None = None,
 ) -> KuralSonucu:
+    """staj_gunleri (dönem stajı, EK-1A): yalnız seçili hafta günleri sayılır, en az 3 gün."""
     ilk, son = tarih_coz(baslangic).tarih, tarih_coz(bitis).tarih
-    cumartesi = eh_coz(cumartesi_alani) is True
+    gunler = sorted(set(staj_gunleri)) if donem_staji and staj_gunleri is not None else None
+    # K-07: dönemde de cumartesi yalnız komisyon kabulüyle (alan "E") ve işaretliyse sayılır.
+    cumartesi = eh_coz(cumartesi_alani) is True and (gunler is None or 5 in gunler)
     alan = (gun_sayisi_alani or "").strip()
     alan_dogru = re.fullmatch(r"20(?:\s+(?:gün|iş\s+günü))?", alan, re.IGNORECASE) is not None
     gerekceler = ["Gün sayısı alanı boş." if bos_mu(alan) else f"Formda “{alan}” yazıyor."]
@@ -122,27 +128,46 @@ def madde_26(
         "pencere_karari": pencere,
         "donem_staji": donem_staji,
     }
+    haftalik_dogru = True
+    if gunler is not None:
+        kanit["staj_gunleri"] = gunler
+        # shortcut: K-A20 önerisi uygulanıyor (onaysız cumartesi haftalık 3 güne sayılmaz);
+        # kullanıcı kararı farklı gelirse bu satır değişir.
+        haftalik = len([g for g in gunler if cumartesi or g != 5])
+        if haftalik < 3:
+            haftalik_dogru = False
+            ek = " (cumartesi komisyon kabul etmeden sayılmaz)" if 5 in gunler else ""
+            gerekceler.append(
+                f"Haftada {haftalik} gün sayılıyor{ek}; dönem stajında en az 3 gün."
+            )
     if ilk is None or son is None:
         gerekceler.append(aciklama)
         gerekceler.append("Eksik veya geçersiz tarih nedeniyle iş günü sayısı hesaplanamadı.")
-        karar = pencere if alan_dogru else Karar.YANLIS
+        karar = pencere if alan_dogru and haftalik_dogru else Karar.YANLIS
         return sonuc(26, karar, " ".join(gerekceler), kanit)
 
     sayilmayan = []
     sayi = 0
-    for gun, neden in gun_dokumu(ilk, son, cumartesi, yarim_gun_sayilir):
+    for gun, neden in gun_dokumu(ilk, son, cumartesi, yarim_gun_sayilir, gunler):
         if neden is None:
             sayi += 1
-        else:
+        elif gunler is None or gun.weekday() in gunler:
             sayilmayan.append(f"{gun:%d.%m} {neden}")
-    diger = len(is_gunleri(ilk, son, not cumartesi, yarim_gun_sayilir))
+    diger = len(is_gunleri(ilk, son, not cumartesi, yarim_gun_sayilir, gunler))
     dahil, haric = (sayi, diger) if cumartesi else (diger, sayi)
     kanit["is_gunu_cumartesili"] = dahil
     kanit["is_gunu_cumartesisiz"] = haric
-    gerekceler.append(
-        f"{ilk:%d.%m.%Y}–{son:%d.%m.%Y} arası {sayi} iş günü. "
-        f"Cumartesi sayılırsa {dahil}, sayılmazsa {haric} iş günü."
-    )
+    if gunler is None:
+        gerekceler.append(
+            f"{ilk:%d.%m.%Y}–{son:%d.%m.%Y} arası {sayi} iş günü. "
+            f"Cumartesi sayılırsa {dahil}, sayılmazsa {haric} iş günü."
+        )
+    else:
+        adlar = ", ".join(GUN_ADLARI[g] for g in gunler if g < len(GUN_ADLARI)) or "hiçbiri"
+        gerekceler.append(
+            f"{ilk:%d.%m.%Y}–{son:%d.%m.%Y} arası seçili günlerde ({adlar}) {sayi} staj günü. "
+            f"Cumartesi sayılırsa {dahil}, sayılmazsa {haric} staj günü."
+        )
     if sayi != 20:
         gerekceler.append("Staj tam 20 iş günü olmalıdır.")
     if sayilmayan:
@@ -151,5 +176,5 @@ def madde_26(
         gerekceler.append(not_metni)
 
     gerekceler.append(aciklama)
-    karar = pencere if alan_dogru and sayi == 20 else Karar.YANLIS
+    karar = pencere if alan_dogru and sayi == 20 and haftalik_dogru else Karar.YANLIS
     return sonuc(26, karar, " ".join(gerekceler), kanit)

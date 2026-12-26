@@ -17,7 +17,7 @@ from staj_denetim.sonuc import Karar
 
 from .forms import HocaKontrolFormu, KomisyonFiltreFormu
 from .models import Basvuru, Belge, DenetimSonucu, HocaKontrolu, Itiraz, Kullanici, MaddeSonucu
-from .templatetags.arayuz import is_gunu
+from .templatetags.arayuz import is_gunu, staj_gunleri_metni
 
 _KOMISYON_ROLLERI = {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}
 _OZET_DURUMLARI = (
@@ -136,8 +136,10 @@ def _ust_kagit(basvuru: Basvuru) -> dict[str, str]:
         else "",
         "bas": _tarih(bas),
         "bit": _tarih(bit),
-        "gun": str(is_gunu(bas, bit)),
+        "gun": str(is_gunu(basvuru)),
         "cumartesi": ek1.cumartesi if ek1 else "",
+        "ek": basvuru.form_adi,
+        "gunler": staj_gunleri_metni(basvuru),
     }
 
 
@@ -383,6 +385,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 initial={**ilk, "surum": surum},
                 islem=islem,
                 belgeler_tam=not eksik_belgeler,
+                donem=basvuru.donem_staji,
             )
             if engellendi:
                 durum_kodu = 409

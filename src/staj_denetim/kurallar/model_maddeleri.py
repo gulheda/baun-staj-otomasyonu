@@ -40,9 +40,29 @@ def _surumleri_yukle() -> dict[str, dict[str, str]]:
 
 _KABUL_ALANLARI = _kabul_alanlarini_yukle()
 _SURUMLER = _surumleri_yukle()
+# Fakültenin boş dönem içi formunun (EK-1A) başlık kutusu; sistem EK-1A'yı bununla üretir.
+# K-A21 açık: bölüm sayfası KDYS.FR.0297 diyor, indirilen form 0398; karara kadar 0398.
+EK1A_BASLIK_KUTUSU = BaslikKutusu(
+    dokuman_no="KDYS.FR.0398",
+    ilk_yayin_tarihi="10.11.2025",
+    revizyon_tarihi="",
+    revizyon_no="00",
+    sayfa_no="1/1",
+)
+_DONEM_SURUMLERI = {
+    "EK-1A": dict(
+        zip(
+            ("Doküman No", "İlk Yayın Tarihi", "Revizyon Tarihi", "Revizyon No", "Sayfa No"),
+            (v or "boş" for v in EK1A_BASLIK_KUTUSU.model_dump().values()),
+            strict=True,
+        )
+    )
+}
 
 
-def madde_0(sag_ust_ibare: str | None, baslik_metni: str | None) -> KuralSonucu:
+def madde_0(
+    sag_ust_ibare: str | None, baslik_metni: str | None, donem_staji: bool = False
+) -> KuralSonucu:
     kanit = {"sag_ust_ibare": sag_ust_ibare, "baslik_metni": baslik_metni}
     if sag_ust_ibare is None or baslik_metni is None:
         return sonuc(0, Karar.BELIRSIZ, "Sağ üst ibare veya form başlığı okunamadı.", kanit)
@@ -52,6 +72,21 @@ def madde_0(sag_ust_ibare: str | None, baslik_metni: str | None) -> KuralSonucu:
     ek1 = ibare == "ek-1"
     baslik = _normallestir(baslik_metni)
     metin = f"{ibare}\n{baslik}"
+    if donem_staji:
+        # Fakültenin kendi formunda sağ üst ibare yok; başlık "DÖNEM İÇİ ZORUNLU STAJ KABUL FORMU".
+        if (
+            ibare in ("ek-1a", "")
+            and "zorunlu staj kabul formu" in baslik
+            and re.search(r"\bdonem ici\b", baslik)
+            and not re.search(r"\byaz staji\b", metin)
+        ):
+            gerekce = "Belge EK-1A: başlıkta dönem içi zorunlu staj kabul formu var."
+            return sonuc(0, Karar.DOGRU, gerekce, kanit)
+        gerekce = (
+            f"Dönem stajı başvurusunda EK-1A (Dönem İçi) formu beklenir; belgede "
+            f"{sag_ust_ibare or 'ibare yok'}, {baslik_metni} var."
+        )
+        return sonuc(0, Karar.YANLIS, gerekce, kanit)
     if re.search(r"\b(ek-1a|donem ici)\b", metin):
         if ek1 or re.search(r"\bek-1\b", baslik) or re.search(r"\byaz staji\b", metin):
             gerekce = f"Belge türü ibareleri çelişiyor ({sag_ust_ibare}, {baslik_metni})."
@@ -105,7 +140,7 @@ def madde_10(
     return sonuc(10, Karar.YANLIS, gerekce, kanit)
 
 
-def madde_25(baslik_kutusu: BaslikKutusu) -> KuralSonucu:
+def madde_25(baslik_kutusu: BaslikKutusu, donem_staji: bool = False) -> KuralSonucu:
     kanit = baslik_kutusu.model_dump()
     alanlar = {
         "Doküman No": baslik_kutusu.dokuman_no,
@@ -117,7 +152,7 @@ def madde_25(baslik_kutusu: BaslikKutusu) -> KuralSonucu:
     okunamayan = [ad for ad, deger in alanlar.items() if deger is None]
 
     uyusmazliklar = []
-    for surum, beklenen in _SURUMLER.items():
+    for surum, beklenen in (_DONEM_SURUMLERI if donem_staji else _SURUMLER).items():
         farklar = []
         for ad, deger in alanlar.items():
             if deger is None:

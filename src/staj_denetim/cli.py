@@ -32,6 +32,7 @@ class _Etiket(BaseModel):
     beklenen: dict[int, Karar]
     yukleme_tarihi: date
     donem_staji: bool = False
+    staj_gunleri: tuple[int, ...] | None = None
 
 
 def _tarih(metin: str) -> date:
@@ -115,17 +116,20 @@ def _etiketleri_denetle(
                 etiket.beklenen,
                 bugun,
                 etiket.donem_staji,
+                etiket.staj_gunleri,
             )
         )
     return sonuclar
 
 
-def _donem_staji(yol: Path, kimlik: str) -> bool:
-    """Sentetik belgenin yanındaki etiketten staj türü; etiket yoksa yaz stajı."""
+def _donem_staji(yol: Path, kimlik: str) -> tuple[bool, tuple[int, ...] | None]:
+    """Sentetik belgenin yanındaki etiketten staj türü ve günleri; etiket yoksa yaz stajı."""
     etiket = yol.with_name(f"{kimlik}{_ETIKET_UZANTISI}")
     if not etiket.is_file():
-        return False
-    return json.loads(etiket.read_bytes()).get("donem_staji", False) is True
+        return False, None
+    veri = json.loads(etiket.read_bytes())
+    gunler = veri.get("staj_gunleri")
+    return veri.get("donem_staji", False) is True, tuple(gunler) if gunler is not None else None
 
 
 def _modellerle_denetle(
@@ -137,7 +141,7 @@ def _modellerle_denetle(
         raise ValueError(f"Yükleme tarihi bulunamadı ({', '.join(eksik)}).")
     istemci = OpenAIUyumluIstemci(Ayarlar())
     girdiler = [
-        BelgeGirdisi(yol.read_bytes(), kimlik, tarihler[kimlik], _donem_staji(yol, kimlik))
+        BelgeGirdisi(yol.read_bytes(), kimlik, tarihler[kimlik], *_donem_staji(yol, kimlik))
         for yol, kimlik in zip(yollar, kimlikler, strict=True)
     ]
     return toplu_denetle(girdiler, istemci, bugun)

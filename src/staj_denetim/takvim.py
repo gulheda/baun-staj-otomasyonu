@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import date, timedelta
 from functools import lru_cache
 from importlib.resources import files
@@ -69,16 +69,28 @@ def resmi_tatiller(yil: int) -> dict[date, str]:
 
 
 def gun_dokumu(
-    baslangic: date, bitis: date, cumartesi_sayilir: bool, yarim_gun_sayilir: bool = False
+    baslangic: date,
+    bitis: date,
+    cumartesi_sayilir: bool,
+    yarim_gun_sayilir: bool = False,
+    staj_gunleri: Collection[int] | None = None,
 ) -> Iterator[tuple[date, str | None]]:
-    """Her tarih için sayılmama nedenini, iş günleri için None döndürür."""
+    """Her tarih için sayılmama nedenini, iş günleri için None döndürür.
+
+    staj_gunleri verilirse (dönem stajı, 0=Pazartesi) yalnız bu hafta günleri sayılır.
+    """
     for fark in range((bitis - baslangic).days + 1):
         gun = baslangic + timedelta(days=fark)
         tam, yarim = _tatiller(gun.year)
         neden = tam.get(gun)
         if not neden and not yarim_gun_sayilir and gun in yarim:
             neden = f"{yarim[gun]} (yarım gün)"
-        if not neden:
+        if not neden and staj_gunleri is not None:
+            if gun.weekday() not in staj_gunleri:
+                neden = "staj günü değil"
+            elif gun.weekday() == 5 and not cumartesi_sayilir:
+                neden = "cumartesi"  # K-07: işaretli olsa da komisyon kabulü gerekir
+        elif not neden:
             if gun.weekday() == 6:
                 neden = "pazar"
             elif gun.weekday() == 5 and not cumartesi_sayilir:
@@ -87,7 +99,11 @@ def gun_dokumu(
 
 
 def is_gunleri(
-    baslangic: date, bitis: date, cumartesi_sayilir: bool, yarim_gun_sayilir: bool = False
+    baslangic: date,
+    bitis: date,
+    cumartesi_sayilir: bool,
+    yarim_gun_sayilir: bool = False,
+    staj_gunleri: Collection[int] | None = None,
 ) -> list[date]:
-    dokum = gun_dokumu(baslangic, bitis, cumartesi_sayilir, yarim_gun_sayilir)
+    dokum = gun_dokumu(baslangic, bitis, cumartesi_sayilir, yarim_gun_sayilir, staj_gunleri)
     return [gun for gun, neden in dokum if neden is None]

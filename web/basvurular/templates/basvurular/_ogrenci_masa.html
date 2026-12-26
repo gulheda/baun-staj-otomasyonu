@@ -10,7 +10,7 @@
     <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
     <h1 id="om-baslik" tabindex="-1">{{ masa.baslik }}</h1>
     {% if masa.aciklama %}<p class="om-aciklama">{{ masa.aciklama }}</p>{% endif %}
-    {% if masa.docx %}<p role="alert" class="om-hata">PDF dönüştürücü bulunamadı. EK-1'i DOCX olarak indirin.</p>{% endif %}
+    {% if masa.docx %}<p role="alert" class="om-hata">PDF dönüştürücü bulunamadı. {% if basvuru.donem_staji %}EK-1A'yı{% else %}EK-1'i{% endif %} DOCX olarak indirin.</p>{% endif %}
     {% if masa.not_metni %}
       <div class="om-not">
         <p class="om-not-kim">{{ masa.not_kim }}</p>

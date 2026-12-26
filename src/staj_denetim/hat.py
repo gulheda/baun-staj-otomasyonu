@@ -66,6 +66,8 @@ class BelgeGirdisi:
     belge_kimligi: str
     yukleme_tarihi: date
     donem_staji: bool = False
+    # Dönem stajında başvurudaki staj günleri (0=Pazartesi); belgeden okunmaz.
+    staj_gunleri: tuple[int, ...] | None = None
 
 
 def _firma_telefonu_gerekli(alan: Ek1Alanlari) -> bool:
@@ -85,6 +87,7 @@ def alan_maddesi(
     yukleme_tarihi: date | None,
     bugun: date,
     donem_staji: bool = False,
+    staj_gunleri: tuple[int, ...] | None = None,
 ) -> KuralSonucu:
     """Okunan veya formdan gelen alanlara aynı madde işlevini uygular."""
     islev, adlar = _ALAN_MADDELERI[madde]
@@ -110,7 +113,10 @@ def alan_maddesi(
         gerekce = ". ".join(f"{ad} okunamadı" for ad in okunamayan)
         return sonuc(madde, Karar.BELIRSIZ, f"{gerekce}.", dict.fromkeys(okunamayan))
     if madde == 26:
-        # Staj türü belgeden değil başvurudan gelir; yalnız tarih penceresini değiştirir.
+        # Staj türü ve günleri belgeden değil başvurudan gelir.
+        return islev(*degerler.values(), donem_staji=donem_staji, staj_gunleri=staj_gunleri)
+    if madde in (0, 25):
+        # Dönem stajında EK-1A başlığı ve başlık kutusu beklenir.
         return islev(*degerler.values(), donem_staji=donem_staji)
     return islev(*degerler.values())
 
@@ -209,6 +215,7 @@ def _madde_sonuclari(
     bugun: date,
     diger: dict[int, KuralSonucu],
     donem_staji: bool = False,
+    staj_gunleri: tuple[int, ...] | None = None,
 ) -> list[KuralSonucu]:
     if belge_turu.karar is Karar.KAPSAM_DISI:
         return [
@@ -221,7 +228,7 @@ def _madde_sonuclari(
     return [
         saglanan[madde]
         if madde in saglanan
-        else alan_maddesi(madde, alan, yukleme_tarihi, bugun, donem_staji)
+        else alan_maddesi(madde, alan, yukleme_tarihi, bugun, donem_staji, staj_gunleri)
         for madde in _MADDELER
     ]
 
@@ -271,7 +278,7 @@ def _denetle(
         return bitir(_alan_cikarimi_basarisiz(alan_hatasi or "Alanlar alınamadı."))
 
     alan = cikarim.alanlar
-    belge_turu = alan_maddesi(0, alan, belge.yukleme_tarihi, bugun)
+    belge_turu = alan_maddesi(0, alan, belge.yukleme_tarihi, bugun, belge.donem_staji)
     diger = {}
     if belge_turu.karar is not Karar.KAPSAM_DISI:
         if okuma is None:
@@ -287,7 +294,13 @@ def _denetle(
         diger = imza_kase_maddeleri(okuma, hazirlik, tekrarlar)
     return bitir(
         _madde_sonuclari(
-            belge_turu, alan, belge.yukleme_tarihi, bugun, diger, belge.donem_staji
+            belge_turu,
+            alan,
+            belge.yukleme_tarihi,
+            bugun,
+            diger,
+            belge.donem_staji,
+            belge.staj_gunleri,
         )
     )
 
@@ -299,8 +312,9 @@ def belge_denetle(
     istemci: ModelIstemcisi,
     bugun: date,
     donem_staji: bool = False,
+    staj_gunleri: tuple[int, ...] | None = None,
 ) -> BelgeDenetimSonucu:
-    girdi = BelgeGirdisi(pdf, belge_kimligi, yukleme_tarihi, donem_staji)
+    girdi = BelgeGirdisi(pdf, belge_kimligi, yukleme_tarihi, donem_staji, staj_gunleri)
     return toplu_denetle([girdi], istemci, bugun)[0]
 
 
@@ -346,6 +360,7 @@ def etiketten_denetle(
     beklenen: dict[int, Karar],
     bugun: date,
     donem_staji: bool = False,
+    staj_gunleri: tuple[int, ...] | None = None,
 ) -> BelgeDenetimSonucu:
     baslama = perf_counter()
     eksik = _MODEL_MADDELERI - beklenen.keys()
@@ -358,7 +373,13 @@ def etiketten_denetle(
             kanit["okuma"] = getattr(okuma, _GORSSEL_ALANLAR[madde]).model_dump()
         etiket_sonuclari[madde] = sonuc(madde, beklenen[madde], "Karar etiketten alındı.", kanit)
     sonuclar = _madde_sonuclari(
-        etiket_sonuclari[0], alan, yukleme_tarihi, bugun, etiket_sonuclari, donem_staji
+        etiket_sonuclari[0],
+        alan,
+        yukleme_tarihi,
+        bugun,
+        etiket_sonuclari,
+        donem_staji,
+        staj_gunleri,
     )
     return BelgeDenetimSonucu(
         belge_kimligi=belge_kimligi,
