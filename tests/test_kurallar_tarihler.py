@@ -267,3 +267,12 @@ def test_madde_21_donem(
     # Aynı tarihlerle yaz stajında yalnız 20 gün şartı vardır.
     yaz = madde_21(f"{yukleme:%d.%m.%Y}", yukleme, baslangic)
     assert "en geç" not in yaz.gerekce
+
+
+def test_madde_21_donem_ilk_gonderime_gore() -> None:
+    gec, ilk = date(2026, 10, 20), date(2026, 10, 5)
+    args = ("20.10.2026", gec, "02.11.2026")
+    assert madde_21(*args, donem_staji=True, ilk_gonderim=ilk).karar is Karar.DOGRU
+    assert madde_21(*args, donem_staji=True, ilk_gonderim=gec).karar is Karar.YANLIS
+    # Yaz stajı ilk gönderime bakmaz.
+    assert madde_21(*args, ilk_gonderim=ilk).karar is Karar.YANLIS

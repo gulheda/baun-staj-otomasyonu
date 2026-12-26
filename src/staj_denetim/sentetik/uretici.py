@@ -254,7 +254,7 @@ def _ek1a_bolumu(belge: DocxBelgesi, alan: Ek1Alanlari, staj_gunleri: Sequence[i
     """EK-1 şablonunu fakültenin EK-1A düzenine çevirir: ibare, başlık ve staj günleri bölümü."""
     # shortcut: EK-1A, KDYS.FR.0296 şablonundan türetilir (fakülte formu depoda tutulmuyor);
     # fakülte EK-1A şablonu depoya alınırsa doğrudan o doldurulmalı.
-    # Başlık kutusu numarası (KDYS.FR.0398 / 0297) K-A21 kararını bekliyor.
+    # K-33: başlık kutusu numarası KDYS.FR.0398.
     belge.paragraphs[0].runs[-1].text = alan.sag_ust_ibare or ""
     parantez = re.search(r"\(([^)]*)\)", alan.baslik_metni or "")
     for metin in belge.sections[0].header._element.iter(qn("w:t")):

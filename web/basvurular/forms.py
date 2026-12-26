@@ -173,10 +173,11 @@ class Ek1GirisFormu(forms.ModelForm):
                 self.add_error(None, f"Madde {madde.madde} — {madde.gerekce} Bölüme bildirin.")
         baslangic = self.instance.baslangic
         if self.instance.basvuru.donem_staji and baslangic:
-            # K-30: form bugün oluşturuluyor/gönderiliyor; yaz stajında süreyi komisyon denetler.
-            # shortcut: K-A22 kararına kadar düzeltmede de bugün esas; süre geçmişse öğrenci
-            # yeniden gönderemez. Karar ilk gönderim tarihi olursa burası değişir.
-            if eksikler := sure_eksikleri(timezone.localdate(), baslangic, donem_staji=True):
+            # K-30, K-34: süre ilk gönderime göre; hiç gönderilmediyse veya başlangıç
+            # değiştiyse bugüne göre. Yaz stajında süreyi komisyon denetler.
+            ilk = self.instance.basvuru.ilk_gonderim_gunu(baslangic)
+            gun = ilk or timezone.localdate()
+            if eksikler := sure_eksikleri(gun, baslangic, donem_staji=True):
                 self.add_error("baslangic", f"Madde 21 — {' '.join(eksikler)}")
         return maddeler
 

@@ -192,6 +192,7 @@ def isi_yurut(is_: DenetimIsi) -> None:
                 istemci=istemci,
                 bugun=timezone.localdate(),
                 donem_staji=is_.basvuru.donem_staji,
+                ilk_gonderim=is_.basvuru.ilk_gonderim_gunu(is_.basvuru.baslangic_tarihi),
                 staj_gunleri=(
                     None if is_.basvuru.staj_gunleri is None else tuple(is_.basvuru.staj_gunleri)
                 ),

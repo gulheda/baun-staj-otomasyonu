@@ -230,3 +230,9 @@ def test_donem_stajinda_ek1a_baslik_kutusu() -> None:
     yaz = kutu("01", "08.07.2026")
     assert madde_25(yaz).karar is Karar.DOGRU
     assert madde_25(yaz, donem_staji=True).karar is Karar.YANLIS
+
+
+@pytest.mark.parametrize("no", ["KDYS.FR.0398", "KDYS.FR.0297"])
+def test_donem_baslik_kutusunda_iki_form_numarasi(no: str) -> None:
+    kutu_1a = EK1A_BASLIK_KUTUSU.model_copy(update={"dokuman_no": no})
+    assert madde_25(kutu_1a, donem_staji=True).karar == Karar.DOGRU
