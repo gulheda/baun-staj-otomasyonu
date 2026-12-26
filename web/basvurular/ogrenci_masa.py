@@ -5,6 +5,8 @@ bekleme süresi ya da teslim tarihi uydurulmaz (kurallarda kesin süre yok);
 yalnız kayıtlı tarihler gösterilir.
 """
 
+import re
+
 from django.conf import settings
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -44,6 +46,24 @@ _YENI_KAGIT = {
     Belge.Tur.KABUL_BELGESI: "kabul",
     Belge.Tur.DEFTER: "defter",
 }
+
+
+_EK1A_EKLERI = {"'ini": "'nı", "'in": "'n", "'i": "'yı", "": ""}
+
+
+def _ek1a(deger: object) -> object:
+    """Dönem stajında metinlerdeki EK-1'i, Türkçe ekiyle birlikte EK-1A yapar."""
+    if isinstance(deger, str):
+        return re.sub(
+            r"EK-1(?![A0-9])('ini|'in|'i)?",
+            lambda m: "EK-1A" + _EK1A_EKLERI[m.group(1) or ""],
+            deger,
+        )
+    if isinstance(deger, dict):
+        return {anahtar: _ek1a(deger_) for anahtar, deger_ in deger.items()}
+    if isinstance(deger, list):
+        return [_ek1a(oge) for oge in deger]
+    return deger
 
 
 def _gun(an: object) -> str:
@@ -329,4 +349,11 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         }
     )
     masa["sahne"]["etiket"]["ad"] = masa["sahne"]["ek1"]["ad"]
+    if not basvuru.donem_staji:
+        return masa
+    # Yalnız sistemin sabit metinleri: hocanın notu ve formdaki ad/firma gibi kullanıcı metinleri
+    # olduğu gibi kalır.
+    korunan = {"not_metni", "sahne", "defter_notlari"}
+    masa = {k: v if k in korunan else _ek1a(v) for k, v in masa.items()}
+    masa["sahne"]["hayalet"] = _ek1a(masa["sahne"]["hayalet"])
     return masa

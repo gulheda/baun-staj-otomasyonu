@@ -16,7 +16,7 @@ from staj_denetim.sentetik.uretici import ek1_docx_uret
 from staj_denetim.sonuc import BelgeDenetimSonucu, Karar, KuralSonucu
 
 from .belgeler import belge_islemi, belge_kaydet, pdf_donustur
-from .ek1 import ek1_alanlari
+from .ek1 import ek1_alanlari, staj_gunleri
 from .models import Basvuru, Belge, DenetimIsi, DenetimSonucu, Ek1Formu, MaddeSonucu, OtomatikIslem
 
 _DENEME_SINIRI = 3
@@ -141,9 +141,10 @@ def _sonucu_kaydet(is_: DenetimIsi, denetim: BelgeDenetimSonucu) -> None:
 
 def _ek1_uret(is_: DenetimIsi) -> None:
     form = Ek1Formu.objects.get(basvuru_id=is_.basvuru_id)
-    docx = ek1_docx_uret(ek1_alanlari(form))
+    docx = ek1_docx_uret(ek1_alanlari(form), staj_gunleri(form))
     pdf = pdf_donustur(docx)
-    dosya = ContentFile(pdf or docx, name="EK-1.pdf" if pdf else "EK-1.docx")
+    ad = form.basvuru.form_adi
+    dosya = ContentFile(pdf or docx, name=f"{ad}.pdf" if pdf else f"{ad}.docx")
     belge = Belge(tur=Belge.Tur.EK1_URETILEN)
     with belge_islemi(belge):
         basvuru = Basvuru.objects.select_for_update().get(pk=is_.basvuru_id)
@@ -190,7 +191,10 @@ def isi_yurut(is_: DenetimIsi) -> None:
                 yukleme_tarihi=timezone.localdate(is_.belge.yukleme_zamani),
                 istemci=istemci,
                 bugun=timezone.localdate(),
-                donem_staji=is_.basvuru.staj_turu == Basvuru.StajTuru.DONEM,
+                donem_staji=is_.basvuru.donem_staji,
+                staj_gunleri=(
+                    None if is_.basvuru.staj_gunleri is None else tuple(is_.basvuru.staj_gunleri)
+                ),
             )
         _sonucu_kaydet(is_, denetim)
     except Exception as hata:

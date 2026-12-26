@@ -35,10 +35,10 @@
   <div class="inceleme">
     <figure class="kagit">
       <svg viewBox="0 0 600 848" role="img" aria-labelledby="kagit-baslik">
-        <title id="kagit-baslik">EK-1 staj başvuru formu, başvurudaki bilgilerle</title>
+        <title id="kagit-baslik">{{ basvuru.form_adi }} staj başvuru formu, başvurudaki bilgilerle</title>
         <text x="48" y="62" class="k-lab">Bilgisayar Mühendisliği Bölümü</text>
         <rect x="496" y="42" width="56" height="26" class="k-kutu-koyu"/>
-        <text x="524" y="60" class="k-ek" text-anchor="middle">EK-1</text>
+        <text x="524" y="60" class="k-ek" text-anchor="middle">{{ basvuru.form_adi }}</text>
         <text x="48" y="112" class="k-baslik">Staj başvuru ve kabul formu</text>
         <line x1="48" y1="132" x2="552" y2="132" class="k-cizgi-koyu"/>
 
@@ -54,11 +54,12 @@
 
         <text x="48" y="434" class="k-bolum">Staj dönemi</text>
         <text x="48" y="463" class="k-lab">Başlangıç – bitiş</text><rect x="178" y="446" width="374" height="26" class="k-kutu"/><text x="190" y="464" class="k-deger">{{ ilk|date:"d.m.Y"|default:"—" }}  –  {{ son|date:"d.m.Y"|default:"—" }}</text>
-        <text x="48" y="495" class="k-lab">İş günü</text><rect x="178" y="478" width="374" height="26" class="k-kutu"/><text x="190" y="496" class="k-deger">{{ ilk|is_gunu:son }}</text>
+        <text x="48" y="495" class="k-lab">{% if basvuru.donem_staji %}Staj günü{% else %}İş günü{% endif %}</text><rect x="178" y="478" width="374" height="26" class="k-kutu"/><text x="190" y="496" class="k-deger">{{ basvuru|is_gunu }}</text>
         <text x="48" y="535" class="k-lab">Cumartesi çalışılıyor mu?</text>
         <rect x="330" y="523" width="14" height="14" class="k-kutu-koyu"/><text x="352" y="535" class="k-lab">Evet</text>
         <rect x="410" y="523" width="14" height="14" class="k-kutu-koyu"/><text x="432" y="535" class="k-lab">Hayır</text>
         {% if ek1.cumartesi == "E" %}<path d="M332 530l4 4 7-10" class="k-isaret"/>{% elif ek1.cumartesi == "H" %}<path d="M412 530l4 4 7-10" class="k-isaret"/>{% endif %}
+        {% if basvuru.donem_staji %}<text x="48" y="563" class="k-lab">Staj günleri</text><text x="178" y="563" class="k-deger">{{ basvuru|staj_gunleri_metni|default:"—" }}</text>{% endif %}
 
         <text x="48" y="584" class="k-lab">Formdaki bilgilerin doğru olduğunu, staj süresince işyeri kurallarına uyacağımı</text>
         <text x="48" y="599" class="k-lab">beyan ederim.</text>
@@ -101,6 +102,7 @@
               {% elif alan.name == "onay_tarihi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="320 780 240 24">
               {% elif alan.name == "ogrenci_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 646 218 140">
               {% elif alan.name == "ayni_nusha" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 816 520 24">
+              {% elif alan.name == "ders_gunleri" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 546 520 24">
               {% else %}<div class="madde-not">{% endif %}
               {% include "basvurular/_alan.html" %}
               </div>
@@ -167,6 +169,10 @@
           <div><dt>Mühendis sayısı ve alanları</dt><dd>{{ ek1.muhendis_sayisi }} · {{ ek1.muhendis_alanlari|join:", " }}</dd></div>
           <div><dt>Yurt dışı stajı</dt><dd>{{ ek1.yurt_disi|default:"—" }}</dd></div>
           <div><dt>Cumartesi çalışma</dt><dd>{{ ek1.cumartesi|default:"—" }}</dd></div>
+          {% if basvuru.donem_staji %}
+            <div><dt>Staj günleri (EK-1A)</dt><dd>{{ basvuru|staj_gunleri_metni|default:"—" }}</dd></div>
+            <div><dt>Ders/sınav günü beyanı</dt><dd>{% if ek1.ders_yok_beyani %}Öğrenci, işaretli günlerde dersi veya sınavı olmadığını beyan etti{% else %}Beyan yok{% endif %}</dd></div>
+          {% endif %}
           <div><dt>Ücret</dt><dd>{{ ek1.ucret|default:"—" }}</dd></div>
           <div><dt>Yetkilinin adı soyadı</dt><dd>{{ ek1.yetkili_ad_soyad|default:"—" }}</dd></div>
           <div><dt>Yetkilinin unvanı</dt><dd>{{ ek1.yetkili_unvan|default:"—" }}</dd></div>

@@ -229,8 +229,13 @@ def test_adimlar_her_durumu_tanir() -> None:
 
 def test_is_gunu_cumartesi_ve_tatil_sayilmaz() -> None:
     # 03.08–28.08.2026: dört hafta, hafta içi 20 gün (cumartesi sayılmaz, K-07).
-    assert is_gunu(date(2026, 8, 3), date(2026, 8, 28)) == 20
-    assert is_gunu(None, date(2026, 8, 28)) == "—"
+    def basvuru(ilk: date | None, tur: str = Basvuru.StajTuru.ZORUNLU_1) -> Basvuru:
+        return Basvuru(staj_turu=tur, baslangic_tarihi=ilk, bitis_tarihi=date(2026, 8, 28))
+
+    assert is_gunu(basvuru(date(2026, 8, 3))) == 20
+    assert is_gunu(basvuru(None)) == "—"
+    # EK-1 formu olmayan dönem stajında işaretli gün yoktur.
+    assert is_gunu(basvuru(date(2026, 8, 3), Basvuru.StajTuru.DONEM)) == 0
 
 
 # ── W-13: staj takvimi, yol çizgisi, hareket kuralları ──

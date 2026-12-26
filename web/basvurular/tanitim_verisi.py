@@ -16,7 +16,7 @@ from staj_denetim.alanlar import Ek1Alanlari
 from staj_denetim.kurallar.kase import KaseOkumasi
 from staj_denetim.sentetik.gorseller import imza_goruntusu
 from staj_denetim.sentetik.uretici import _alanlari_uret, _docx_doldur
-from staj_denetim.sentetik.varyantlar import varyantlar
+from staj_denetim.sentetik.varyantlar import Varyant, donem_varyantlari, varyantlar
 
 from . import views
 from .belgeler import pdf_donustur
@@ -53,6 +53,12 @@ _FIRMALAR = (
     "Taslak Sistem Atölyesi",
     "Varsayım Robotik",
 )
+# Dönem stajı (EK-1A) örnekleri: biri komisyonda, biri düzeltmede.
+_DONEM_SIRALARI = (2, 7)
+
+
+def _uygun(basvuru: Basvuru) -> dict[str, str]:
+    return dict.fromkeys(HocaKontrolu(basvuru=basvuru).maddeler, HocaKontrolu.Secim.UYGUN)
 
 
 def tanitim_verisi_olustur(komisyon: Kullanici) -> int:
@@ -95,11 +101,13 @@ def _sayfalar(baslik: str, adet: int = 1, imza: Image.Image | None = None) -> by
     return cikti.getvalue()
 
 
-def _imzali_ek1(alan: Ek1Alanlari, rastgele: Random) -> bytes:
+def _imzali_ek1(alan: Ek1Alanlari, varyant: Varyant, rastgele: Random) -> bytes:
     docx = BytesIO()
-    _docx_doldur(alan, varyantlar[0], rastgele).save(docx)
+    _docx_doldur(alan, varyant, rastgele).save(docx)
     # Dönüştürücü yoksa yalnız imzalı bir yer tutucu sayfa yüklenir.
-    return pdf_donustur(docx.getvalue()) or _sayfalar("EK-1", imza=imza_goruntusu(rastgele))
+    return pdf_donustur(docx.getvalue()) or _sayfalar(
+        alan.sag_ust_ibare or "EK-1", imza=imza_goruntusu(rastgele)
+    )
 
 
 def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) -> None:
@@ -113,12 +121,16 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
         ogrenci_no=f"202313709{900 + sira}",
         password=make_password(None),
     )
-    # Dönem stajı EK-1A görevine kadar üretilmez; yaz stajları 1 ve 2 dağılır (K-29).
+    # Yaz stajları 1 ve 2 dağılır; iki başvuru dönem stajıdır (K-29, EK-1A).
+    donem = sira in _DONEM_SIRALARI
     tur = (Basvuru.StajTuru.ZORUNLU_1, Basvuru.StajTuru.ZORUNLU_2)[sira % 3 == 0]
-    basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=tur)
-    ilk, son = varyantlar[0].tarihler
+    basvuru = Basvuru.objects.create(
+        ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.DONEM if donem else tur
+    )
+    varyant = donem_varyantlari[0] if donem else varyantlar[0]
+    ilk, son = varyant.tarihler
 
-    alan, _ = _alanlari_uret(varyantlar[0], rastgele)
+    alan, _ = _alanlari_uret(varyant, rastgele)
     firma = _FIRMALAR[(sira - 1) % len(_FIRMALAR)]
     alan = alan.model_copy(
         update={
@@ -153,7 +165,8 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
             "baslangic": ilk.isoformat(),
             "bitis": son.isoformat(),
             "islem": "olustur",
-        },
+        }
+        | ({"staj_gunleri": varyant.staj_gunleri, "ders_yok_beyani": "on"} if donem else {}),
     )
 
     # İşçinin yaptığını burada yap; işlem henüz kaydedilmediği için işçi bu işi göremez.
@@ -165,7 +178,7 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
         is_.refresh_from_db()
         raise CommandError(f"EK-1 üretilemedi: {is_.hata_metni}")
 
-    _yukle(ogrenci, basvuru, Belge.Tur.EK1_IMZALI, _imzali_ek1(alan, rastgele))
+    _yukle(ogrenci, basvuru, Belge.Tur.EK1_IMZALI, _imzali_ek1(alan, varyant, rastgele))
     _gonder(views.basvuru_gonder, ogrenci, basvuru, {"aydinlatma_okundu": "on"})
     _ilerlet(basvuru.pk, ogrenci, hedef, komisyon)
     # Uydurma adreslere (ve komisyona) tanıtım e-postası gönderilmesin.
@@ -190,7 +203,7 @@ def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanic
             basvuru=basvuru,
             inceleme_id=basvuru.guncel_inceleme_id(),
             yapan=komisyon,
-            **dict.fromkeys(HocaKontrolu.MADDELER, HocaKontrolu.Secim.UYGUN),
+            **_uygun(basvuru),
         )
         kontrol.firma_kasesi = HocaKontrolu.Secim.UYGUN_DEGIL
         kontrol.duzeltme_notu = kontrol.duzeltme_metni(
@@ -204,7 +217,7 @@ def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanic
         basvuru=basvuru,
         inceleme_id=basvuru.guncel_inceleme_id(),
         yapan=komisyon,
-        **dict.fromkeys(HocaKontrolu.MADDELER, HocaKontrolu.Secim.UYGUN),
+        **_uygun(basvuru),
     )
     _madde_kararlarini_kaydet(
         kontrol, DenetimSonucu.objects.filter(belge__basvuru=basvuru).order_by("-pk").first()

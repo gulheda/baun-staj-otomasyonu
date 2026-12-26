@@ -57,7 +57,7 @@
         <section class="panel">
           <h2>Diğer işlemler</h2>
           <p class="baglanti-satiri">
-            {% if not model_akisi %}<a class="dugme" href="{% url 'ek1_formu' basvuru.pk %}">EK-1 formunu aç</a>{% endif %}
+            {% if not model_akisi %}<a class="dugme" href="{% url 'ek1_formu' basvuru.pk %}">{{ basvuru.form_adi }} formunu aç</a>{% endif %}
             <a class="dugme" href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a>
           </p>
         </section>
@@ -66,18 +66,18 @@
           <h2>Sıradaki adım</h2>
           {% if not model_akisi %}
             {% if uretim_suruyor %}
-              <p role="status" class="uyari uyari-bilgi">EK-1 hazırlanıyor. Hazır olduğunda indirme bağlantısı görünecek.</p>
+              <p role="status" class="uyari uyari-bilgi">{{ basvuru.form_adi }} hazırlanıyor. Hazır olduğunda indirme bağlantısı görünecek.</p>
             {% elif uretim_hatasi %}
-              <p role="alert" class="uyari uyari-hata">EK-1 oluşturulamadı. Formu açıp yeniden oluşturmayı deneyin.</p>
+              <p role="alert" class="uyari uyari-hata">{{ basvuru.form_adi }} oluşturulamadı. Formu açıp yeniden oluşturmayı deneyin.</p>
             {% elif uretilen %}
               {% if uretilen.ozgun_ad|slice:"-5:" == ".docx" %}
-                <p role="alert" class="uyari uyari-hata">PDF dönüştürücü bulunamadı. EK-1'i DOCX olarak indirin.</p>
+                <p role="alert" class="uyari uyari-hata">PDF dönüştürücü bulunamadı. {% if basvuru.donem_staji %}EK-1A'yı{% else %}EK-1'i{% endif %} DOCX olarak indirin.</p>
               {% endif %}
-              <p>EK-1'i indirip yazdırın. Onay tarihini yazıp imzalayın. Firmaya imzalatıp kaşeletin ve imzalı nüshayı tarayıp PDF olarak yükleyin.</p>
+              <p>{% if basvuru.donem_staji %}EK-1A'yı{% else %}EK-1'i{% endif %} indirip yazdırın. Onay tarihini yazıp imzalayın. Firmaya imzalatıp kaşeletin ve imzalı nüshayı tarayıp PDF olarak yükleyin.</p>
             {% endif %}
           {% endif %}
           <p class="baglanti-satiri">
-            {% if not model_akisi %}<a class="dugme dugme-birincil" href="{% url 'ek1_formu' basvuru.pk %}">EK-1 formunu doldur veya düzenle</a>{% endif %}
+            {% if not model_akisi %}<a class="dugme dugme-birincil" href="{% url 'ek1_formu' basvuru.pk %}">{{ basvuru.form_adi }} formunu doldur veya düzenle</a>{% endif %}
             <a class="dugme" href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a>
           </p>
         </section>
@@ -106,7 +106,7 @@
             {% if model_akisi %}
               <p class="ipucu">EK-1 PDF ve EK-1 Excel zorunludur. EK-2 PDF isteğe bağlıdır.</p>
             {% else %}
-              <p class="ipucu">İmzalı EK-1 PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
+              <p class="ipucu">İmzalı {{ basvuru.form_adi }} PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
             {% endif %}
             <div class="eylemler"><button type="submit" class="dugme">Belge yükle</button></div>
           </form>
@@ -153,7 +153,7 @@
   {{ itiraz_hatalari|default_if_none:"" }}
   {% if maddeler %}
     <section class="bolum">
-      <h2>{% if hoca_kontrolu %}EK-1 denetim sonucu{% else %}EK-1 ön kontrol sonucu{% endif %}</h2>
+      <h2>{% if hoca_kontrolu %}{{ basvuru.form_adi }} denetim sonucu{% else %}{{ basvuru.form_adi }} ön kontrol sonucu{% endif %}</h2>
       <div class="tablo-cerceve">
         <table class="tablo tablo-kart">
           <thead>

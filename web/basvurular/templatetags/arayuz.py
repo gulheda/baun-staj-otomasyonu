@@ -1,7 +1,5 @@
 """Yalnız gösterim yardımcıları: öğrencinin 7 adımlık ilerlemesi ve EK-1 kâğıdındaki iş günü."""
 
-from datetime import date
-
 from django import template
 
 from staj_denetim.takvim import is_gunleri
@@ -9,6 +7,7 @@ from staj_denetim.takvim import is_gunleri
 from ..models import Basvuru
 
 register = template.Library()
+_KISA_GUNLER = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt")
 
 ADIMLAR = (
     "EK-1 gönderildi",
@@ -86,6 +85,18 @@ def adimlar(basvuru: Basvuru) -> dict[str, object]:
 
 
 @register.filter
-def is_gunu(ilk: date | None, son: date | None) -> int | str:
+def is_gunu(basvuru: Basvuru) -> int | str:
+    ek1 = getattr(basvuru, "ek1_formu", None)
+    ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
+    son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
     # K-07: onay kaydı olmadan cumartesi iş günü sayılmaz (büro Excel'iyle aynı hesap).
-    return len(is_gunleri(ilk, son, cumartesi_sayilir=False)) if ilk and son else "—"
+    # Dönem stajında yalnız EK-1A'da işaretli günler sayılır.
+    gunler = basvuru.staj_gunleri
+    return len(is_gunleri(ilk, son, False, staj_gunleri=gunler)) if ilk and son else "—"
+
+
+@register.filter
+def staj_gunleri_metni(basvuru: Basvuru) -> str:
+    """Dönem stajında işaretli günlerin kısa adları ("Pzt · Çar · Cum"); yaz stajında boş."""
+    gunler = basvuru.staj_gunleri
+    return " · ".join(_KISA_GUNLER[g] for g in gunler) if gunler else ""

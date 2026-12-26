@@ -47,8 +47,15 @@ def test_tanitim_verisi_dagilimi_tekrari_ve_ana_masa(
     )
     assert not Bildirim.objects.exclude(durum=Bildirim.Durum.IPTAL).exists()
     assert set(Basvuru.objects.values_list("staj_turu", flat=True)) == {
-        "ZORUNLU_1", "ZORUNLU_2",
+        "ZORUNLU_1", "ZORUNLU_2", "DONEM",
     }
+    donemler = Basvuru.objects.filter(staj_turu="DONEM").select_related("ek1_formu")
+    assert {b.durum for b in donemler} == {"INCELEMEDE", "DUZELTME_BEKLIYOR"}
+    assert all(b.ek1_formu.staj_gunleri == [0, 2, 4] for b in donemler)
+    assert all(b.ek1_formu.ders_yok_beyani for b in donemler)
+    assert all(
+        b.belgeler.get(tur="EK1_URETILEN", etkin=True).ozgun_ad == "EK-1A.docx" for b in donemler
+    )
 
     client.force_login(Kullanici.objects.get(rol=Kullanici.Rol.KOMISYON))
     masa = client.get(reverse("ana_masa"))

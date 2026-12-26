@@ -12,7 +12,7 @@ from reportlab.pdfbase.pdfmetrics import registerFont
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from staj_denetim.alanlar import Ek1Alanlari
+from staj_denetim.alanlar import BaslikKutusu, Ek1Alanlari
 from staj_denetim.dogrulayicilar import tarih_coz, tc_kimlik_hatasi
 from staj_denetim.imza_kase import ImzaKaseOkumasi
 from staj_denetim.kurallar import firma, model_maddeleri, ogrenci, secimler, tarihler, yetkili
@@ -20,6 +20,7 @@ from staj_denetim.pdf_yapisi import kutudaki_yapistirma, pdf_incele
 from staj_denetim.sentetik import uret
 from staj_denetim.sentetik.gorseller import YAPISTIRMA_BOYUTLARI, pdf_sayfasina_uygula
 from staj_denetim.sentetik.varyantlar import donem_varyantlari, varyantlar
+from staj_denetim.sonuc import Karar
 from staj_denetim.tekrar import tekrar_gruplari
 
 
@@ -291,8 +292,26 @@ def test_donem_varyantlari_yalniz_bayrakla_uretilir(tmp_path: Path) -> None:
         etiket = _etiket(yol)
         assert etiket["varyant"] == varyant.ad and etiket["donem_staji"] is True
         a = etiket["alanlar"]
+        assert etiket["staj_gunleri"] == list(varyant.staj_gunleri)
         karar = tarihler.madde_26(
-            a["baslangic"], a["bitis"], a["gun_sayisi_alani"], a["cumartesi"], donem_staji=True
+            a["baslangic"],
+            a["bitis"],
+            a["gun_sayisi_alani"],
+            a["cumartesi"],
+            donem_staji=True,
+            staj_gunleri=etiket["staj_gunleri"],
         ).karar
         assert etiket["beklenen"]["26"] == karar
         assert karar == ("YANLIS" if varyant.bozuk_madde == 26 else "DOGRU")
+        sifir = model_maddeleri.madde_0(a["sag_ust_ibare"], a["baslik_metni"], donem_staji=True)
+        assert etiket["beklenen"]["0"] == sifir.karar
+        assert sifir.karar == ("YANLIS" if varyant.bozuk_madde == 0 else "DOGRU")
+        kutu = BaslikKutusu.model_validate(a["baslik_kutusu"])
+        assert model_maddeleri.madde_25(kutu, donem_staji=True).karar is Karar.DOGRU
+        docx = Document(yol)
+        assert docx.paragraphs[0].text.strip() == a["sag_ust_ibare"]
+        gunler = docx.tables[3]
+        assert [c.text for c in gunler.rows[0].cells][0] == "Pazartesi"
+        assert [i for i, c in enumerate(gunler.rows[1].cells) if c.text == "X"] == list(
+            varyant.staj_gunleri
+        )

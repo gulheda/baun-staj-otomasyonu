@@ -238,6 +238,23 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         return self.durum in {self.Durum.TASLAK, self.Durum.DUZELTME_BEKLIYOR}
 
     @property
+    def donem_staji(self) -> bool:
+        return self.staj_turu == self.StajTuru.DONEM
+
+    @property
+    def form_adi(self) -> str:
+        """Kâğıdın adı: dönem stajında EK-1A, yaz stajında EK-1."""
+        return "EK-1A" if self.donem_staji else "EK-1"
+
+    @property
+    def staj_gunleri(self) -> list[int] | None:
+        """Dönem stajında EK-1A'da işaretli hafta günleri (0=Pazartesi); yaz stajında None."""
+        if not self.donem_staji:
+            return None
+        ek1 = getattr(self, "ek1_formu", None)
+        return ek1.staj_gunleri if ek1 else []
+
+    @property
     def model_akisi(self) -> bool:
         """Ayar değişse de kaydedilmiş web formu eski PDF akışına dönmez."""
         return settings.ON_KONTROL_MODEL and not hasattr(self, "ek1_formu")
@@ -638,6 +655,11 @@ class Ek1Formu(models.Model):
     bitis = models.DateField("staj bitiş tarihi", null=True, blank=True)
     cumartesi = models.CharField("cumartesi çalışma", max_length=5, blank=True)
     ucret = models.CharField("ücret alıyor musunuz?", max_length=5, blank=True)
+    # Yalnız dönem stajı (EK-1A, Madde 6-c): haftanın staj günleri, 0=Pazartesi … 5=Cumartesi.
+    staj_gunleri = models.JSONField("staj günleri", default=list, blank=True)
+    ders_yok_beyani = models.BooleanField(
+        "İşaretlediğim günlerde dersim veya sınavım yok", default=False
+    )
     yetkili_ad_soyad = models.CharField("yetkilinin adı soyadı", max_length=128, blank=True)
     yetkili_unvan = models.CharField("yetkilinin unvanı", max_length=128, blank=True)
     yetkili_eposta = models.CharField("yetkilinin e-postası", max_length=254, blank=True)
@@ -862,6 +884,7 @@ class HocaKontrolu(models.Model):
         "ogrenci_imzasi": 22,
         "ayni_nusha": None,
     }
+    DONEM_MADDELERI = {"ders_gunleri": None}
 
     basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT, related_name="hoca_kontrolleri")
     inceleme = models.ForeignKey("HistoricalBasvuru", on_delete=models.PROTECT)
@@ -886,6 +909,11 @@ class HocaKontrolu(models.Model):
         "İmzalı nüsha sistemin ürettiği formla aynı (bilgiler değiştirilmemiş)",
         max_length=11, choices=Secim.choices, blank=True,
     )
+    # K-A19: sistem ders programını bilmez; yalnız dönem stajında hoca elle bakar.
+    ders_gunleri = models.CharField(
+        "İşaretli staj günleri öğrencinin ders/sınav günleriyle çakışmıyor",
+        max_length=11, choices=Secim.choices, blank=True,
+    )
     not_metni = models.TextField("Kontrol notu (isteğe bağlı)", blank=True)
     duzeltme_notu = models.TextField(blank=True)
     olusturma = models.DateTimeField(auto_now_add=True)
@@ -894,8 +922,14 @@ class HocaKontrolu(models.Model):
         ordering = ("-pk",)
 
     @property
+    def maddeler(self) -> dict[str, int | None]:
+        if self.basvuru.donem_staji:
+            return self.MADDELER | self.DONEM_MADDELERI
+        return self.MADDELER
+
+    @property
     def tumu_uygun(self) -> bool:
-        return all(getattr(self, alan) == self.Secim.UYGUN for alan in self.MADDELER)
+        return all(getattr(self, alan) == self.Secim.UYGUN for alan in self.maddeler)
 
     @property
     def kararlar(self) -> list[tuple[str, str]]:
@@ -904,13 +938,13 @@ class HocaKontrolu(models.Model):
                 str(self._meta.get_field(alan).verbose_name),
                 self.Secim(getattr(self, alan)).label if getattr(self, alan) else "Seçilmedi",
             )
-            for alan in self.MADDELER
+            for alan in self.maddeler
         ]
 
     def duzeltme_metni(self, not_metni: str) -> str:
         uygun_olmayanlar = [
             str(self._meta.get_field(alan).verbose_name)
-            for alan in self.MADDELER
+            for alan in self.maddeler
             if getattr(self, alan) == self.Secim.UYGUN_DEGIL
         ]
         if not uygun_olmayanlar:

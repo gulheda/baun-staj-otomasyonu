@@ -190,9 +190,14 @@ def basvuru_duzenle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     with transaction.atomic():
         basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=guncelleme)
         form_turu = ModelBasvuruFormu if basvuru.model_akisi else BasvuruFormu
+        onceki_form = basvuru.form_adi
         form = form_turu(request.POST if guncelleme else None, instance=basvuru)
         if guncelleme and form.is_valid():
             form.save()
+            kayit = getattr(basvuru, "ek1_formu", None)
+            # Yaz ↔ dönem geçişi kâğıdı değiştirir (EK-1 / EK-1A): eski belge geçersizleşir.
+            if kayit and basvuru.form_adi != onceki_form:
+                _form_degisti(basvuru, kayit)
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return render(request, "basvurular/basvuru_formu.html", {"form": form, "basvuru": basvuru})
 
@@ -383,7 +388,7 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 belge.tur == Belge.Tur.EK1_IMZALI
                 and not basvuru.belgeler.filter(tur=Belge.Tur.EK1_URETILEN, etkin=True).exists()
             ):
-                form.add_error(None, "Önce güncel EK-1 formunu oluşturun.")
+                form.add_error(None, f"Önce güncel {basvuru.form_adi} formunu oluşturun.")
             else:
                 belge_kaydet(belge, form.cleaned_data["dosya"])
                 return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
@@ -447,7 +452,7 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         else:
             kayit = getattr(basvuru, "ek1_formu", None)
             if kayit is None:
-                form.add_error(None, "EK-1 formunu doldurun.")
+                form.add_error(None, f"{basvuru.form_adi} formunu doldurun.")
             else:
                 giris = Ek1GirisFormu(model_to_dict(kayit), instance=kayit)
                 if giris.is_valid():
@@ -455,10 +460,11 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 if giris.errors:
                     form.add_error(
                         None,
-                        giris.non_field_errors().as_data() or "EK-1 formundaki hataları düzeltin.",
+                        giris.non_field_errors().as_data()
+                        or f"{basvuru.form_adi} formundaki hataları düzeltin.",
                     )
             if Belge.Tur.EK1_IMZALI not in belgeler:
-                form.add_error(None, "İmzalı EK-1 nüshasını PDF olarak yükleyin.")
+                form.add_error(None, f"İmzalı {basvuru.form_adi} nüshasını PDF olarak yükleyin.")
         if not form.errors:
             if basvuru.durum == Basvuru.Durum.TASLAK:
                 basvuru.gonder(request.user)

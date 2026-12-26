@@ -1,11 +1,16 @@
 {% extends "basvurular/base.html" %}
-{% block baslik %}EK-1 formu · {{ basvuru }}{% endblock %}
+{% block baslik %}{{ basvuru.form_adi }} formu · {{ basvuru }}{% endblock %}
 {% block geri %}<a class="geri" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>{% endblock %}
 {% block icerik %}
   <div class="form-sayfa">
     <header class="form-baslik">
-      <h1>EK-1 zorunlu staj kabul formu</h1>
-      <p class="ikincil">Staj süresi 20 iş günüdür. Komisyon onayına kadar cumartesi iş günü sayılmaz.</p>
+      {% if basvuru.donem_staji %}
+        <h1>EK-1A zorunlu staj kabul formu (dönem içi)</h1>
+        <p class="ikincil">Staj süresi 20 staj günüdür. Haftada en az 3 gün seçersiniz; yalnız işaretlediğiniz günler sayılır. Ders veya sınavınız olan günlerde staj yapılmaz.</p>
+      {% else %}
+        <h1>EK-1 zorunlu staj kabul formu</h1>
+        <p class="ikincil">Staj süresi 20 iş günüdür. Komisyon onayına kadar cumartesi iş günü sayılmaz.</p>
+      {% endif %}
       <p class="ikincil">Bilgileri değiştirirseniz belgeyi yeniden imzalatıp yüklemeniz gerekir.</p>
       <p class="ipucu">Kontrol et, eksik ya da kurala uymayan alanları gösterir.</p>
     </header>
@@ -30,7 +35,7 @@
         <div class="eylemler">
           <button type="submit" name="islem" value="kontrol" class="dugme{% if not maddeler or form.errors %} dugme-birincil{% endif %}">Kontrol et</button>
           {% if maddeler and not form.errors %}
-            <button type="submit" name="islem" value="olustur" class="dugme dugme-birincil">EK-1'i oluştur</button>
+            <button type="submit" name="islem" value="olustur" class="dugme dugme-birincil">{% if basvuru.donem_staji %}EK-1A'yı{% else %}EK-1'i{% endif %} oluştur</button>
           {% endif %}
         </div>
       </div>

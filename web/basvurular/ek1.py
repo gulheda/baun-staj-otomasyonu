@@ -5,10 +5,11 @@ from datetime import date
 from staj_denetim.alanlar import BaslikKutusu, Ek1Alanlari
 from staj_denetim.hat import alan_maddesi
 from staj_denetim.kurallar.kase import KaseOkumasi
+from staj_denetim.kurallar.model_maddeleri import EK1A_BASLIK_KUTUSU
 from staj_denetim.kurallar.temel import sonuc
 from staj_denetim.sonuc import Karar, KuralSonucu
 
-from .models import Basvuru, Ek1Formu
+from .models import Ek1Formu
 
 MADDE_ALANLARI = {
     1: ("ogrenci_no",),
@@ -31,18 +32,32 @@ MADDE_ALANLARI = {
 }
 
 
+_EK1_BASLIK_KUTUSU = BaslikKutusu(
+    dokuman_no="KDYS.FR.0296",
+    ilk_yayin_tarihi="19.03.2025",
+    revizyon_tarihi="08.07.2026",
+    revizyon_no="01",
+    sayfa_no="1/1",
+)
+
+
+def staj_gunleri(form: Ek1Formu) -> tuple[int, ...] | None:
+    """Dönem stajında belgeye ve kurallara giden staj günleri; yaz stajında None."""
+    gunler = form.basvuru.staj_gunleri
+    return None if gunler is None else tuple(gunler)
+
+
 def ek1_alanlari(form: Ek1Formu) -> Ek1Alanlari:
     kase = KaseOkumasi(var=None, metin=None)
+    donem = form.basvuru.donem_staji
     return Ek1Alanlari(
-        sag_ust_ibare="EK-1",
-        baslik_metni="ZORUNLU STAJ KABUL  FORMU (Yaz stajı)",
-        baslik_kutusu=BaslikKutusu(
-            dokuman_no="KDYS.FR.0296",
-            ilk_yayin_tarihi="19.03.2025",
-            revizyon_tarihi="08.07.2026",
-            revizyon_no="01",
-            sayfa_no="1/1",
+        sag_ust_ibare="EK-1A" if donem else "EK-1",
+        baslik_metni=(
+            "ZORUNLU STAJ KABUL FORMU (Dönem İçi)"
+            if donem
+            else "ZORUNLU STAJ KABUL  FORMU (Yaz stajı)"
         ),
+        baslik_kutusu=EK1A_BASLIK_KUTUSU if donem else _EK1_BASLIK_KUTUSU,
         ogrenci_no=form.ogrenci_no,
         ad_soyad=form.ad_soyad,
         tc_kimlik=form.tc_kimlik,
@@ -78,10 +93,15 @@ def form_sonuclari(form: Ek1Formu, bugun: date) -> list[KuralSonucu]:
     alan = ek1_alanlari(form)
     # K-07: beyanı 13'te ve belgede koru, komisyon onayına kadar 26'da sayma.
     hesap = alan.model_copy(update={"cumartesi": "H"})
-    donem = form.basvuru.staj_turu == Basvuru.StajTuru.DONEM
+    donem = form.basvuru.donem_staji
     maddeler = [
         alan_maddesi(
-            no, hesap if no == 26 else alan, yukleme_tarihi=None, bugun=bugun, donem_staji=donem
+            no,
+            hesap if no == 26 else alan,
+            yukleme_tarihi=None,
+            bugun=bugun,
+            donem_staji=donem,
+            staj_gunleri=staj_gunleri(form),
         )
         for no in MADDE_ALANLARI
     ]

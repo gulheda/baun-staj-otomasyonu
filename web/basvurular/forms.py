@@ -9,6 +9,7 @@ from django.forms.boundfield import BoundWidget
 from django.utils import timezone
 from pypdfium2 import PdfiumError
 
+from staj_denetim.kurallar.tarihler import GUN_ADLARI
 from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .belgeler import pdf_sayfa_sayisi
@@ -49,15 +50,20 @@ class TanitimGirisFormu(forms.Form):
     )
 
 
-# shortcut: dönem stajı EK-1A formu ve kuralları gelene kadar öğrenci seçemez (EK-1A görevi).
-_OGRENCI_STAJ_TURLERI = [
+# shortcut: eski PDF yükleme (model) akışında staj günleri alınmaz; dönem stajı yalnız web
+# formuyla (EK-1A) yapılır. Model akışına dönem stajı gerekirse EK-1A alan çıkarımı eklenmeli.
+_MODEL_AKISI_STAJ_TURLERI = [
     (deger, etiket) for deger, etiket in Basvuru.StajTuru.choices
     if deger != Basvuru.StajTuru.DONEM
 ]
 
 
 class BasvuruFormu(forms.ModelForm):
-    staj_turu = forms.ChoiceField(label="Staj türü", choices=_OGRENCI_STAJ_TURLERI)
+    staj_turu = forms.ChoiceField(
+        label="Staj türü",
+        choices=Basvuru.StajTuru.choices,
+        help_text="Dönem stajı yarıyıl içinde, haftada en az 3 gün yapılır (EK-1A).",
+    )
 
     class Meta:
         model = Basvuru
@@ -65,7 +71,7 @@ class BasvuruFormu(forms.ModelForm):
 
 
 class ModelBasvuruFormu(forms.ModelForm):
-    staj_turu = forms.ChoiceField(label="Staj türü", choices=_OGRENCI_STAJ_TURLERI)
+    staj_turu = forms.ChoiceField(label="Staj türü", choices=_MODEL_AKISI_STAJ_TURLERI)
     firma_adi = forms.CharField(label="Firma adı", max_length=255)
     baslangic_tarihi = forms.DateField(
         label="Staj başlangıç tarihi",
@@ -104,6 +110,14 @@ class Ek1GirisFormu(forms.ModelForm):
     yurt_disi = _secim("Yurt dışı stajı mı?")
     cumartesi = _secim("Cumartesi çalışılıyor mu?")
     ucret = _secim("Ücret alıyor musunuz?")
+    staj_gunleri = forms.TypedMultipleChoiceField(
+        label="Staj günleri",
+        choices=list(enumerate(GUN_ADLARI)),
+        coerce=int,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text="Haftada en az 3 gün işaretleyin. Yalnız işaretli günler staj günü sayılır.",
+    )
 
     class Meta:
         model = Ek1Formu
@@ -114,6 +128,37 @@ class Ek1GirisFormu(forms.ModelForm):
             "bitis": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         }
         help_texts = {"uyruk": "99 ile başlayan kimlik numaralarında zorunludur."}
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        if self.instance.basvuru.donem_staji:
+            self.fields["staj_gunleri"].required = True
+            self.fields["staj_gunleri"].error_messages["required"] = (
+                "Dönem stajında haftada en az 3 gün işaretleyin."
+            )
+            self.fields["ders_yok_beyani"].required = True
+            self.fields["ders_yok_beyani"].error_messages["required"] = (
+                "Dönem stajında bu beyanı işaretlemeniz gerekir."
+            )
+        else:
+            del self.fields["staj_gunleri"], self.fields["ders_yok_beyani"]
+
+    def clean(self) -> dict[str, object]:
+        alanlar = super().clean()
+        gunler = alanlar.get("staj_gunleri")
+        # EK-1A kendisiyle çelişmesin: Cumartesi kutusu ile "Cumartesi çalışılıyor mu?" aynı olmalı.
+        if gunler and (alanlar.get("cumartesi") == "E") != (5 in gunler):
+            self.add_error(
+                "cumartesi",
+                "Staj günlerinde Cumartesi işaretliyse Evet, işaretli değilse Hayır seçin.",
+            )
+        return alanlar
+
+    def clean_staj_gunleri(self) -> list[int]:
+        gunler = sorted(set(self.cleaned_data["staj_gunleri"]))
+        if len(gunler) < 3:
+            raise forms.ValidationError("Dönem stajında haftada en az 3 gün işaretleyin.")
+        return gunler
 
     def denetle(self) -> list[KuralSonucu]:
         """Belge üretimini ve gönderimi engelleyen kural sonuçlarını forma ekle."""
@@ -303,8 +348,11 @@ class HocaKontrolFormu(forms.ModelForm):
 
     class Meta:
         model = HocaKontrolu
-        fields = (*HocaKontrolu.MADDELER, "not_metni")
-        widgets = {alan: forms.RadioSelect for alan in HocaKontrolu.MADDELER} | {
+        fields = (*HocaKontrolu.MADDELER, *HocaKontrolu.DONEM_MADDELERI, "not_metni")
+        widgets = {
+            alan: forms.RadioSelect
+            for alan in (*HocaKontrolu.MADDELER, *HocaKontrolu.DONEM_MADDELERI)
+        } | {
             "not_metni": forms.Textarea(attrs={"rows": 2}),
         }
         help_texts = {
@@ -312,18 +360,31 @@ class HocaKontrolFormu(forms.ModelForm):
                 "Onay tarihi yükleme tarihinden sonra olamaz. İmzalı nüsha staj başlangıcından "
                 "en az 20 gün önce yüklenmiş olmalı."
             ),
+            "ders_gunleri": (
+                "Sistem ders programını bilmez; öğrenci çakışma olmadığını beyan etti. "
+                "İşaretli günleri öğrencinin ders ve sınav programıyla karşılaştırın."
+            ),
         }
 
     def __init__(
-        self, *args: object, islem: str = "", belgeler_tam: bool = True, **kwargs: object
+        self,
+        *args: object,
+        islem: str = "",
+        belgeler_tam: bool = True,
+        donem: bool = False,
+        **kwargs: object,
     ) -> None:
         super().__init__(*args, **kwargs)
         self.islem = islem
+        self.maddeler = [*HocaKontrolu.MADDELER, *(HocaKontrolu.DONEM_MADDELERI if donem else ())]
+        if not donem:
+            for alan in HocaKontrolu.DONEM_MADDELERI:
+                del self.fields[alan]
         if belgeler_tam:
-            for alan in HocaKontrolu.MADDELER:
+            for alan in self.maddeler:
                 self.fields[alan].choices = (("", "Seçilmedi"), *HocaKontrolu.Secim.choices)
         else:
-            for alan in self.Meta.fields:
+            for alan in (*self.maddeler, "not_metni"):
                 del self.fields[alan]
 
     def clean(self) -> dict[str, object]:
@@ -331,7 +392,8 @@ class HocaKontrolFormu(forms.ModelForm):
         if self.islem == "duzeltme_iste" and len(alanlar.get("duzeltme_notu", "")) < 10:
             self.add_error("duzeltme_notu", "Düzeltme notu en az 10 karakter olmalı.")
         if self.islem == "onayla" and any(
-            alanlar.get(alan) != HocaKontrolu.Secim.UYGUN for alan in HocaKontrolu.MADDELER
+            alanlar.get(alan) != HocaKontrolu.Secim.UYGUN for alan in self.maddeler
         ):
-            self.add_error(None, "Onaylamak için beş kontrolün de uygun olması gerekir.")
+            sayi = "altı" if len(self.maddeler) == 6 else "beş"
+            self.add_error(None, f"Onaylamak için {sayi} kontrolün de uygun olması gerekir.")
         return alanlar

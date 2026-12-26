@@ -20,6 +20,7 @@ class Varyant:
     tarihler: tuple[date, date] = (date(2026, 8, 3), date(2026, 8, 28))
     firma_kasesi: Literal["yok", "telefonlu"] = "yok"
     donem_staji: bool = False
+    staj_gunleri: tuple[int, ...] | None = None
 
     def model_kararlari(self) -> dict[int, Karar]:
         return {
@@ -94,18 +95,46 @@ varyantlar = (
     ),
 )
 
-# shortcut: EK-1A gelene kadar varsayılan (pilot) setin dışında; yalnız donem=True ile üretilir.
+# Dönem stajı (EK-1A) varyantları; pilot yaz setini değiştirmemek için yalnız donem=True ile.
+_PZT_CAR_CUM = (0, 2, 4)
 donem_varyantlari = (
     Varyant(
         "donem_dogru",
-        "Dönem stajı güz yarıyılı içinde, bütün maddeler doğru.",
-        tarihler=(date(2026, 11, 2), date(2026, 11, 27)),
+        "Dönem stajı güz yarıyılında, Pzt-Çar-Cum, 20 staj günü; bütün maddeler doğru.",
+        tarihler=(date(2026, 11, 2), date(2026, 12, 16)),
         donem_staji=True,
+        staj_gunleri=_PZT_CAR_CUM,
     ),
     Varyant(
         "26_donem_yaz_tarihi",
         "Dönem stajı yaz tatilindeki tarihlerle yapılıyor.",
         26,
         donem_staji=True,
+        staj_gunleri=(0, 1, 2, 3, 4),
+    ),
+    Varyant(
+        "26_donem_iki_gun",
+        "Dönem stajında haftada yalnız 2 gün (Salı, Perşembe) işaretli.",
+        26,
+        tarihler=(date(2026, 11, 3), date(2027, 1, 7)),
+        donem_staji=True,
+        staj_gunleri=(1, 3),
+    ),
+    Varyant(
+        "26_donem_sure",
+        "Dönem stajı seçili günlerde 20 değil 15 staj günü.",
+        26,
+        tarihler=(date(2026, 11, 2), date(2026, 12, 4)),
+        donem_staji=True,
+        staj_gunleri=_PZT_CAR_CUM,
+    ),
+    Varyant(
+        "00_donem_yaz_basligi",
+        "Dönem stajı başvurusunda yaz stajı başlığı (EK-1) kullanılmış.",
+        0,
+        {"sag_ust_ibare": "EK-1", "baslik_metni": "ZORUNLU STAJ KABUL  FORMU (Yaz stajı)"},
+        tarihler=(date(2026, 11, 2), date(2026, 12, 16)),
+        donem_staji=True,
+        staj_gunleri=_PZT_CAR_CUM,
     ),
 )

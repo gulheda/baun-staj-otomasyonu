@@ -100,7 +100,7 @@ window.MasaSahne = function (canvas) {
     k = k || {};
     yazi("Bilgisayar Mühendisliği Bölümü", M, 62, 11, 400, GRI);
     ctx.strokeStyle = "rgba(47,42,37,.6)"; ctx.lineWidth = 1.2; ctx.strokeRect(496, 42, 56, 26);
-    yazi("EK-1", 524, 60, 13, 700, INK, true);
+    yazi(k.ek || "EK-1", 524, 60, 13, 700, INK, true);
     yazi("Staj başvuru ve kabul formu", M, 112, 19, 600);
     cizgi(M, 132, R, 132, "rgba(60,52,44,.4)");
     yazi("Öğrenci bilgileri", M, 166, 11.5, 700);
@@ -108,7 +108,7 @@ window.MasaSahne = function (canvas) {
     yazi("Staj yeri bilgileri", M, 300, 11.5, 700);
     satir("Firma adı", k.firma, 312); satir("Faaliyet alanı", k.alan, 344); satir("Yetkili / unvan", k.yetkili, 376);
     yazi("Staj dönemi", M, 434, 11.5, 700);
-    satir("Başlangıç – bitiş", k.bas ? k.bas + "  –  " + k.bit : "", 446); satir("İş günü", k.gun, 478);
+    satir("Başlangıç – bitiş", k.bas ? k.bas + "  –  " + k.bit : "", 446); satir(k.gunler ? "Staj günü" : "İş günü", k.gun, 478);
     yazi("Cumartesi çalışılıyor mu?", M, 535, 11, 400, GRI);
     ctx.strokeStyle = "rgba(47,42,37,.6)"; ctx.lineWidth = 1.2; ctx.strokeRect(330, 523, 14, 14); ctx.strokeRect(410, 523, 14, 14);
     yazi("Evet", 352, 535, 11, 400, GRI); yazi("Hayır", 432, 535, 11, 400, GRI);
@@ -117,6 +117,7 @@ window.MasaSahne = function (canvas) {
       ctx.strokeStyle = MAVI; ctx.lineWidth = 1.6; ctx.lineCap = ctx.lineJoin = "round";
       ctx.beginPath(); ctx.moveTo(ix, 530); ctx.lineTo(ix + 4, 534); ctx.lineTo(ix + 11, 524); ctx.stroke();
     }
+    if (k.gunler) { yazi("Staj günleri", M, 563, 11, 400, GRI); yazi(k.gunler, 178, 563, 13, 500, MAVI); }
     yazi("Formdaki bilgilerin doğru olduğunu, staj süresince işyeri kurallarına uyacağımı", M, 584, 10.5, 400, GRI);
     yazi("beyan ederim.", M, 599, 10.5, 400, GRI);
     cizgi(M, 740, 250, 740, "rgba(60,52,44,.45)"); yazi("Öğrenci imzası", M, 758, 10.5, 400, GRI);

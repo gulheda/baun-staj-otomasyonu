@@ -185,3 +185,50 @@ def test_madde_26_yaz_staji_donem_tarihini_kabul_etmez() -> None:
     assert madde_26("03.08.2026", "28.08.2026", "20", "H").karar is Karar.DOGRU
     # Dönem stajında da 20 iş günü kuralı aynen geçerli.
     assert madde_26("02.11.2026", "30.11.2026", "20", "H", donem_staji=True).karar is Karar.YANLIS
+
+
+# ── W-21: dönem stajı (EK-1A), yalnız seçili hafta günleri sayılır ──
+_PZT_CAR_CUM = (0, 2, 4)
+
+
+@pytest.mark.parametrize(
+    ("ilk", "son", "gunler", "cmt", "karar", "parca"),
+    [
+        # 02.11–16.12.2026 Pzt/Çar/Cum: 20 staj günü.
+        ("02.11.2026", "16.12.2026", _PZT_CAR_CUM, "H", Karar.DOGRU, "Cuma) 20"),
+        ("02.11.2026", "04.12.2026", _PZT_CAR_CUM, "H", Karar.YANLIS, "15 staj günü"),
+        ("02.11.2026", "18.12.2026", _PZT_CAR_CUM, "H", Karar.YANLIS, "21 staj günü"),
+        # Haftada 2 gün: süre 20 olsa da uygun değil.
+        ("03.11.2026", "07.01.2027", (1, 3), "H", Karar.YANLIS, "en az 3 gün"),
+        # Komisyon cumartesiyi kabul ettiyse (E) sayılır: Sal/Per/Cmt 03.11–17.12 = 20.
+        ("03.11.2026", "17.12.2026", (1, 3, 5), "E", Karar.DOGRU, "sayılırsa 20, sayılmazsa 14"),
+        # K-07/K-A20: kabul yoksa cumartesi ne süreye ne haftalık 3 güne sayılır.
+        ("03.11.2026", "17.12.2026", (1, 3, 5), "H", Karar.YANLIS, "cumartesi komisyon kabul"),
+        ("02.11.2026", "17.12.2026", (0, 1, 5), "H", Karar.YANLIS, "Haftada 2 gün sayılıyor"),
+        # 01.01.2027 Cuma resmî tatil sayılmaz: Pzt/Çar/Cum 23.11.2026–08.01.2027 = 20.
+        ("23.11.2026", "08.01.2027", _PZT_CAR_CUM, "H", Karar.DOGRU, "01.01 Yılbaşı"),
+        # Dönem penceresi dışı (yaz tatili).
+        ("03.08.2026", "28.08.2026", (0, 1, 2, 3, 4), "H", Karar.YANLIS, "bahar finalleri"),
+    ],
+)
+def test_madde_26_donem_staji_secili_gunler(
+    ilk: str, son: str, gunler: tuple[int, ...], cmt: str, karar: Karar, parca: str
+) -> None:
+    sonuc = madde_26(ilk, son, "20 gün", cmt, donem_staji=True, staj_gunleri=gunler)
+    assert sonuc.karar is karar, sonuc.gerekce
+    assert parca in sonuc.gerekce
+    assert sonuc.kanit["staj_gunleri"] == list(gunler)
+    assert sonuc.kanit["cumartesi_sayilir"] is (cmt == "E" and 5 in gunler)
+    assert sonuc.kanit["is_gunu_cumartesisiz"] is not None
+
+
+def test_pzt_sal_cmt_onaysiz_cumartesi_sayilmaz() -> None:
+    gunler = (0, 1, 5)
+    sonuc = madde_26("02.11.2026", "17.12.2026", "20", "H", donem_staji=True, staj_gunleri=gunler)
+    assert sonuc.karar is Karar.YANLIS
+    assert sonuc.kanit["is_gunu_cumartesisiz"] < sonuc.kanit["is_gunu_cumartesili"] == 20
+
+
+def test_madde_26_staj_gunleri_yaz_stajini_etkilemez() -> None:
+    yaz = madde_26("03.08.2026", "28.08.2026", "20", "H")
+    assert madde_26("03.08.2026", "28.08.2026", "20", "H", staj_gunleri=(0, 2)) == yaz
