@@ -66,7 +66,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-33 (26.12.2026) EK-1A form numarası.** Kullanıcı kararı (eski K-A21): fakülte sitesindeki formdaki KDYS.FR.0398 kullanılır. Denetim eski KDYS.FR.0297 yazımını da kabul etmeye devam eder.
 
-**K-34 (26.12.2026) Düzeltme sonrası süre.** Kullanıcı kararı (eski K-A22): dönem stajında K-30 süresi (önceki ayın 10'u ve 20 gün) ilk gönderim tarihine göre denetlenir; komisyon düzeltme isteyince yeniden gönderimde süre yeniden başlamaz.
+**K-34 (26.12.2026) Düzeltme sonrası süre.** Kullanıcı kararı (eski K-A22): dönem stajında K-30 süresi (önceki ayın 10'u ve 20 gün) ilk gönderim tarihine göre denetlenir; komisyon düzeltme isteyince yeniden gönderimde süre yeniden başlamaz. Uygulama notu: ilk gönderim tarihi yalnız staj başlangıcı ilk gönderimdekiyle aynıysa esas alınır; düzeltmede başlangıç değiştirilirse süre gönderim gününe göre denetlenir (tarihi geriye çekip kuralı atlatmayı önler).
 
 ## Açık sorular (kullanıcı kararı bekliyor)
 
