@@ -13,8 +13,9 @@ pytestmark = pytest.mark.django_db
 
 
 def test_tanitim_verisi_dagilimi_tekrari_ve_ana_masa(
-    client: Client, settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: Client, settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bugunu_sabitle
 ) -> None:
+    bugunu_sabitle(2026, 12, 26)
     settings.MEDIA_ROOT = tmp_path
     settings.DEMO_GIRIS = True
     # Testte Word/LibreOffice açılmasın.
@@ -72,3 +73,19 @@ def test_tanitim_verisi_canli_ortamda_reddedilir(settings) -> None:
     with pytest.raises(CommandError, match="yalnız geliştirme/tanıtım ortamında"):
         call_command("ornek_veri", tanitim=True, stdout=StringIO())
     assert not Kullanici.objects.exists()
+
+
+@pytest.mark.parametrize("gun", [(2027, 3, 1), (2027, 6, 15), (2027, 8, 20)])
+def test_tanitim_verisi_donem_penceresi_disinda_yaz_olusturur(
+    settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bugunu_sabitle, gun
+) -> None:
+    bugunu_sabitle(*gun)
+    settings.MEDIA_ROOT = tmp_path
+    settings.DEMO_GIRIS = True
+    for modul in ("denetim", "tanitim_verisi"):
+        monkeypatch.setattr(f"basvurular.{modul}.pdf_donustur", lambda _: None)
+
+    call_command("ornek_veri", tanitim=True, stdout=StringIO())
+
+    assert Basvuru.objects.exclude(durum="TASLAK").count() == 21
+    assert not Basvuru.objects.filter(staj_turu="DONEM").exists()

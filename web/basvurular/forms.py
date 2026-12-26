@@ -9,7 +9,7 @@ from django.forms.boundfield import BoundWidget
 from django.utils import timezone
 from pypdfium2 import PdfiumError
 
-from staj_denetim.kurallar.tarihler import GUN_ADLARI
+from staj_denetim.kurallar.tarihler import GUN_ADLARI, sure_eksikleri
 from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .belgeler import pdf_sayfa_sayisi
@@ -171,6 +171,13 @@ class Ek1GirisFormu(forms.ModelForm):
                     self.add_error(alan, f"Madde {madde.madde} — {madde.gerekce}")
             elif madde.karar == Karar.BELIRSIZ:
                 self.add_error(None, f"Madde {madde.madde} — {madde.gerekce} Bölüme bildirin.")
+        baslangic = self.instance.baslangic
+        if self.instance.basvuru.donem_staji and baslangic:
+            # K-30: form bugün oluşturuluyor/gönderiliyor; yaz stajında süreyi komisyon denetler.
+            # shortcut: K-A22 kararına kadar düzeltmede de bugün esas; süre geçmişse öğrenci
+            # yeniden gönderemez. Karar ilk gönderim tarihi olursa burası değişir.
+            if eksikler := sure_eksikleri(timezone.localdate(), baslangic, donem_staji=True):
+                self.add_error("baslangic", f"Madde 21 — {' '.join(eksikler)}")
         return maddeler
 
 
@@ -380,6 +387,11 @@ class HocaKontrolFormu(forms.ModelForm):
         if not donem:
             for alan in HocaKontrolu.DONEM_MADDELERI:
                 del self.fields[alan]
+        else:
+            self.fields["onay_tarihi"].help_text += (
+                " Dönem stajında başvuru, stajın başlayacağı aydan bir önceki ayın 10'una kadar "
+                "(10 dahil) yapılmış olmalı."
+            )
         if belgeler_tam:
             for alan in self.maddeler:
                 self.fields[alan].choices = (("", "Seçilmedi"), *HocaKontrolu.Secim.choices)

@@ -32,7 +32,24 @@ def madde_12(baslangic: str, bitis: str) -> KuralSonucu:
     return sonuc(12, Karar.DOGRU, f"{tarihler} Tarihler geçerli ve sıralı.", kanit)
 
 
-def madde_21(onay_tarihi: str, yukleme_tarihi: date, baslangic: str) -> KuralSonucu:
+def donem_son_basvuru(baslangic: date) -> date:
+    """K-30: stajın başladığı aydan bir önceki ayın 10'u (bu gün dahil)."""
+    return (baslangic.replace(day=1) - timedelta(days=1)).replace(day=10)
+
+
+def sure_eksikleri(basvuru_gunu: date, baslangic: date, donem_staji: bool) -> list[str]:
+    """Tutmayan başvuru süresi şartları; dönem stajında 20 güne ek olarak K-30."""
+    eksikler = []
+    if (baslangic - basvuru_gunu).days < 20:
+        eksikler.append("En az 20 gün gerekir.")
+    if donem_staji and basvuru_gunu > (son := donem_son_basvuru(baslangic)):
+        eksikler.append(f"Dönem stajında başvuru en geç {son:%d.%m.%Y} günü yapılmalıdır.")
+    return eksikler
+
+
+def madde_21(
+    onay_tarihi: str, yukleme_tarihi: date, baslangic: str, donem_staji: bool = False
+) -> KuralSonucu:
     ilk = tarih_coz(baslangic).tarih
     onay = tarih_coz(onay_tarihi)
     kanit: dict[str, Any] = {
@@ -55,13 +72,12 @@ def madde_21(onay_tarihi: str, yukleme_tarihi: date, baslangic: str) -> KuralSon
     fark = (ilk - yukleme_tarihi).days
     kanit["takvim_gunu"] = fark
     sure = f"Yükleme ile staj başlangıcı arasındaki fark {fark} takvim günü."
-    if fark < 20:
-        return sonuc(21, Karar.YANLIS, f"{sure} En az 20 gün gerekir.", kanit)
+    if eksikler := sure_eksikleri(yukleme_tarihi, ilk, donem_staji):
+        return sonuc(21, Karar.YANLIS, " ".join([sure, *eksikler]), kanit)
     return sonuc(21, Karar.DOGRU, f"Onay yüklemeyi geçmiyor. {sure}", kanit)
 
 
-# shortcut: K-A18 ("her ayın 10'u") ve K-A19 (ders/sınav günleri) kullanıcı kararına kadar
-# uygulanmaz; ders/sınav için yalnız öğrenci beyanı ve hocanın elle kontrolü var.
+# K-31: ders/sınav günleri için otomatik karar yok; öğrenci beyanı ve hocanın elle kontrolü.
 def _pencere_karari(
     ilk: date | None, son: date | None, donem_staji: bool = False
 ) -> tuple[Karar, str]:
@@ -131,8 +147,7 @@ def madde_26(
     haftalik_dogru = True
     if gunler is not None:
         kanit["staj_gunleri"] = gunler
-        # shortcut: K-A20 önerisi uygulanıyor (onaysız cumartesi haftalık 3 güne sayılmaz);
-        # kullanıcı kararı farklı gelirse bu satır değişir.
+        # K-32: onaysız cumartesi haftalık 3 güne sayılmaz.
         haftalik = len([g for g in gunler if cumartesi or g != 5])
         if haftalik < 3:
             haftalik_dogru = False

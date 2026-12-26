@@ -1,6 +1,6 @@
 """Tanıtım için sentetik başvurular: öğrenci adımları gerçek görünümlerden geçer."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from io import BytesIO
 from random import Random
 
@@ -17,6 +17,7 @@ from staj_denetim.kurallar.kase import KaseOkumasi
 from staj_denetim.sentetik.gorseller import imza_goruntusu
 from staj_denetim.sentetik.uretici import _alanlari_uret, _docx_doldur
 from staj_denetim.sentetik.varyantlar import Varyant, donem_varyantlari, varyantlar
+from staj_denetim.takvim import donem_staj_penceresi, is_gunleri
 
 from . import views
 from .belgeler import pdf_donustur
@@ -55,6 +56,22 @@ _FIRMALAR = (
 )
 # Dönem stajı (EK-1A) örnekleri: biri komisyonda, biri düzeltmede.
 _DONEM_SIRALARI = (2, 7)
+
+
+def _donem_tarihleri(gunler: tuple[int, ...]) -> tuple[date, date] | None:
+    """K-30'a hep uyan 20 staj günü: iki ay sonrasının ilk pazartesisinden başlar."""
+    # shortcut: 01.03.2027'den itibaren pencereye sığmayabilir (bahar finalleri, eksik takvim);
+    # o zaman None döner, örnek yaz stajı olur. 2027-28 takvimi eklenince dönem örneği geri gelir.
+    bugun = timezone.localdate()
+    yil, ay = divmod(bugun.month + 1, 12)
+    ilk = date(bugun.year + yil, ay + 1, 1)
+    ilk += timedelta(days=-ilk.weekday() % 7)
+    son = is_gunleri(ilk, ilk + timedelta(days=90), False, False, gunler)[19]
+    try:
+        acilis, kapanis = donem_staj_penceresi(ilk)
+    except KeyError:
+        return None
+    return (ilk, son) if kapanis and acilis <= ilk and son <= kapanis else None
 
 
 def _uygun(basvuru: Basvuru) -> dict[str, str]:
@@ -121,14 +138,17 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
         ogrenci_no=f"202313709{900 + sira}",
         password=make_password(None),
     )
-    # Yaz stajları 1 ve 2 dağılır; iki başvuru dönem stajıdır (K-29, EK-1A).
-    donem = sira in _DONEM_SIRALARI
+    # Yaz stajları 1 ve 2 dağılır; takvim elverirse iki başvuru dönem stajıdır (K-29, EK-1A).
+    tarihler = None
+    if sira in _DONEM_SIRALARI:
+        tarihler = _donem_tarihleri(donem_varyantlari[0].staj_gunleri)
+    donem = tarihler is not None
     tur = (Basvuru.StajTuru.ZORUNLU_1, Basvuru.StajTuru.ZORUNLU_2)[sira % 3 == 0]
     basvuru = Basvuru.objects.create(
         ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.DONEM if donem else tur
     )
     varyant = donem_varyantlari[0] if donem else varyantlar[0]
-    ilk, son = varyant.tarihler
+    ilk, son = tarihler or varyant.tarihler
 
     alan, _ = _alanlari_uret(varyant, rastgele)
     firma = _FIRMALAR[(sira - 1) % len(_FIRMALAR)]

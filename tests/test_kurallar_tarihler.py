@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from staj_denetim.kurallar.tarihler import madde_12, madde_21, madde_26
+from staj_denetim.kurallar.tarihler import donem_son_basvuru, madde_12, madde_21, madde_26
 from staj_denetim.sonuc import Karar, KararTuru
 
 
@@ -202,7 +202,7 @@ _PZT_CAR_CUM = (0, 2, 4)
         ("03.11.2026", "07.01.2027", (1, 3), "H", Karar.YANLIS, "en az 3 gün"),
         # Komisyon cumartesiyi kabul ettiyse (E) sayılır: Sal/Per/Cmt 03.11–17.12 = 20.
         ("03.11.2026", "17.12.2026", (1, 3, 5), "E", Karar.DOGRU, "sayılırsa 20, sayılmazsa 14"),
-        # K-07/K-A20: kabul yoksa cumartesi ne süreye ne haftalık 3 güne sayılır.
+        # K-07/K-32: kabul yoksa cumartesi ne süreye ne haftalık 3 güne sayılır.
         ("03.11.2026", "17.12.2026", (1, 3, 5), "H", Karar.YANLIS, "cumartesi komisyon kabul"),
         ("02.11.2026", "17.12.2026", (0, 1, 5), "H", Karar.YANLIS, "Haftada 2 gün sayılıyor"),
         # 01.01.2027 Cuma resmî tatil sayılmaz: Pzt/Çar/Cum 23.11.2026–08.01.2027 = 20.
@@ -232,3 +232,38 @@ def test_pzt_sal_cmt_onaysiz_cumartesi_sayilmaz() -> None:
 def test_madde_26_staj_gunleri_yaz_stajini_etkilemez() -> None:
     yaz = madde_26("03.08.2026", "28.08.2026", "20", "H")
     assert madde_26("03.08.2026", "28.08.2026", "20", "H", staj_gunleri=(0, 2)) == yaz
+
+
+@pytest.mark.parametrize(
+    ("baslangic", "son_gun"),
+    [
+        (date(2027, 3, 1), date(2027, 2, 10)),
+        (date(2027, 3, 25), date(2027, 2, 10)),
+        (date(2027, 1, 4), date(2026, 12, 10)),
+    ],
+)
+def test_donem_son_basvuru(baslangic: date, son_gun: date) -> None:
+    assert donem_son_basvuru(baslangic) == son_gun
+
+
+@pytest.mark.parametrize(
+    ("yukleme", "baslangic", "karar", "olan", "olmayan"),
+    [
+        (date(2026, 10, 10), "02.11.2026", Karar.DOGRU, "23 takvim", "en geç"),
+        (date(2026, 10, 11), "02.11.2026", Karar.YANLIS, "en geç 10.10.2026", "En az 20"),
+        (date(2026, 12, 10), "04.01.2027", Karar.DOGRU, "25 takvim", "en geç"),
+        (date(2026, 12, 11), "04.01.2027", Karar.YANLIS, "en geç 10.12.2026", "En az 20"),
+        # Ayın 10'u tutuyor ama 20 gün tutmuyor.
+        (date(2027, 2, 10), "01.03.2027", Karar.YANLIS, "En az 20", "en geç"),
+        (date(2027, 2, 20), "01.03.2027", Karar.YANLIS, "En az 20 gün gerekir. Dönem", "—"),
+    ],
+)
+def test_madde_21_donem(
+    yukleme: date, baslangic: str, karar: Karar, olan: str, olmayan: str
+) -> None:
+    sonuc = madde_21(f"{yukleme:%d.%m.%Y}", yukleme, baslangic, donem_staji=True)
+    assert sonuc.karar is karar
+    assert olan in sonuc.gerekce and olmayan not in sonuc.gerekce
+    # Aynı tarihlerle yaz stajında yalnız 20 gün şartı vardır.
+    yaz = madde_21(f"{yukleme:%d.%m.%Y}", yukleme, baslangic)
+    assert "en geç" not in yaz.gerekce

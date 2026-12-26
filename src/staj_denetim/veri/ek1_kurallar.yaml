@@ -350,6 +350,8 @@ kurallar:
       - 'Not: Formdaki notta "staj başlangıç tarihinden yirmi (20) gün önce teslim eder" yazar; kural kâğıttaki bu
         ifadeye göre uygulanır. "Teslim" belgenin sisteme yüklenmesi olarak yorumlanır; bütün belgelerin yükleme tarihi
         bilinmektedir.'
+      - 'Dönem stajı (K-30): 20 gün şartına ek olarak başvuru, stajın başlayacağı aydan bir önceki ayın 10''una kadar
+        (10 dahil) yapılır. Web formunda başvuru günü, formun oluşturulduğu ve gönderildiği gündür.'
 
   - madde: 22
     baslik: Öğrenci imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?
@@ -412,7 +414,8 @@ kurallar:
     notlar:
       - 'Dönem stajı (EK-1A, W-21): pencere güz başlangıcı – bahar finalleri sonu; haftada en az 3 gün seçilir ve
         yalnız seçili hafta günleri (resmî tatiller hariç) sayılır. Cumartesi işaretli olsa da yalnız komisyon kabul
-        ederse sayılır (K-07); onaysız cumartesi haftalık 3 güne de sayılmaz (K-A20 önerisi). Günler başvurudan gelir.'
+        ederse sayılır (K-07); onaysız cumartesi haftalık 3 güne de sayılmaz (K-32). Ders ve sınav günleri için öğrenci beyanı ve komisyonun
+        elle kontrolü vardır, otomatik karar yoktur (K-31). Günler başvurudan gelir.'
 
   - madde: 23
     baslik: İlgili Makama bölümünde Bilgisayar Mühendisliği belirtilmiş mi?
