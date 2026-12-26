@@ -179,11 +179,23 @@ def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanic
 
     if hedef == D.INCELEMEDE:
         return
+    basvuru = guncel()
     if hedef == D.DUZELTME_BEKLIYOR:
-        gec("duzeltme_iste", not_metni="Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin.")
+        # Komisyon ekranındaki gibi: not hoca kontrolüne yazılır, öğrenci ekranında tam görünür.
+        kontrol = HocaKontrolu(
+            basvuru=basvuru,
+            inceleme_id=basvuru.guncel_inceleme_id(),
+            yapan=komisyon,
+            **dict.fromkeys(HocaKontrolu.MADDELER, HocaKontrolu.Secim.UYGUN),
+        )
+        kontrol.firma_kasesi = HocaKontrolu.Secim.UYGUN_DEGIL
+        kontrol.duzeltme_notu = kontrol.duzeltme_metni(
+            "Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin."
+        )
+        kontrol.save()
+        gec("duzeltme_iste", not_metni=kontrol.duzeltme_notu)
         return
 
-    basvuru = guncel()
     kontrol = HocaKontrolu.objects.create(
         basvuru=basvuru,
         inceleme_id=basvuru.guncel_inceleme_id(),

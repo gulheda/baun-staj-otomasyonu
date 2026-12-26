@@ -1,23 +1,27 @@
 {% extends "basvurular/base.html" %}
-{% load arayuz %}
+{% load arayuz static %}
 {% block bas_ek %}{% if denetim_suruyor or uretim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block baslik %}{{ basvuru }}{% endblock %}
 {% block geri %}<a class="geri" href="{% url liste %}">Başvuru listesi</a>{% endblock %}
+{% block icerik_sinifi %}{% if masa %}om-sayfa{% else %}icerik{% endif %}{% endblock %}
 {% block icerik %}
+  {% if masa %}{% include "basvurular/_ogrenci_masa.html" %}<div class="icerik om-ayrinti">{% endif %}
   {% adimlar basvuru as ilerleme %}
   <div class="sayfa-baslik">
     <div>
       <span class="evrak-no">{{ basvuru.evrak_no }}</span>
-      <h1>{{ basvuru }}</h1>
+      {% if masa %}<h2 class="om-ayrinti-baslik">Dosyanın içi · {{ basvuru }}</h2>{% else %}<h1>{{ basvuru }}</h1>{% endif %}
     </div>
   </div>
 
-  <section class="kart ilerleme" aria-label="İlerleme">
-    <div class="ilerleme-ust">
-      <p class="ilerleme-sayi"><span>{{ ilerleme.biten }}</span><small>/{{ ilerleme.toplam }}</small></p>
-      <p class="ikincil">adım tamam</p>
-    </div>
-    {% include "basvurular/_yol.html" %}
+  <section class="kart ilerleme" aria-label="{% if masa %}Başvuru bilgileri{% else %}İlerleme{% endif %}">
+    {% if not masa %}
+      <div class="ilerleme-ust">
+        <p class="ilerleme-sayi"><span>{{ ilerleme.biten }}</span><small>/{{ ilerleme.toplam }}</small></p>
+        <p class="ikincil">adım tamam</p>
+      </div>
+      {% include "basvurular/_yol.html" %}
+    {% endif %}
     <dl class="ozet ozet-ogrenci">
       <div class="ozet-oge ozet-durum">
         <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></dd>
@@ -40,7 +44,8 @@
     </dl>
   </section>
 
-  {% if denetim_suruyor %}
+  {% if masa %}
+  {% elif denetim_suruyor %}
     <p role="status" class="uyari uyari-bilgi">Ön kontrol sürüyor</p>
   {% elif denetim_hatasi %}
     <p role="status" class="uyari uyari-hata">Ön kontrol tamamlanamadı. Komisyon denetim işini yeniden başlatabilir.</p>
@@ -48,7 +53,15 @@
 
   <div class="iki-kolon">
     <div class="kolon">
-      {% if duzenlenebilir %}
+      {% if duzenlenebilir and masa %}
+        <section class="panel">
+          <h2>Diğer işlemler</h2>
+          <p class="baglanti-satiri">
+            {% if not model_akisi %}<a class="dugme" href="{% url 'ek1_formu' basvuru.pk %}">EK-1 formunu aç</a>{% endif %}
+            <a class="dugme" href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a>
+          </p>
+        </section>
+      {% elif duzenlenebilir %}
         <section class="panel">
           <h2>Sıradaki adım</h2>
           {% if not model_akisi %}
@@ -83,23 +96,10 @@
         </section>
       {% endif %}
 
-      {% if defter_notlari %}
-        <section class="panel panel-kiremit">
-          <h2>Defter düzeltme notları</h2>
-          <ul class="not-listesi">
-            {% for sayfa_notu in defter_notlari %}
-              <li>
-                <a href="{% url 'defter_sayfa' sayfa_notu.belge_id sayfa_notu.sayfa_no %}">Sayfa {{ sayfa_notu.sayfa_no }}</a>
-                <div>{{ sayfa_notu.not_metni|default:"Düzeltme gerekli."|linebreaksbr }}</div>
-              </li>
-            {% endfor %}
-          </ul>
-        </section>
-      {% endif %}
 
       {% if duzenlenebilir and model_akisi or duzenlenebilir and uretilen or duzenlenebilir and belge_formu.errors %}
-        <section class="panel">
-          <h2>Belge yükle</h2>
+        <section class="panel" id="belge-yukle">
+          <h2>{% if masa %}Başka belge yükle{% else %}Belge yükle{% endif %}</h2>
           <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
             {% csrf_token %}
             {% include "basvurular/_alanlar.html" with form=belge_formu %}
@@ -113,31 +113,8 @@
         </section>
       {% endif %}
 
-      {% if kabul_yuklenebilir %}
-        <section class="panel">
-          <h2>Kabul belgesi</h2>
-          <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
-            {% csrf_token %}
-            <input type="hidden" name="tur" value="KABUL_BELGESI">
-            {% include "basvurular/_alanlar.html" with form=kabul_formu %}
-            <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Kabul belgesini yükle</button></div>
-          </form>
-        </section>
-      {% endif %}
-
-      {% if defter_yuklenebilir %}
-        <section class="panel">
-          <h2>Staj defteri</h2>
-          <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
-            {% csrf_token %}
-            <input type="hidden" name="tur" value="DEFTER">
-            {% include "basvurular/_alanlar.html" with form=defter_formu %}
-            <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Defteri yükle</button></div>
-          </form>
-        </section>
-      {% endif %}
-
-      {% if duzenlenebilir and model_akisi or duzenlenebilir and imzali or duzenlenebilir and gonderim_formu.errors %}
+      {% if masa.eylem.tur == "gonder" %}
+      {% elif duzenlenebilir and model_akisi or duzenlenebilir and imzali or duzenlenebilir and gonderim_formu.errors %}
         <section class="panel">
           <h2>Başvuruyu gönder</h2>
           <p><a href="{% url 'aydinlatma_metni' %}" target="_blank" rel="noopener">Aydınlatma metni</a></p>
@@ -221,5 +198,13 @@
         </table>
       </div>
     </section>
+  {% endif %}
+  {% if masa %}</div>{% endif %}
+{% endblock %}
+{% block son_ek %}
+  {% if masa %}
+    <script src="{% static 'basvurular/vendor/three-r170.iife.min.js' %}" defer></script>
+    <script src="{% static 'basvurular/masa_sahne.js' %}" defer></script>
+    <script src="{% static 'basvurular/ogrenci_masa.js' %}" defer></script>
   {% endif %}
 {% endblock %}

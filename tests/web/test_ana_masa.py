@@ -158,8 +158,15 @@ def test_three_yerelde_lisansli_ve_yalniz_ana_masada(
         reverse("aktar_secim"),
     ):
         assert "three" not in client.get(adres).content.decode(), adres
+    # W-19: öğrenci listesi ve ayrıntısı da ortak sahneyi yükler; diğer sayfaları yüklemez.
     client.force_login(ogrenci)
-    assert "three" not in client.get(reverse("basvurularim")).content.decode()
+    for adres in (reverse("basvurularim"), reverse("basvuru_ayrinti", args=[basvuru.pk])):
+        betikler = re.findall(r'<script src="([^"]+)"', client.get(adres).content.decode())
+        assert "/static/basvurular/vendor/three-r170.iife.min.js" in betikler, adres
+        assert "/static/basvurular/masa_sahne.js" in betikler, adres
+        assert all(b.startswith("/static/") for b in betikler), adres
+    for adres in (reverse("basvuru_yeni"), reverse("aydinlatma_metni"), reverse("soru_sor")):
+        assert "three" not in client.get(adres).content.decode(), adres
 
 
 def test_inceleme_sayaci_ve_onceki_sonraki(
