@@ -1,0 +1,35 @@
+{% extends "basvurular/base.html" %}
+{% load static %}
+{% block baslik %}Ana masa · Staj Komisyonu{% endblock %}
+{% block icerik_sinifi %}masa{% endblock %}
+{% block icerik %}
+  {# JS, WebGL ya da hareket yoksa statik görüntü kalır; düğme her durumda normal bağlantıdır. #}
+  <div class="masa-statik{% if not kagit_sayisi %} masa-statik-bos{% endif %}" aria-hidden="true"></div>
+  <canvas class="masa-sahne" id="masa-sahne" aria-hidden="true" data-kagit="{{ kagit_sayisi }}" hidden></canvas>
+  <div class="masa-metin">
+    <p class="masa-tarih">{{ tarih }}</p>
+    {% url 'komisyon' as liste_adresi %}
+    {% if ilk %}
+      <h1><span class="masa-sayi">{{ bekleyen_sayisi }}</span> başvuru<br>incelemeni bekliyor</h1>
+      {% if defter_okunacak %}<p class="masa-ek"><a href="{{ liste_adresi }}?durum={{ defter_durumu }}">Ayrıca {{ defter_okunacak }} defter okunmayı bekliyor</a></p>{% endif %}
+      <a class="masa-dugme" id="masa-basla" href="{% url 'komisyon_basvuru_ayrinti' ilk.pk %}">İncelemeye başla<svg class="i"><use href="#i-arrow"/></svg></a>
+    {% elif defter_okunacak %}
+      <h1>Bekleyen başvuru yok</h1>
+      <p class="masa-ek"><a href="{{ liste_adresi }}?durum={{ defter_durumu }}">{{ defter_okunacak }} defter okunmayı bekliyor</a></p>
+      <a class="masa-dugme" href="{{ liste_adresi }}?durum={{ defter_durumu }}">Defterlere geç<svg class="i"><use href="#i-arrow"/></svg></a>
+    {% else %}
+      <h1>Bekleyen başvuru yok</h1>
+      <a class="masa-dugme" href="{{ liste_adresi }}">Başvurular<svg class="i"><use href="#i-arrow"/></svg></a>
+    {% endif %}
+    <ul class="masa-rakamlar">
+      <li><b>{{ rakamlar.stajda }}</b><span>Stajda</span></li>
+      <li><b>{{ rakamlar.defter }}</b><span>Defter bekleniyor</span></li>
+      <li><b>{{ rakamlar.tamam }}</b><span>Tamamlandı</span></li>
+    </ul>
+  </div>
+  {{ ust_kagit|json_script:"masa-kagit" }}
+{% endblock %}
+{% block son_ek %}
+  <script src="{% static 'basvurular/vendor/three-r170.iife.min.js' %}" defer></script>
+  <script src="{% static 'basvurular/ana_masa.js' %}" defer></script>
+{% endblock %}

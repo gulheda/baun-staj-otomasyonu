@@ -28,6 +28,7 @@ urlpatterns = [
     ),
     path("aydinlatma/", views.aydinlatma_metni, name="aydinlatma_metni"),
     path("komisyon/", komisyon.liste, name="komisyon"),
+    path("komisyon/masa/", komisyon.ana_masa, name="ana_masa"),
     path("komisyon/aktar/", aktar.secim, name="aktar_secim"),
     path(
         "komisyon/aktar/<int:paket_id>/indir/", views.belge_indir,

@@ -24,7 +24,12 @@ def _tam_sayfalar() -> list[Path]:
 
 
 def _arayuz_dosyalari() -> list[Path]:
-    return [*SABLONLAR.rglob("*.html"), *STATIK.rglob("*.css"), *STATIK.rglob("*.js")]
+    # vendor/: olduğu gibi kopyalanmış üçüncü taraf kütüphane (three.js); ayrı testte denetlenir.
+    return [
+        yol
+        for yol in [*SABLONLAR.rglob("*.html"), *STATIK.rglob("*.css"), *STATIK.rglob("*.js")]
+        if STATIK / "vendor" not in yol.parents
+    ]
 
 
 def test_dis_kaynak_yok_ve_yazi_tipi_yerelde() -> None:
@@ -187,7 +192,10 @@ def test_ek1_kagidi_gercek_alanlari_gosterir_kimlik_ve_telefon_yok(
         ek1.yetkili_telefon,
     ):
         assert gizli not in kagit, gizli
-    assert 'id="kalem"' in kagit
+    for yok in ("Üniversite", "ÜNİVERSİTE", "Balıkesir", "BALIKESİR", "Fakülte"):
+        assert yok not in kagit, yok
+    assert "Staj başvuru ve kabul formu" in kagit and "EK-1" in kagit
+    assert 'id="isik"' in kagit
 
 
 @pytest.mark.parametrize(
