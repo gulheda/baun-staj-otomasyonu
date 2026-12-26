@@ -52,5 +52,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-21 | Dönem stajı (EK-1A) desteği | claude-opus | W-20 | ✅ |
 | W-22 | Dönem stajında başvuru süresi (K-30) | claude-sonnet | W-21 | ✅ |
 | W-23 | Düzeltme sonrası süre ilk gönderime göre (K-34) | claude-sonnet | W-22 | ✅ |
-| W-24 | Komisyon incelemesinde gerçek belge | claude-sonnet | W-23 | 🔄 |
+| W-24 | Komisyon incelemesinde gerçek belge | claude-sonnet | W-23 | ✅ |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
