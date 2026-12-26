@@ -54,6 +54,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-20 (22.12.2026) Sayfa No 1/1.** Kullanıcı "elimizdeki belgeye göre yap" dedi. Şablonda "Sayfa No" değeri sabit metin değil; Word'ün `PAGE/NUMPAGES` alanından geliyor. Şablon tek sayfa olduğu için (docProps: Pages=1) Word'de "1/1" görünür. python-docx'in okuduğu "1/3" eski bir alan önbelleğiydi. Kural belgesi doğrudur: madde 25'te iki sürüm için de 1/1 geçerlidir. Kod değişmez.
 
+**K-28 (26.12.2026) Komisyon ekranında T.C. ve telefon.** Kullanıcı kararı: komisyon başvuru ayrıntısındaki maskeli T.C. no ve telefonlar olduğu gibi kalır; kaldırılmaz. (K-A15 kapandı.)
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -65,7 +67,6 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A14 Belge saklama ve silme süresi.** Yüklenen başvuru belgeleri (EK-1, Excel, EK-2, defter, sicil fişi) ve erişim kayıtları ne kadar saklanacak? Öneri: mezuniyetten sonra mevzuatın öngördüğü süre (staj belgeleri öğrenci dosyasının parçası sayılır); web sistemi yalnızca iş akışı kopyasını tutar ve AKTARILDI durumundan N ay sonra siler. N için bölüm/staj komisyonunun görüşü gerekir.
 
-**K-A15 Komisyon ayrıntısında maskeli T.C. ve telefon.** Komisyon başvuru ayrıntısındaki "Form bilgileri" listesi T.C. no'yu maskeli (son haneler) ve telefonları açık gösteriyor (W-12 öncesinden beri). EK-1 kâğıdı görünümünde bunlar yok. Hocanın ekranda bunları görmesi gerekiyor mu? Öneri: T.C. hiç gösterilmesin (yalnız büro Excel'inde, K-24); telefon komisyon ekranında görünebilir (firmayla iletişim için).
 
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
 
