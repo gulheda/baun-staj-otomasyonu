@@ -58,6 +58,12 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-29 (26.12.2026) Staj türleri.** BAÜN Bilgisayar Mühendisliği'nde staj türleri: **Yaz stajı 1**, **Yaz stajı 2** ve **Dönem stajı**. Düzeltme (aynı gün): kullanıcı bölüm belgelerinin doğru olduğunu teyit etti — dönem içi stajın ayrı formu **EK-1A** ve ayrı kuralları vardır (haftada en az 3 gün, ders ve sınav günleri sayılmaz, başvuru her ayın 10'una kadar; bkz. `docs/kurallar/diger_belgeler_analizi.md`). EK-1A desteği gelene kadar öğrenci Dönem stajı seçemez. Dönem penceresi: güz başlangıcı – bahar finalleri sonu (bkz. K-A16).
 
+**K-30 (26.12.2026) Dönem stajında başvuru süresi.** Kullanıcı öneriyi kabul etti (eski K-A18): dönem içi staj başvurusu, stajın başlayacağı aydan bir önceki ayın 10'una kadar (10 dahil) yapılır. Formdaki "başlangıçtan 20 gün önce teslim" kuralı dönem stajında da geçerlidir; ikisi birlikte denetlenir.
+
+**K-31 (26.12.2026) Dönem stajında ders/sınav günleri.** Kullanıcı öneriyi kabul etti (eski K-A19): öğrenci "işaretlediğim günlerde dersim/sınavım yok" beyanını işaretler; hocanın kontrol listesinde elle kontrol maddesi bulunur. Otomatik karar yok.
+
+**K-32 (26.12.2026) Dönem stajında onaysız cumartesi.** Kullanıcı öneriyi kabul etti (eski K-A20): komisyon cumartesiyi kabul etmedikçe "haftada en az 3 gün" şartında cumartesisiz gün sayısına bakılır; kabul ederse cumartesi dahil edilir.
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -72,12 +78,6 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
 
 **K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari; bölüm sayfası KDYS.FR.0297 diyor, indirilen dosyanın başlık kutusu KDYS.FR.0398 — bkz. K-A21): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
-
-**K-A18 Dönem içi başvuruda "her ayın 10'u".** Bölüm sayfası: "Dönem içi staj başvuruları her ayın 10. gününe kadar (10. gün dâhil) yapılmalıdır." Anlamı ne: (a) staj hangi ay başlayacaksa bir önceki ayın 10'una kadar mı, (b) başlangıç ayının 10'una kadar mı? Ayrıca formdaki "başlangıçtan 20 gün önce teslim" kuralı dönem içinde de aynen geçerli mi? Öneri: (a) ve 20 gün kuralı da geçerli; ikisi birlikte denetlenir.
-
-**K-A19 Dönem içi stajda ders/sınav günleri.** Yönerge 6-ç: "Öğrencinin dersinin veya sınavının olduğu günlerde staj yaptırılamaz." Sistem öğrencinin ders programını bilmiyor. Öneri: öğrenci başvuruda "işaretlediğim günlerde dersim/sınavım yok" beyanını işaretler; hocanın kontrol listesine elle kontrol maddesi eklenir (otomatik karar yok).
-
-**K-A20 Dönem stajında onaysız cumartesi ve "haftada en az 3 gün".** K-07 gereği cumartesi komisyon kabul etmeden iş günü sayılmaz; dönem stajında da süre iki senaryoyla (cumartesili/cumartesisiz) hesaplanır. Açık nokta: öğrenci örneğin Pzt-Sal-Cmt işaretlediyse, cumartesi onaylanmadan "haftada en az 3 gün" şartı sağlanmış sayılır mı? Öneri: hayır; onay yoksa cumartesisiz gün sayısına bakılır, hoca cumartesiyi kabul ederse şart sağlanır.
 
 **K-A21 EK-1A form numarası.** Bölüm sayfası "EK-1A | KDYS.FR.0297" diyor; fakülte sitesinden indirilen boş formun başlık kutusu KDYS.FR.0398 (ilk yayın 10.11.2025, rev. 00) ve başlığı "DÖNEM İÇİ ZORUNLU STAJ KABUL FORMU". Üretilen belgede şimdilik indirilen dosyadaki numara kullanılıyor; denetim ikisini de kabul ediyor. Hangisi geçerli?
 
