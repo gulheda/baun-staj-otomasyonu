@@ -1,5 +1,8 @@
+from datetime import datetime, timedelta
+
 import pytest
 from basvurular.models import Kullanici
+from django.utils import timezone
 
 
 @pytest.fixture(autouse=True)
@@ -15,3 +18,16 @@ def ogrenci(db) -> Kullanici:
 @pytest.fixture
 def komisyon(db) -> Kullanici:
     return Kullanici.objects.create_user("komisyon@ornek.test", rol=Kullanici.Rol.KOMISYON)
+
+
+@pytest.fixture
+def bugunu_sabitle(monkeypatch: pytest.MonkeyPatch):
+    """Django saatini verilen güne taşır; saat akmaya devam eder."""
+    gercek = timezone.now
+
+    def sabitle(yil: int, ay: int, gun: int) -> None:
+        hedef = timezone.make_aware(datetime(yil, ay, gun, 12))
+        fark: timedelta = hedef - gercek()
+        monkeypatch.setattr(timezone, "now", lambda: gercek() + fark)
+
+    return sabitle

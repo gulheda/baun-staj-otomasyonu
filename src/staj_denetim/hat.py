@@ -115,8 +115,8 @@ def alan_maddesi(
     if madde == 26:
         # Staj türü ve günleri belgeden değil başvurudan gelir.
         return islev(*degerler.values(), donem_staji=donem_staji, staj_gunleri=staj_gunleri)
-    if madde in (0, 25):
-        # Dönem stajında EK-1A başlığı ve başlık kutusu beklenir.
+    if madde in (0, 21, 25):
+        # Dönem stajında EK-1A başlığı ve başlık kutusu (0, 25) ve K-30 süresi (21) beklenir.
         return islev(*degerler.values(), donem_staji=donem_staji)
     return islev(*degerler.values())
 

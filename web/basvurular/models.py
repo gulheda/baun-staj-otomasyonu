@@ -909,7 +909,7 @@ class HocaKontrolu(models.Model):
         "İmzalı nüsha sistemin ürettiği formla aynı (bilgiler değiştirilmemiş)",
         max_length=11, choices=Secim.choices, blank=True,
     )
-    # K-A19: sistem ders programını bilmez; yalnız dönem stajında hoca elle bakar.
+    # K-31: sistem ders programını bilmez; yalnız dönem stajında hoca elle bakar.
     ders_gunleri = models.CharField(
         "İşaretli staj günleri öğrencinin ders/sınav günleriyle çakışmıyor",
         max_length=11, choices=Secim.choices, blank=True,

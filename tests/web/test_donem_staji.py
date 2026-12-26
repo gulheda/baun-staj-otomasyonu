@@ -13,7 +13,7 @@ from django.test import Client
 from django.urls import reverse
 from docx import Document
 from docx.oxml.ns import qn
-from test_basvuru_belgeleri import PDF
+from test_basvuru_belgeleri import PDF, _yukle
 from test_ek1_formu import _GIRDI
 
 from staj_denetim.sonuc import Karar
@@ -31,8 +31,14 @@ _DONEM = _GIRDI | {
 
 @pytest.fixture
 def donem(
-    client: Client, ogrenci: Kullanici, settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: Client,
+    ogrenci: Kullanici,
+    settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bugunu_sabitle,
 ) -> Basvuru:
+    bugunu_sabitle(2026, 10, 1)  # K-30: 02.11 başlangıcı için son gün 10.10.
     settings.MEDIA_ROOT = tmp_path
     monkeypatch.setattr(denetim, "_istemciyi_olustur", lambda: pytest.fail("Model çağrıldı"))
     monkeypatch.setattr(denetim, "pdf_donustur", Mock(return_value=None))
@@ -176,3 +182,24 @@ def test_ayrinti_ve_hoca_notu(client: Client, donem: Basvuru) -> None:
     assert masa["not_metni"] == "EK-1'i yeniden imzalatın."
     assert masa["baslik"] == "Komisyon bir düzeltme istedi"
     assert masa["sahne"]["hayalet"] == "İmzalı EK-1A"
+
+
+def test_basvuru_suresi_gecince_gonderilemez(
+    client: Client, donem: Basvuru, monkeypatch: pytest.MonkeyPatch, bugunu_sabitle
+) -> None:
+    # Son gün (10.10) form oluşturulur; 11.10'da ne yeniden oluşturulur ne gönderilir.
+    monkeypatch.setattr(denetim, "pdf_donustur", Mock(return_value=PDF))
+    bugunu_sabitle(2026, 10, 10)
+    assert client.post(_adres(donem), _DONEM | {"islem": "olustur"}).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+    assert _yukle(client, donem, Belge.Tur.EK1_IMZALI, "imzali.pdf", PDF).status_code == 302
+
+    bugunu_sabitle(2026, 10, 11)
+    client.force_login(donem.ogrenci)
+    form = client.post(_adres(donem), _DONEM | {"islem": "olustur"}).context["form"]
+    (hata,) = form.errors["baslangic"]
+    assert hata.startswith("Madde 21 — ") and "10.10.2026" in hata and "20 gün" not in hata
+    gonder = reverse("basvuru_gonder", args=[donem.pk])
+    assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 400
+    donem.refresh_from_db()
+    assert donem.durum == Basvuru.Durum.TASLAK

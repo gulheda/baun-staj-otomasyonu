@@ -479,7 +479,7 @@ def test_kontrol_formunda_enter_kaydet_dugmesini_kullanir(
 def test_donem_stajinda_ders_gunu_elle_kontrolu(
     client: Client, basvuru: Basvuru, komisyon: Kullanici
 ) -> None:
-    """W-21 (K-A19): dönem stajında ek elle madde var, yaz stajında yok; otomatik karar yok."""
+    """W-21 (K-31): dönem stajında ek elle madde var, yaz stajında yok; otomatik karar yok."""
     client.force_login(komisyon)
     adres = _ayrinti(basvuru)
     yaz = client.get(adres)

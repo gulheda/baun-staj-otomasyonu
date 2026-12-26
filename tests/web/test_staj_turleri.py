@@ -41,8 +41,14 @@ def test_uc_secenek_formda_ve_suzgecte(
 
 
 def test_donem_staji_tarihi_donem_penceresine_gore_denetlenir(
-    client: Client, ogrenci: Kullanici, settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: Client,
+    ogrenci: Kullanici,
+    settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bugunu_sabitle,
 ) -> None:
+    bugunu_sabitle(2026, 10, 1)  # K-30: 02.11 başlangıcı için son gün 10.10.
     settings.MEDIA_ROOT = tmp_path
     monkeypatch.setattr(denetim, "_istemciyi_olustur", lambda: pytest.fail("Model çağrıldı"))
     client.force_login(ogrenci)
