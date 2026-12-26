@@ -143,5 +143,14 @@ TIME_ZONE = "Europe/Istanbul"
 USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "statik"
+# Dosya değişince adres de değişsin: yayında özetli ad (collectstatic gerekir), geliştirmede ?v=.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "config.statik.SurumluStatik"
+        if DEBUG
+        else "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+    },
+}
 MEDIA_ROOT = BASE_DIR / "medya"
 MEDIA_URL = "/medya/"
