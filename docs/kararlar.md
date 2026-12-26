@@ -64,6 +64,10 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-32 (26.12.2026) Dönem stajında onaysız cumartesi.** Kullanıcı öneriyi kabul etti (eski K-A20): komisyon cumartesiyi kabul etmedikçe "haftada en az 3 gün" şartında cumartesisiz gün sayısına bakılır; kabul ederse cumartesi dahil edilir.
 
+**K-33 (26.12.2026) EK-1A form numarası.** Kullanıcı kararı (eski K-A21): fakülte sitesindeki formdaki KDYS.FR.0398 kullanılır. Denetim eski KDYS.FR.0297 yazımını da kabul etmeye devam eder.
+
+**K-34 (26.12.2026) Düzeltme sonrası süre.** Kullanıcı kararı (eski K-A22): dönem stajında K-30 süresi (önceki ayın 10'u ve 20 gün) ilk gönderim tarihine göre denetlenir; komisyon düzeltme isteyince yeniden gönderimde süre yeniden başlamaz.
+
 ## Açık sorular (kullanıcı kararı bekliyor)
 
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
@@ -77,11 +81,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
 
-**K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari; bölüm sayfası KDYS.FR.0297 diyor, indirilen dosyanın başlık kutusu KDYS.FR.0398 — bkz. K-A21): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
-
-**K-A21 EK-1A form numarası.** Bölüm sayfası "EK-1A | KDYS.FR.0297" diyor; fakülte sitesinden indirilen boş formun başlık kutusu KDYS.FR.0398 (ilk yayın 10.11.2025, rev. 00) ve başlığı "DÖNEM İÇİ ZORUNLU STAJ KABUL FORMU". Üretilen belgede şimdilik indirilen dosyadaki numara kullanılıyor; denetim ikisini de kabul ediyor. Hangisi geçerli?
-
-**K-A22 Düzeltme sonrası süre (K-30).** Dönem stajında süre (önceki ayın 10'u ve 20 gün) gönderim günü esas alınarak denetleniyor. Komisyon düzeltme isterse ve bu arada süre geçmişse öğrenci formu yeniden gönderemez. Esas alınacak tarih ilk gönderim mi olmalı? Öneri: evet, düzeltmede ilk gönderim tarihi esas alınsın; böylece komisyonun gecikmesi öğrenciyi cezalandırmaz.
+**K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari; bölüm sayfası KDYS.FR.0297 diyor, indirilen dosyanın başlık kutusu KDYS.FR.0398 — bkz. K-33): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
 
 
 
