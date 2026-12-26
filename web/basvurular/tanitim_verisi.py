@@ -1,0 +1,221 @@
+"""Tanıtım için sentetik başvurular: öğrenci adımları gerçek görünümlerden geçer."""
+
+from datetime import timedelta
+from io import BytesIO
+from random import Random
+
+from django.contrib.auth.hashers import make_password
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management.base import CommandError
+from django.db import transaction
+from django.test import RequestFactory
+from django.utils import timezone
+from PIL import Image, ImageDraw
+
+from staj_denetim.alanlar import Ek1Alanlari
+from staj_denetim.kurallar.kase import KaseOkumasi
+from staj_denetim.sentetik.gorseller import imza_goruntusu
+from staj_denetim.sentetik.uretici import _alanlari_uret, _docx_doldur
+from staj_denetim.sentetik.varyantlar import varyantlar
+
+from . import views
+from .belgeler import pdf_donustur
+from .denetim import isi_yurut
+from .komisyon import _madde_kararlarini_kaydet
+from .models import (
+    Basvuru,
+    Belge,
+    Bildirim,
+    DenetimIsi,
+    DenetimSonucu,
+    HocaKontrolu,
+    Kullanici,
+    OtomatikIslem,
+)
+
+D = Basvuru.Durum
+HEDEFLER = (
+    [D.INCELEMEDE] * 6
+    + [D.DUZELTME_BEKLIYOR] * 2
+    + [D.ONAYLANDI] * 2
+    + [D.BUROYA_GONDERILDI]
+    + [D.STAJDA] * 5
+    + [D.DEFTER_YUKLENDI] * 2
+    + [D.TAMAMLANDI] * 3
+)
+_ADLAR = ("Ada", "Deniz", "Ekin", "Umut", "Derya", "Evren", "Toprak")
+_SOYADLAR = ("Örnek", "Deneme", "Kurgu")
+_FIRMALAR = (
+    "Örnek Yazılım",
+    "Deneme Veri",
+    "Kurgu Teknoloji",
+    "Sınama Bilişim",
+    "Taslak Sistem Atölyesi",
+    "Varsayım Robotik",
+)
+
+
+def tanitim_verisi_olustur(komisyon: Kullanici) -> int:
+    """Eksik tanıtım başvurularını oluşturur, yeni oluşturulan sayısını döndürür."""
+    yeni = 0
+    for sira, hedef in enumerate(HEDEFLER, start=1):
+        eposta = f"tanitim-{sira:02d}@ornek.test"
+        # Hesap ve başvurusu aynı işlemde yazılır: hesap varsa başvuru da tamdır.
+        if Kullanici.objects.filter(email=eposta).exists():
+            continue
+        with transaction.atomic():
+            _basvuru_olustur(sira, eposta, hedef, komisyon)
+        yeni += 1
+    return yeni
+
+
+def _gonder(gorunum, ogrenci: Kullanici, basvuru: Basvuru, veri: dict[str, object]) -> None:
+    istek = RequestFactory().post("/", veri)
+    istek.user = ogrenci
+    yanit = gorunum(istek, basvuru_id=basvuru.pk)
+    if yanit.status_code != 302:
+        raise CommandError(f"Tanıtım adımı reddedildi: {gorunum.__name__} ({yanit.status_code})")
+
+
+def _yukle(ogrenci: Kullanici, basvuru: Basvuru, tur: str, pdf: bytes) -> None:
+    dosya = SimpleUploadedFile(f"{tur.lower()}.pdf", pdf, content_type="application/pdf")
+    _gonder(views.belge_yukle, ogrenci, basvuru, {"tur": tur, "dosya": dosya})
+
+
+def _sayfalar(baslik: str, adet: int = 1, imza: Image.Image | None = None) -> bytes:
+    sayfalar = []
+    for no in range(1, adet + 1):
+        sayfa = Image.new("RGB", (595, 842), "white")
+        ImageDraw.Draw(sayfa).text((60, 60), f"SENTETIK {baslik} - sayfa {no}", fill="black")
+        if imza:
+            sayfa.paste(imza, (200, 600), imza)
+        sayfalar.append(sayfa)
+    cikti = BytesIO()
+    sayfalar[0].save(cikti, "PDF", save_all=True, append_images=sayfalar[1:])
+    return cikti.getvalue()
+
+
+def _imzali_ek1(alan: Ek1Alanlari, rastgele: Random) -> bytes:
+    docx = BytesIO()
+    _docx_doldur(alan, varyantlar[0], rastgele).save(docx)
+    # Dönüştürücü yoksa yalnız imzalı bir yer tutucu sayfa yüklenir.
+    return pdf_donustur(docx.getvalue()) or _sayfalar("EK-1", imza=imza_goruntusu(rastgele))
+
+
+def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) -> None:
+    rastgele = Random(sira)
+    ad = _ADLAR[(sira - 1) % len(_ADLAR)]
+    soyad = _SOYADLAR[(sira - 1) // len(_ADLAR)]
+    ogrenci = Kullanici.objects.create(
+        email=eposta,
+        first_name=ad,
+        last_name=soyad,
+        ogrenci_no=f"202313709{900 + sira}",
+        password=make_password(None),
+    )
+    basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1)
+
+    alan, _ = _alanlari_uret(varyantlar[0], rastgele)
+    firma = _FIRMALAR[(sira - 1) % len(_FIRMALAR)]
+    alan = alan.model_copy(
+        update={
+            "ad_soyad": f"{ad} {soyad}",
+            "ogrenci_no": ogrenci.ogrenci_no,
+            "eposta": eposta,
+            "firma_adi": firma,
+            # Sistemin ürettiği formdaki yazımla aynı olsun ("aynı nüsha" kontrolü).
+            "muhendis_sayisi_alani": "2 (Bilgisayar)",
+            "yetkili_kasesi": KaseOkumasi(
+                var=True, metin=f"{firma}\n{alan.yetkili_ad_soyad}\n{alan.yetkili_unvan}"
+            ),
+        }
+    )
+    ayni = (
+        "ogrenci_no", "ad_soyad", "tc_kimlik", "uyruk", "eposta", "telefon", "firma_adi",
+        "faaliyet_alani", "firma_telefonu", "firma_epostasi", "yurt_disi",
+        "cumartesi", "ucret", "yetkili_ad_soyad", "yetkili_unvan", "yetkili_eposta",
+        "yetkili_telefon",
+    )
+    ilk, son = varyantlar[0].tarihler
+    _gonder(
+        views.ek1_formu,
+        ogrenci,
+        basvuru,
+        {name: getattr(alan, name) for name in ayni}
+        | {
+            "calisan_sayisi": alan.calisan_sayisi_deger,
+            "muhendis_sayisi": alan.muhendis_sayisi_deger,
+            "muhendis_alanlari": ["Bilgisayar"],
+            "baslangic": ilk.isoformat(),
+            "bitis": son.isoformat(),
+            "islem": "olustur",
+        },
+    )
+
+    # İşçinin yaptığını burada yap; işlem henüz kaydedilmediği için işçi bu işi göremez.
+    is_ = DenetimIsi.objects.get(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
+    is_.durum, is_.deneme_sayisi, is_.alinma_zamani = DenetimIsi.Durum.CALISIYOR, 1, timezone.now()
+    is_.save()
+    isi_yurut(is_)
+    if is_.durum != DenetimIsi.Durum.BITTI:
+        is_.refresh_from_db()
+        raise CommandError(f"EK-1 üretilemedi: {is_.hata_metni}")
+
+    _yukle(ogrenci, basvuru, Belge.Tur.EK1_IMZALI, _imzali_ek1(alan, rastgele))
+    _gonder(views.basvuru_gonder, ogrenci, basvuru, {"aydinlatma_okundu": "on"})
+    _ilerlet(basvuru.pk, ogrenci, hedef, komisyon)
+    # Uydurma adreslere (ve komisyona) tanıtım e-postası gönderilmesin.
+    Bildirim.objects.filter(basvuru=basvuru).update(durum=Bildirim.Durum.IPTAL)
+
+
+def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanici) -> None:
+    def guncel() -> Basvuru:
+        return Basvuru.objects.get(pk=basvuru_id)
+
+    def gec(adim: str, yapan: object = komisyon, **ek: object) -> None:
+        basvuru = guncel()
+        getattr(basvuru, adim)(yapan, **ek)
+        basvuru.save(update_fields=["durum"])
+
+    if hedef == D.INCELEMEDE:
+        return
+    if hedef == D.DUZELTME_BEKLIYOR:
+        gec("duzeltme_iste", not_metni="Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin.")
+        return
+
+    basvuru = guncel()
+    kontrol = HocaKontrolu.objects.create(
+        basvuru=basvuru,
+        inceleme_id=basvuru.guncel_inceleme_id(),
+        yapan=komisyon,
+        **dict.fromkeys(HocaKontrolu.MADDELER, HocaKontrolu.Secim.UYGUN),
+    )
+    _madde_kararlarini_kaydet(
+        kontrol, DenetimSonucu.objects.filter(belge__basvuru=basvuru).order_by("-pk").first()
+    )
+    gec("onayla")
+    if hedef == D.ONAYLANDI:
+        return
+    gec("buroya_gonder")
+    if hedef == D.BUROYA_GONDERILDI:
+        return
+    _yukle(ogrenci, guncel(), Belge.Tur.KABUL_BELGESI, _sayfalar("KABUL BELGESI"))
+    gec("staji_baslat", OtomatikIslem.IS_AKISI)
+    if hedef == D.STAJDA:
+        # Form yalnız yaz dönemini kabul eder; "şu an stajda" görünsün diye sonradan kaydırılır.
+        bugun = timezone.localdate()
+        ilk, son = bugun - timedelta(days=10), bugun + timedelta(days=17)
+        basvuru = guncel()
+        basvuru.baslangic_tarihi, basvuru.bitis_tarihi = ilk, son
+        basvuru.save(update_fields=["baslangic_tarihi", "bitis_tarihi"])
+        kayit = basvuru.ek1_formu
+        kayit.baslangic, kayit.bitis = ilk, son
+        kayit.save(update_fields=["baslangic", "bitis"])
+        return
+    _yukle(ogrenci, guncel(), Belge.Tur.DEFTER, _sayfalar("STAJ DEFTERI", 3))
+    if hedef == D.DEFTER_YUKLENDI:
+        return
+    gec("defteri_onayla")
+    basvuru = guncel()
+    basvuru.sicil_fisini_isaretle(komisyon)
+    gec("tamamla")
