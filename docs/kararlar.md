@@ -71,7 +71,12 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
 
-**K-A17 Boş EK-1A formu.** Dönem stajı desteği için öğrenci bilgisi içermeyen boş bir EK-1A formu (Word/PDF) gerekiyor; depoda yok. Kullanıcıdan istenecek.
+**K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari, KDYS.FR.0297): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
+
+**K-A18 Dönem içi başvuruda "her ayın 10'u".** Bölüm sayfası: "Dönem içi staj başvuruları her ayın 10. gününe kadar (10. gün dâhil) yapılmalıdır." Anlamı ne: (a) staj hangi ay başlayacaksa bir önceki ayın 10'una kadar mı, (b) başlangıç ayının 10'una kadar mı? Ayrıca formdaki "başlangıçtan 20 gün önce teslim" kuralı dönem içinde de aynen geçerli mi? Öneri: (a) ve 20 gün kuralı da geçerli; ikisi birlikte denetlenir.
+
+**K-A19 Dönem içi stajda ders/sınav günleri.** Yönerge 6-ç: "Öğrencinin dersinin veya sınavının olduğu günlerde staj yaptırılamaz." Sistem öğrencinin ders programını bilmiyor. Öneri: öğrenci başvuruda "işaretlediğim günlerde dersim/sınavım yok" beyanını işaretler; hocanın kontrol listesine elle kontrol maddesi eklenir (otomatik karar yok).
+
 
 
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
