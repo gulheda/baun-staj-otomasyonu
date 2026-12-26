@@ -1,0 +1,87 @@
+{# Öğrenci ekranı (w19): masadaki dosya + tek iş, tek düğme. Dosya yalnız görsel; her iş metin ve düğmeyle yapılır. #}
+{% with eylem=masa.eylem ilerleme=masa.ilerleme %}
+<section class="masa om{% if masa.sorun %} om-sorun{% endif %}" aria-labelledby="om-baslik">
+  <div class="om-sahne" aria-hidden="true">
+    <div class="masa-statik{% if not masa.sahne.kagitlar %} masa-statik-bos{% endif %}"></div>
+    <canvas class="masa-sahne" id="om-sahne" hidden></canvas>
+  </div>
+  <div class="om-metin">
+    <p class="om-durum"><b>Adım {{ masa.adim }} / {{ masa.toplam }}</b><span>{{ masa.durum }}</span></p>
+    <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
+    <h1 id="om-baslik" tabindex="-1">{{ masa.baslik }}</h1>
+    {% if masa.aciklama %}<p class="om-aciklama">{{ masa.aciklama }}</p>{% endif %}
+    {% if masa.docx %}<p role="alert" class="om-hata">PDF dönüştürücü bulunamadı. EK-1'i DOCX olarak indirin.</p>{% endif %}
+    {% if masa.not_metni %}
+      <div class="om-not">
+        <p class="om-not-kim">{{ masa.not_kim }}</p>
+        {{ masa.not_metni|linebreaks }}
+      </div>
+    {% endif %}
+    {% if masa.defter_notlari %}
+      <div class="om-not">
+        <p class="om-not-kim">Defter düzeltme notları</p>
+        <ul class="not-listesi">
+          {% for sayfa_notu in masa.defter_notlari %}
+            <li>
+              <a href="{% url 'defter_sayfa' sayfa_notu.belge_id sayfa_notu.sayfa_no %}">Sayfa {{ sayfa_notu.sayfa_no }}</a>
+              <div>{{ sayfa_notu.not_metni|default:"Düzeltme gerekli."|linebreaksbr }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if eylem %}
+      <div class="om-eylem">
+        {% if eylem.tur == "baglanti" %}
+          <a class="om-dugme" href="{{ eylem.adres }}">{{ eylem.etiket }}<svg class="i"><use href="#i-arrow"/></svg></a>
+          {% if eylem.ipucu %}<p class="om-ipucu">{{ eylem.ipucu }}</p>{% endif %}
+        {% elif eylem.tur == "gonder" %}
+          <form method="post" action="{% url 'basvuru_gonder' basvuru.pk %}" class="om-gonder">
+            {% csrf_token %}
+            {% include "basvurular/_alanlar.html" with form=gonderim_formu %}
+            <p class="om-ipucu"><a href="{% url 'aydinlatma_metni' %}" target="_blank" rel="noopener">Aydınlatma metnini oku</a></p>
+            <button type="submit" class="om-dugme">{{ eylem.etiket }}<svg class="i"><use href="#i-arrow"/></svg></button>
+          </form>
+        {% else %}
+          <form method="post" enctype="multipart/form-data" action="{{ eylem.adres }}" class="om-yukle" data-yukle data-uzanti="{{ eylem.uzanti }}" data-tur-adi="{{ eylem.tur_adi }}" data-sinir-mb="{{ eylem.sinir_mb }}" data-belge="{{ eylem.belge_adi }}" data-basari="{{ eylem.basari }}">
+            {% csrf_token %}
+            <input type="hidden" name="tur" value="{{ eylem.belge_turu }}">
+            <div class="om-hata" role="alert"{% if not yukleme_hatalari %} hidden{% endif %}><svg class="i"><use href="#i-uyari"/></svg><span>{% for hata in yukleme_hatalari %}{{ hata }} {% endfor %}</span></div>
+            <button type="button" class="om-dugme om-sec"><svg class="i"><use href="#i-out"/></svg>{{ eylem.etiket }}</button>
+            <label class="om-girdi-etiket" for="om-dosya">{{ eylem.belge_adi }} dosyası ({{ eylem.tur_adi }})</label>
+            <input type="file" id="om-dosya" class="om-dosya" name="dosya" accept="{{ eylem.uzanti }}{% if eylem.uzanti == '.pdf' %},application/pdf{% endif %}" required>
+            <div class="om-secilen" hidden>
+              <svg class="i"><use href="#i-file"/></svg>
+              <p><b class="om-dosya-adi"></b><span class="om-dosya-boyu"></span></p>
+              <button type="button" class="om-ikincil om-degistir">Değiştir</button>
+            </div>
+            <div class="om-gonder-satiri">
+              <button type="submit" class="om-dugme om-gonder-dugmesi"><span>Gönder</span><svg class="i"><use href="#i-arrow"/></svg></button>
+              <button type="button" class="om-ikincil om-vazgec">Vazgeç</button>
+            </div>
+            <div class="om-cubuk" hidden><i></i></div>
+            <p class="om-ipucu">{{ eylem.ipucu }}</p>
+          </form>
+        {% endif %}
+        {% for ikinci in eylem.ikinci %}<p class="om-ikinci"><a href="{{ ikinci.adres }}">{{ ikinci.etiket }}</a></p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="om-ilerleme">
+      <div class="om-seritler" role="img" aria-label="{{ masa.toplam }} adımın {{ masa.adim }}. adımındasın, {{ ilerleme.biten }} adım tamamlandı">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>
+      <a class="om-tum" href="#om-adimlar" data-pencere="om-adimlar" aria-haspopup="dialog">Tüm adımlar</a>
+    </div>
+  </div>
+</section>
+<div class="om-adimlar-yeri">
+  <dialog id="om-adimlar" class="om-pencere" aria-labelledby="om-adimlar-baslik">
+    <div class="om-pencere-ust">
+      <h2 id="om-adimlar-baslik">Stajın adım adım</h2>
+      <button type="button" class="om-kapat" aria-label="Kapat" data-kapat><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    {% include "basvurular/_yol.html" %}
+  </dialog>
+</div>
+{{ masa.sahne|json_script:"om-veri" }}
+{% endwith %}

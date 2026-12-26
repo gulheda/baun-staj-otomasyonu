@@ -43,6 +43,7 @@ from .models import (
     MaddeSonucu,
     OtomatikIslem,
 )
+from .ogrenci_masa import ogrenci_masasi
 
 
 def _rol_sayfasi(kullanici: Kullanici) -> str:
@@ -146,13 +147,23 @@ def anasayfa(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def basvurularim(request: HttpRequest) -> HttpResponse:
+    basvurular = _ogrenci_basvurulari(request.user)
+    # En güncel başvuru masada açık durur; varsa diğerleri altta kart olarak listelenir.
+    ilk = basvurular.first()
+    masa = None
+    if ilk is not None:
+        masa = ogrenci_masasi(ilk, ilk.hoca_kontrolu_ve_onceki_not(ilk.guncel_inceleme_id())[0])
     return render(
         request,
         "basvurular/liste.html",
         {
             "baslik": "Başvurularım",
-            "basvurular": _ogrenci_basvurulari(request.user),
+            "basvurular": basvurular,
             "yeni_basvuru": True,
+            "basvuru": ilk,
+            "masa": masa,
+            "digerleri": basvurular[1:] if ilk else (),
+            "gonderim_formu": GonderimFormu(),
         },
     )
 
@@ -276,10 +287,7 @@ def _ayrintiyi_goster(
     son_is = ek1.denetim_isleri.order_by("-pk").first() if ek1 else None
     uretilen = next((b for b in belgeler if b.tur == Belge.Tur.EK1_URETILEN), None)
     imzali = next((b for b in belgeler if b.tur == Belge.Tur.EK1_IMZALI), None)
-    defter = next((b for b in belgeler if b.tur == Belge.Tur.DEFTER), None)
     sahibi = request.user.pk == basvuru.ogrenci_id and request.user.rol == Kullanici.Rol.OGRENCI
-    defter_duzeltmede = basvuru.durum == Basvuru.Durum.DEFTER_DUZELTME
-    defter_notlari = defter.sayfa_notlari.all() if sahibi and defter_duzeltmede and defter else ()
     uretim = (
         DenetimIsi.objects.filter(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
         .order_by("-pk")
@@ -297,6 +305,23 @@ def _ayrintiyi_goster(
         maddeler = son_is.sonuc.maddeler.select_related("itiraz")
     if maddeler is not None and hoca_kontrolu is None:
         maddeler = maddeler.exclude(karar_turu=MaddeSonucu.KararTuru.HOCA)
+    masa = ogrenci_masasi(basvuru, hoca_kontrolu) if sahibi else None
+    eylem = masa["eylem"] if masa else None
+    yukleme_hatalari: list[str] = []
+    diger_belge_formu = belge_formu
+    if eylem and eylem["tur"] == "yukle":
+        tur = eylem["belge_turu"]
+        yuklenen = {
+            Belge.Tur.KABUL_BELGESI: kabul_formu,
+            Belge.Tur.DEFTER: defter_formu,
+            Belge.Tur.EK1_IMZALI: belge_formu,
+        }[tur]
+        bu_form = tur != Belge.Tur.EK1_IMZALI or (yuklenen and yuklenen.data.get("tur") == tur)
+        if yuklenen is not None and bu_form:
+            # Hata, masadaki yükleme formunda gösterilir; alttaki genel form temiz kalır.
+            yukleme_hatalari = [*yuklenen.non_field_errors(), *yuklenen.errors.get("dosya", [])]
+            if tur == Belge.Tur.EK1_IMZALI:
+                diger_belge_formu = None
     return render(
         request,
         "basvurular/ayrinti.html",
@@ -312,14 +337,9 @@ def _ayrintiyi_goster(
             "duzenlenebilir": (
                 basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
             ),
-            "belge_formu": belge_formu or BelgeFormu(model_akisi=basvuru.model_akisi),
-            "kabul_formu": kabul_formu if kabul_formu is not None else KabulBelgesiFormu(),
-            "kabul_yuklenebilir": sahibi and basvuru.durum == Basvuru.Durum.BUROYA_GONDERILDI,
-            "defter_formu": defter_formu if defter_formu is not None else DefterYuklemeFormu(),
-            "defter_yuklenebilir": sahibi and (
-                defter_duzeltmede or basvuru.durum == Basvuru.Durum.STAJDA
-            ),
-            "defter_notlari": defter_notlari,
+            "belge_formu": diger_belge_formu or BelgeFormu(model_akisi=basvuru.model_akisi),
+            "masa": masa,
+            "yukleme_hatalari": yukleme_hatalari,
             "gonderim_formu": gonderim_formu if gonderim_formu is not None else GonderimFormu(),
             "itiraz_hatalari": itiraz_formu.errors if itiraz_formu is not None else None,
             "itiraz_edebilir": basvuru.model_akisi

@@ -19,6 +19,16 @@ ADIMLAR = (
     "Defter",
     "Tamamlandı",
 )
+# "Tüm adımlar" penceresinde sıradaki adımların kısa açıklaması.
+_ADIM_ACIKLAMA = (
+    "EK-1 formunu doldurur, imzalatıp yükler ve gönderirsin.",
+    "Komisyon EK-1'ini inceler; gerekirse düzeltme ister.",
+    "Komisyon başvurunu onaylar.",
+    "Komisyon başvurunu staj bürosuna gönderir.",
+    "İşyerinden aldığın kabul belgesini yüklersin; stajın başlangıç tarihinde başlar.",
+    "Staj bitince defterini PDF olarak yüklersin, komisyon okur.",
+    "Defter onaylanıp sicil fişi gelince stajın tamamlanır.",
+)
 D = Basvuru.Durum
 # Durum başına tamamlanmış adım sayısı; sıradaki adım "şu an" olarak işaretlenir.
 _TAMAMLANAN = {
@@ -40,17 +50,17 @@ _TAMAMLANAN = {
 
 # Yol çizgisinde şimdiki adımın altındaki "şimdi ne yapmalısın" metni.
 _SIMDI = {
-    D.TASLAK: "EK-1 formunu doldurun, imzalı nüshayı yükleyip başvuruyu gönderin.",
+    D.TASLAK: "EK-1 formunu doldur, imzalı nüshayı yükleyip başvurunu gönder.",
     D.ON_KONTROLDE: "EK-1 ön kontrolden geçiyor. Sonuç bu sayfada görünecek.",
-    D.DUZELTME_BEKLIYOR: "Düzeltme notunu okuyun, EK-1'i düzeltip yeniden gönderin.",
-    D.INCELEMEDE: "Komisyon EK-1'inizi inceliyor. Sizden bir şey beklenmiyor.",
-    D.ONAYLANDI: "Başvurunuz onaylandı. Komisyon staj bürosuna gönderecek.",
-    D.BUROYA_GONDERILDI: "Büro işlemleri sürüyor. Kabul belgesi gelince yükleyin.",
-    D.KABUL_BELGESI_YUKLENDI: "Kabul belgeniz alındı. Staj tarihinde işyerinde olun.",
-    D.STAJDA: "Stajınız sürüyor. Bitince staj defterini PDF olarak yükleyin.",
-    D.DEFTER_YUKLENDI: "Komisyon staj defterinizi inceliyor.",
-    D.DEFTER_DUZELTME: "Defter düzeltme notlarına bakın, düzeltip yeniden yükleyin.",
-    D.SICIL_YUKLENDI: "Defter onaylandı. Sicil fişi bekleniyor.",
+    D.DUZELTME_BEKLIYOR: "Düzeltme notunu oku, EK-1'i düzeltip yeniden gönder.",
+    D.INCELEMEDE: "Komisyon EK-1'ini inceliyor. Senden bir şey beklenmiyor.",
+    D.ONAYLANDI: "Başvurun onaylandı. Komisyon staj bürosuna gönderecek.",
+    D.BUROYA_GONDERILDI: "İşyerinden aldığın kabul belgesini yükle.",
+    D.KABUL_BELGESI_YUKLENDI: "Kabul belgen alındı. Staj başlangıç tarihinde işyerinde ol.",
+    D.STAJDA: "Stajın sürüyor. Bitince staj defterini PDF olarak yükle.",
+    D.DEFTER_YUKLENDI: "Komisyon staj defterini okuyor.",
+    D.DEFTER_DUZELTME: "Defter düzeltme notlarına bak, düzeltip yeniden yükle.",
+    D.SICIL_YUKLENDI: "Defterin onaylandı. Sicil fişi bekleniyor.",
 }
 _SORUNLU = {D.DUZELTME_BEKLIYOR, D.DEFTER_DUZELTME}
 
@@ -65,7 +75,11 @@ def adimlar(basvuru: Basvuru) -> dict[str, object]:
         "sorun": basvuru.durum in _SORUNLU,
         "metin": _SIMDI.get(basvuru.durum, ""),
         "liste": [
-            {"ad": ad, "hal": "bitti" if i < biten else "simdi" if i == biten else "sirada"}
+            {
+                "ad": ad,
+                "hal": "bitti" if i < biten else "simdi" if i == biten else "sirada",
+                "aciklama": _ADIM_ACIKLAMA[i],
+            }
             for i, ad in enumerate(ADIMLAR)
         ],
     }

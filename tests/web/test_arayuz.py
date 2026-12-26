@@ -158,8 +158,8 @@ def test_evrak_numarasi_liste_ve_ayrintida_gorunur(
     assert no in client.get(reverse("basvurularim")).content.decode()
     ogrenci_sayfasi = client.get(reverse("basvuru_ayrinti", args=[ek1_basvurusu.pk]))
     assert no in ogrenci_sayfasi.content.decode()
-    # İncelemedeki başvuru: 7 adımdan 1'i tamam.
-    assert "<span>1</span><small>/7</small>" in ogrenci_sayfasi.content.decode()
+    # İncelemedeki başvuru: 7 adımdan 1'i tamam, şu an 2. adım (W-19 masası).
+    assert "<b>Adım 2 / 7</b>" in ogrenci_sayfasi.content.decode()
 
 
 @pytest.mark.django_db
@@ -354,7 +354,7 @@ def test_ogrenci_ayrintisinda_ve_listede_yol_cizgisi(
     simdiki = r'yol-adim simdi" aria-current="step">.*?Komisyon incelemesi.*?yol-simdi'
     assert re.search(simdiki, yol, re.S)
     liste = client.get(reverse("basvurularim")).content.decode()
-    assert 'class="yol' in liste and "basvuru-karti-ana" in liste
+    assert 'class="yol' in liste and 'id="om-baslik"' in liste
 
 
 def _css() -> str:

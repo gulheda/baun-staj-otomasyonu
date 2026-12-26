@@ -1,33 +1,63 @@
 {% extends "basvurular/base.html" %}
-{% load arayuz %}
+{% load arayuz static %}
 {% block baslik %}{{ baslik }}{% endblock %}
+{% block bas_ek %}{% if masa.yenile %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block icerik_sinifi %}{% if masa %}om-sayfa{% else %}icerik{% endif %}{% endblock %}
 {% block icerik %}
-  <div class="sayfa-baslik">
-    <h1>{{ baslik }}</h1>
-    {% if yeni_basvuru %}
-      <form action="{% url 'basvuru_yeni' %}">
-        <button type="submit" class="dugme dugme-birincil"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</button>
-      </form>
-    {% endif %}
-  </div>
-  <ul class="basvuru-kartlari">
-    {% for basvuru in basvurular %}
-      {% adimlar basvuru as ilerleme %}
-      <li class="basvuru-karti kart{% if forloop.first %} basvuru-karti-ana{% endif %}">
-        <span class="evrak-no">{{ basvuru.evrak_no }}</span>
-        <a href="{% url 'basvuru_ayrinti' basvuru.pk %}">{{ basvuru }}</a>
-        <p class="kart-alt">{{ basvuru.firma_adi|default:"Firma henüz yazılmadı" }} · Oluşturma <span class="sayi">{{ basvuru.olusturma|date:"d.m.Y" }}</span></p>
-        <div class="kart-ilerleme">
-          <span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span>
-          <span class="ikincil"><span class="sayi">{{ ilerleme.biten }}/{{ ilerleme.toplam }}</span> adım</span>
+  {% if masa %}
+    {% include "basvurular/_ogrenci_masa.html" %}
+    <div class="icerik om-ayrinti">
+      <div class="sayfa-baslik">
+        <div>
+          <span class="evrak-no">{{ basvuru.evrak_no }}</span>
+          <h2 class="om-ayrinti-baslik">{{ basvuru }}</h2>
+          <p class="kart-alt"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span> · {{ basvuru.firma_adi|default:"Firma henüz yazılmadı" }} · Oluşturma <span class="sayi">{{ basvuru.olusturma|date:"d.m.Y" }}</span></p>
         </div>
-        {% if forloop.first %}{% include "basvurular/_yol.html" %}{% else %}<div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>{% endif %}
-      </li>
-    {% empty %}
+        <a class="dugme" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Belgeler ve ayrıntılar<svg class="i"><use href="#i-arrow"/></svg></a>
+      </div>
+      {% if digerleri %}
+        <h2 class="om-diger-baslik">Diğer başvuruların</h2>
+        <ul class="basvuru-kartlari">
+          {% for diger in digerleri %}
+            {% adimlar diger as ilerleme %}
+            <li class="basvuru-karti kart">
+              <span class="evrak-no">{{ diger.evrak_no }}</span>
+              <a href="{% url 'basvuru_ayrinti' diger.pk %}">{{ diger }}</a>
+              <p class="kart-alt">{{ diger.firma_adi|default:"Firma henüz yazılmadı" }} · Oluşturma <span class="sayi">{{ diger.olusturma|date:"d.m.Y" }}</span></p>
+              <div class="kart-ilerleme">
+                <span class="durum" data-durum="{{ diger.durum }}">{{ diger.get_durum_display }}</span>
+                <span class="ikincil"><span class="sayi">{{ ilerleme.biten }}/{{ ilerleme.toplam }}</span> adım</span>
+              </div>
+              <div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if yeni_basvuru %}
+        <p><a class="om-tum" href="{% url 'basvuru_yeni' %}"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></p>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="sayfa-baslik">
+      <h1>{{ baslik }}</h1>
+      {% if yeni_basvuru %}
+        <form action="{% url 'basvuru_yeni' %}">
+          <button type="submit" class="dugme dugme-birincil"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</button>
+        </form>
+      {% endif %}
+    </div>
+    <ul class="basvuru-kartlari">
       <li class="bos kart">
         <p class="bos-baslik">Başvuru bulunamadı.</p>
         <p class="ikincil">Staja başlamak için yeni bir başvuru oluşturun; ardından EK-1 formunu doldurursunuz.</p>
       </li>
-    {% endfor %}
-  </ul>
+    </ul>
+  {% endif %}
+{% endblock %}
+{% block son_ek %}
+  {% if masa %}
+    <script src="{% static 'basvurular/vendor/three-r170.iife.min.js' %}" defer></script>
+    <script src="{% static 'basvurular/masa_sahne.js' %}" defer></script>
+    <script src="{% static 'basvurular/ogrenci_masa.js' %}" defer></script>
+  {% endif %}
 {% endblock %}
