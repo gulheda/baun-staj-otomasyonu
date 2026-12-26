@@ -81,6 +81,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A21 EK-1A form numarası.** Bölüm sayfası "EK-1A | KDYS.FR.0297" diyor; fakülte sitesinden indirilen boş formun başlık kutusu KDYS.FR.0398 (ilk yayın 10.11.2025, rev. 00) ve başlığı "DÖNEM İÇİ ZORUNLU STAJ KABUL FORMU". Üretilen belgede şimdilik indirilen dosyadaki numara kullanılıyor; denetim ikisini de kabul ediyor. Hangisi geçerli?
 
+**K-A22 Düzeltme sonrası süre (K-30).** Dönem stajında süre (önceki ayın 10'u ve 20 gün) gönderim günü esas alınarak denetleniyor. Komisyon düzeltme isterse ve bu arada süre geçmişse öğrenci formu yeniden gönderemez. Esas alınacak tarih ilk gönderim mi olmalı? Öneri: evet, düzeltmede ilk gönderim tarihi esas alınsın; böylece komisyonun gecikmesi öğrenciyi cezalandırmaz.
+
 
 
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
