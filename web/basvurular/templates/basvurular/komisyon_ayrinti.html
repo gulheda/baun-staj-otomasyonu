@@ -33,52 +33,37 @@
   </ol>
 
   <div class="inceleme">
-    <figure class="kagit">
-      <svg viewBox="0 0 600 848" role="img" aria-labelledby="kagit-baslik">
-        <title id="kagit-baslik">{{ basvuru.form_adi }} staj başvuru formu, başvurudaki bilgilerle</title>
-        <text x="48" y="62" class="k-lab">Bilgisayar Mühendisliği Bölümü</text>
-        <rect x="496" y="42" width="56" height="26" class="k-kutu-koyu"/>
-        <text x="524" y="60" class="k-ek" text-anchor="middle">{{ basvuru.form_adi }}</text>
-        <text x="48" y="112" class="k-baslik">Staj başvuru ve kabul formu</text>
-        <line x1="48" y1="132" x2="552" y2="132" class="k-cizgi-koyu"/>
-
-        <text x="48" y="166" class="k-bolum">Öğrenci bilgileri</text>
-        <text x="48" y="195" class="k-lab">Adı soyadı</text><rect x="178" y="178" width="374" height="26" class="k-kutu"/><text x="190" y="196" class="k-deger">{{ ad|truncatechars:44 }}</text>
-        <text x="48" y="227" class="k-lab">Öğrenci no</text><rect x="178" y="210" width="374" height="26" class="k-kutu"/><text x="190" y="228" class="k-deger">{{ no|default:"—" }}</text>
-        <text x="48" y="259" class="k-lab">Staj türü</text><rect x="178" y="242" width="374" height="26" class="k-kutu"/><text x="190" y="260" class="k-deger">{{ basvuru.get_staj_turu_display }}</text>
-
-        <text x="48" y="300" class="k-bolum">Staj yeri bilgileri</text>
-        <text x="48" y="329" class="k-lab">Firma adı</text><rect x="178" y="312" width="374" height="26" class="k-kutu"/><text x="190" y="330" class="k-deger">{{ firma|default:"—"|truncatechars:46 }}</text>
-        <text x="48" y="361" class="k-lab">Faaliyet alanı</text><rect x="178" y="344" width="374" height="26" class="k-kutu"/><text x="190" y="362" class="k-deger">{{ ek1.faaliyet_alani|default:"—"|truncatechars:46 }}</text>
-        <text x="48" y="393" class="k-lab">Yetkili / unvan</text><rect x="178" y="376" width="374" height="26" class="k-kutu"/><text x="190" y="394" class="k-deger">{{ ek1.yetkili_ad_soyad|default:"—"|truncatechars:24 }}{% if ek1.yetkili_unvan %} · {{ ek1.yetkili_unvan|truncatechars:20 }}{% endif %}</text>
-
-        <text x="48" y="434" class="k-bolum">Staj dönemi</text>
-        <text x="48" y="463" class="k-lab">Başlangıç – bitiş</text><rect x="178" y="446" width="374" height="26" class="k-kutu"/><text x="190" y="464" class="k-deger">{{ ilk|date:"d.m.Y"|default:"—" }}  –  {{ son|date:"d.m.Y"|default:"—" }}</text>
-        <text x="48" y="495" class="k-lab">{% if basvuru.donem_staji %}Staj günü{% else %}İş günü{% endif %}</text><rect x="178" y="478" width="374" height="26" class="k-kutu"/><text x="190" y="496" class="k-deger">{{ basvuru|is_gunu }}</text>
-        <text x="48" y="535" class="k-lab">Cumartesi çalışılıyor mu?</text>
-        <rect x="330" y="523" width="14" height="14" class="k-kutu-koyu"/><text x="352" y="535" class="k-lab">Evet</text>
-        <rect x="410" y="523" width="14" height="14" class="k-kutu-koyu"/><text x="432" y="535" class="k-lab">Hayır</text>
-        {% if ek1.cumartesi == "E" %}<path d="M332 530l4 4 7-10" class="k-isaret"/>{% elif ek1.cumartesi == "H" %}<path d="M412 530l4 4 7-10" class="k-isaret"/>{% endif %}
-        {% if basvuru.donem_staji %}<text x="48" y="563" class="k-lab">Staj günleri</text><text x="178" y="563" class="k-deger">{{ basvuru|staj_gunleri_metni|default:"—" }}</text>{% endif %}
-
-        <text x="48" y="584" class="k-lab">Formdaki bilgilerin doğru olduğunu, staj süresince işyeri kurallarına uyacağımı</text>
-        <text x="48" y="599" class="k-lab">beyan ederim.</text>
-
-        <line x1="48" y1="740" x2="250" y2="740" class="k-cizgi"/>
-        <text x="48" y="758" class="k-lab">Öğrenci imzası</text>
-        <text x="48" y="776" class="k-lab">Ad soyad: <tspan class="k-deger-kucuk">{{ ad|truncatechars:26 }}</tspan></text>
-        <line x1="330" y1="740" x2="552" y2="740" class="k-cizgi"/>
-        <text x="330" y="758" class="k-lab">İşyeri yetkilisi · imza / kaşe</text>
-        <text x="330" y="776" class="k-lab">Ad soyad: <tspan class="k-deger-kucuk">{{ ek1.yetkili_ad_soyad|default:"—"|truncatechars:22 }}</tspan></text>
-        <text x="330" y="796" class="k-lab">Onay tarihi</text><line x1="398" y1="797" x2="552" y2="797" class="k-cizgi"/>
-        <circle cx="500" cy="690" r="36" class="k-kase"/>
-
-        <line x1="48" y1="812" x2="552" y2="812" class="k-cizgi"/>
-        <text x="48" y="832" class="k-lab">Evrak no {{ basvuru.evrak_no }}</text>
-        <text x="552" y="832" class="k-lab" text-anchor="end">Sayfa 1 / 1</text>
-      </svg>
-      <div class="isik" id="isik" aria-hidden="true"></div>
-    </figure>
+    <section class="goruntuleyici" aria-label="Başvuru belgeleri">
+      {% if nusha %}{% url 'belge_indir' nusha.pk as nusha_adresi %}{% endif %}
+      {% if uretilen %}{% url 'belge_indir' uretilen.pk as uretilen_adresi %}{% endif %}
+      {# LibreOffice yoksa üretilen belge DOCX olur; çerçevede açılamaz, yalnız indirilir. #}
+      {% with docx=uretilen.ozgun_ad|slice:"-5:" %}
+      <div class="belge-ust">
+        {% if nusha %}
+          <a class="dugme belge-sekme" href="{{ nusha_adresi }}?goruntule=1#navpanes=0&view=FitH" target="belge-cercevesi" aria-current="true">{% if nusha.tur == "EK1_IMZALI" %}İmzalı nüsha{% else %}Yüklenen {{ basvuru.form_adi }}{% endif %}</a>
+        {% endif %}
+        {% if uretilen and docx != ".docx" %}
+          <a class="dugme belge-sekme" href="{{ uretilen_adresi }}?goruntule=1#navpanes=0&view=FitH" target="belge-cercevesi"{% if not nusha %} aria-current="true"{% endif %}>Sistemin oluşturduğu {{ basvuru.form_adi }}</a>
+        {% elif uretilen %}
+          <a class="dugme" href="{{ uretilen_adresi }}">Sistemin oluşturduğu {{ basvuru.form_adi }} belgesini indir (DOCX)</a>
+        {% endif %}
+        {% if nusha %}
+          <a class="belge-yeni" id="belge-yeni" href="{{ nusha_adresi }}?goruntule=1" target="_blank" rel="noopener">Yeni sekmede aç</a>
+        {% elif uretilen and docx != ".docx" %}
+          <a class="belge-yeni" id="belge-yeni" href="{{ uretilen_adresi }}?goruntule=1" target="_blank" rel="noopener">Yeni sekmede aç</a>
+        {% endif %}
+      </div>
+      {% if nusha %}
+        <p class="belge-not">{% if nusha.tur == "EK1_IMZALI" %}İmzalı nüsha{% else %}Belge{% endif %} yüklemesi <span class="sayi">{{ nusha.yukleme_zamani|date:"d.m.Y H:i" }}</span></p>
+        <iframe name="belge-cercevesi" src="{{ nusha_adresi }}?goruntule=1#navpanes=0&view=FitH" title="{% if nusha.tur == "EK1_IMZALI" %}İmzalı nüsha{% else %}Yüklenen {{ basvuru.form_adi }}{% endif %}"></iframe>
+      {% else %}
+        <p class="belge-not">İmzalı nüsha henüz yüklenmedi.</p>
+        {% if uretilen and docx != ".docx" %}
+          <iframe name="belge-cercevesi" src="{{ uretilen_adresi }}?goruntule=1#navpanes=0&view=FitH" title="Sistemin oluşturduğu {{ basvuru.form_adi }}"></iframe>
+        {% endif %}
+      {% endif %}
+      {% endwith %}
+    </section>
 
     <section class="kontrol-paneli">
       <p class="ogr-bilgi"><span class="vt-evrak">{{ basvuru.evrak_no }}</span> · {{ no|default:"—" }} · {{ basvuru.get_staj_turu_display }}</p>
@@ -94,16 +79,9 @@
           {% csrf_token %}
           {{ form.non_field_errors }}
           {% for gizli in form.hidden_fields %}{{ gizli.errors }}{{ gizli }}{% endfor %}
-          <div class="maddeler" data-isik-listesi>
+          <div class="maddeler">
             {% for alan in form.visible_fields %}
-              {# data-bolge: kâğıtta vurgulanacak alan, 600×848 düzeninde "x y genişlik yükseklik". #}
-              {% if alan.name == "firma_kasesi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="456 646 88 88">
-              {% elif alan.name == "yetkili_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="320 646 134 140">
-              {% elif alan.name == "onay_tarihi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="320 780 240 24">
-              {% elif alan.name == "ogrenci_imzasi" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 646 218 140">
-              {% elif alan.name == "ayni_nusha" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 816 520 24">
-              {% elif alan.name == "ders_gunleri" %}<div class="madde" id="madde-{{ alan.name }}" data-bolge="40 546 520 24">
-              {% else %}<div class="madde-not">{% endif %}
+              <div {% if alan.name == "not_metni" or alan.name == "duzeltme_notu" %}class="madde-not"{% else %}class="madde" id="madde-{{ alan.name }}"{% endif %}>
               {% include "basvurular/_alan.html" %}
               </div>
             {% endfor %}
@@ -130,22 +108,6 @@
       {% endif %}
     </section>
   </div>
-
-  <section class="bolum">
-    <h2>Taranmış EK-1</h2>
-    {% if nusha %}
-      {% url 'belge_indir' nusha.pk as imzali_adres %}
-      <p class="belge-ust">
-        <a href="{{ imzali_adres }}?goruntule=1">{{ nusha.get_tur_display }} belgesini aç</a>
-        <span class="ikincil sayi">Yükleme {{ nusha.yukleme_zamani|date:"d.m.Y H:i" }}</span>
-        {% if uretilen %}<a href="{% url 'belge_indir' uretilen.pk %}">Sistemin oluşturduğu EK-1'i indir</a>{% endif %}
-      </p>
-      <iframe src="{{ imzali_adres }}?goruntule=1" title="{{ nusha.get_tur_display }}"></iframe>
-    {% else %}
-      <p class="bos">İmzalı nüsha henüz yüklenmedi.</p>
-      {% if uretilen %}<p><a href="{% url 'belge_indir' uretilen.pk %}">Sistemin oluşturduğu EK-1'i indir</a></p>{% endif %}
-    {% endif %}
-  </section>
 
   <div class="iki-kolon alt-bolum">
     <section>
