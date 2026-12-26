@@ -1,4 +1,4 @@
-/* Staj Komisyonu — sıcak koyu masa zemini, tek vurgu kâğıt kremi. Göz alıcı yerler: ana masadaki dosya ve inceleme ekranındaki EK-1 kâğıdı. */
+/* Staj Komisyonu — sıcak koyu masa zemini, tek vurgu kâğıt kremi. Göz alıcı yerler: ana masadaki dosya ve inceleme ekranındaki belge. */
 
 @font-face {
   font-family: "Schibsted";
@@ -11,8 +11,7 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   /* Kâğıt temadan bağımsız: gerçek bir nesne */
-  --paper: #f3efe7; --paper-rule: rgba(60, 52, 44, .28); --paper-lab: #7a7167; --paper-ink: #2f2a25;
-  --paper-pen: #2b3a66;
+  --paper: #f3efe7;
 }
 /* Ana masa sahnesi temadan bağımsız koyu: masa lambası altındaki bir nesne gibi. */
 [data-tema="koyu"], .masa {
@@ -378,7 +377,7 @@ p.karar { margin-bottom: 4px; }
 .adim-seridi .simdi { color: var(--t1); }
 .adim-seridi .simdi::before { background: var(--acc-line); }
 
-/* İnceleme ekranı (w15): üstte geri ok ve k / N sayacı; solda okunur EK-1 kâğıdı, sağda kontrol listesi.
+/* İnceleme ekranı (w15): üstte geri ok ve k / N sayacı; solda yüklenen/üretilen belge, sağda kontrol listesi.
    Arkada masadaki dosyanın soluk görüntüsü. */
 .inc-ust { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; color: var(--t3); font-size: 14px; }
 .ikon { width: 36px; height: 36px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; border: 1px solid var(--line); color: var(--t1); text-decoration: none; transition: background-color 150ms var(--ease), transform 150ms var(--ease), outline-color 150ms var(--ease); }
@@ -396,28 +395,16 @@ span.ikon { color: var(--t4); }
 .inc-sonraki + .inc-sag { margin-left: 0; }
 .inc-ust + .adim-seridi { margin: -8px 0 28px; opacity: .85; }
 
-.inceleme { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 400px); justify-content: center; gap: clamp(40px, 6vw, 96px); align-items: start; }
+.inceleme { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 400px); justify-content: center; gap: clamp(32px, 4vw, 64px); align-items: start; }
 .inceleme::before { content: ""; position: absolute; z-index: -1; inset: -40px -32px -40px 30%; background: url("masa/statik.webp") 70% 60% / cover no-repeat; opacity: .1; pointer-events: none; }
 [data-tema="acik"] .inceleme::before { display: none; }
-/* Kâğıt ekrana sığar ve kontrol listesi kayarken yerinde durur. */
-.kagit { position: sticky; top: 24px; justify-self: end; width: min(100%, calc((100vh - 190px) * 600 / 848)); aspect-ratio: 600 / 848; border-radius: 2px; overflow: hidden; background: var(--paper); box-shadow: var(--paper-shadow); }
-.kagit svg { display: block; width: 100%; height: 100%; }
-.kagit text { font-family: "Schibsted", sans-serif; }
-.k-lab { font-size: 11px; fill: var(--paper-lab); }
-.k-deger { font-size: 13px; font-weight: 500; fill: var(--paper-pen); }
-.k-deger-kucuk { font-weight: 500; fill: var(--paper-pen); }
-.k-bolum { font-size: 11.5px; font-weight: 600; fill: var(--paper-ink); }
-.k-baslik { font-size: 19px; font-weight: 600; fill: var(--paper-ink); }
-.k-ek { font-size: 13px; font-weight: 600; fill: var(--paper-ink); }
-.k-kutu, .k-cizgi { fill: none; stroke: var(--paper-rule); stroke-width: .9; }
-.k-cizgi { stroke-width: 1; }
-.k-kutu-koyu { fill: none; stroke: rgba(47, 42, 37, .6); stroke-width: 1.2; }
-.k-cizgi-koyu { stroke: rgba(60, 52, 44, .4); stroke-width: 1; }
-.k-isaret { fill: none; stroke: var(--paper-pen); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.k-kase { fill: none; stroke: rgba(60, 52, 44, .3); stroke-width: 1; stroke-dasharray: 4 4; }
-/* Vurgu ışığı: yeri tema.js verir; kâğıdın gerisini dev gölgeyle hafif karartır (kâğıt taşanı keser). */
-.isik { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 3px; pointer-events: none; opacity: 0; background: rgba(255, 232, 180, .16); box-shadow: 0 0 0 200vmax rgba(24, 20, 16, .1), 0 0 28px 6px rgba(240, 214, 160, .45), inset 0 0 0 1px rgba(200, 160, 90, .35); transition: opacity 250ms var(--ease); }
-.isik.acik { opacity: 1; transition: opacity 250ms var(--ease), transform 400ms var(--ease); }
+/* Belge görüntüleyici ekrana sığar ve kontrol listesi kayarken yerinde durur. */
+.goruntuleyici { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 48px); min-height: 560px; }
+.goruntuleyici iframe { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--paper-shadow); }
+.belge-ust { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.belge-sekme[aria-current] { background: color-mix(in srgb, var(--acc) 18%, var(--raised)); border-color: var(--t3); }
+.belge-yeni { margin-left: auto; }
+.belge-not { margin: 0; color: var(--t3); font-size: 13px; }
 
 .kontrol-paneli .ogr-bilgi { color: var(--t3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .kontrol-paneli h1 { font-size: 34px; line-height: 40px; font-weight: 450; letter-spacing: -.03em; margin: 4px 0 2px; }
@@ -444,8 +431,6 @@ span.ikon { color: var(--t4); }
 .not-kutusu { margin-top: 16px; padding: 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent); }
 .not-kutusu h3 { margin-bottom: 8px; color: var(--neg); }
 .not-kutusu p { margin: 0 0 8px; }
-.belge-ust { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
-.bolum iframe { width: 100%; height: 720px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .alt-bolum { margin-top: 32px; }
 .alt-bolum h2 { margin-bottom: 12px; }
 .alt-bolum section > h2 + * + h2 { margin-top: 24px; }
@@ -670,7 +655,7 @@ h1 .vt-ad { view-transition-name: ogrenci; }
 /* ── Dar ekran ── */
 @media (max-width: 1100px) {
   .inceleme { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .kagit { position: relative; top: 0; width: 100%; max-width: 520px; justify-self: center; }
+  .goruntuleyici { position: relative; top: 0; height: 80vh; min-height: 480px; }
   .inceleme::before { inset: 0 -16px 50% 20%; }
   .iki-kolon { grid-template-columns: minmax(0, 1fr); }
 }
@@ -724,7 +709,6 @@ h1 .vt-ad { view-transition-name: ogrenci; }
   .tablo-cerceve { overflow-x: visible; }
   .suzgec { padding: 12px 16px 16px; }
   .kart-baslik { padding: 16px 16px 0; }
-  .bolum iframe { height: 480px; }
   .takvim-govde { grid-template-columns: 112px minmax(0, 1fr); padding: 8px 16px 0; }
   .takvim-alt { padding: 12px 16px 16px; }
 }

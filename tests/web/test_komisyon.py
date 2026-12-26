@@ -446,7 +446,10 @@ def test_pdf_goruntuleme_yetkisi_ve_kimlik_maskesi(
     uretilen_url = reverse("belge_indir", args=[uretilen.pk])
     client.force_login(komisyon)
     sayfa = client.get(_ayrinti(basvuru)).content.decode()
-    assert f'<iframe src="{imzali_url}"' in sayfa and f'href="{uretilen_url}"' in sayfa
+    assert f'<iframe name="belge-cercevesi" src="{imzali_url}#' in sayfa
+    assert f'href="{uretilen_url}?goruntule=1#' in sayfa
+    assert 'class="kagit"' not in sayfa and "data-bolge" not in sayfa
+    assert sayfa.count("<iframe") == 1
     assert basvuru.ek1_formu.maskeli_kimlik in sayfa
     assert basvuru.ek1_formu.tc_kimlik not in sayfa
     assert not BelgeErisimKaydi.objects.exists()
@@ -463,6 +466,23 @@ def test_pdf_goruntuleme_yetkisi_ve_kimlik_maskesi(
     client.logout()
     assert client.get(imzali_url).status_code == 404
     assert BelgeErisimKaydi.objects.count() == 1
+
+
+def test_nusha_yoksa_uretilen_belge_gosterilir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    basvuru.belgeler.filter(tur=Belge.Tur.EK1_IMZALI).update(etkin=False)
+    uretilen = basvuru.belgeler.get(tur=Belge.Tur.EK1_URETILEN)
+    adres = reverse("belge_indir", args=[uretilen.pk]) + "?goruntule=1"
+    client.force_login(komisyon)
+    sayfa = client.get(_ayrinti(basvuru)).content.decode()
+    assert f'<iframe name="belge-cercevesi" src="{adres}#' in sayfa
+    assert "İmzalı nüsha henüz yüklenmedi." in sayfa
+
+    # DOCX çerçevede açılmaz (kendiliğinden iner); yalnız indirme bağlantısı kalır.
+    Belge.objects.filter(pk=uretilen.pk).update(ozgun_ad="ek1.docx")
+    sayfa = client.get(_ayrinti(basvuru)).content.decode()
+    assert "<iframe" not in sayfa and "belgesini indir (DOCX)" in sayfa
 
 
 def test_kontrol_formunda_enter_kaydet_dugmesini_kullanir(
@@ -492,7 +512,7 @@ def test_donem_stajinda_ders_gunu_elle_kontrolu(
     icerik = sayfa.content.decode()
     assert 'id="madde-ders_gunleri"' in icerik
     assert "ders/sınav günleriyle çakışmıyor" in icerik
-    assert ">EK-1A</text>" in icerik and "Pzt · Çar · Cum" in icerik
+    assert "Sistemin oluşturduğu EK-1A</a>" in icerik and "Pzt · Çar · Cum" in icerik
     assert "işaretli günlerde dersi veya sınavı olmadığını beyan etti" in icerik
 
     yanit = client.post(adres, UYGUN | {"surum": _surum(client, basvuru), "islem": "onayla"})

@@ -121,7 +121,7 @@ def ana_masa(request: HttpRequest) -> HttpResponse:
 
 
 def _ust_kagit(basvuru: Basvuru) -> dict[str, str]:
-    """Masadaki en üst kâğıdın dokusu: inceleme ekranındaki kâğıdın alanları (T.C./telefon yok)."""
+    """Masadaki en üst kâğıdın dokusu: formun temel alanları (T.C./telefon yok)."""
     ek1 = getattr(basvuru, "ek1_formu", None)
     bas = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
     bit = (ek1 and ek1.bitis) or basvuru.bitis_tarihi

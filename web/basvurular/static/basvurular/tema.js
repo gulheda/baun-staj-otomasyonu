@@ -1,4 +1,4 @@
-// Tema (varsayılan koyu, seçim localStorage'da; JS yoksa koyu), dar ekran menüsü ve EK-1 kâğıdındaki vurgu ışığı.
+// Tema (varsayılan koyu, seçim localStorage'da; JS yoksa koyu), dar ekran menüsü ve inceleme ekranındaki belge sekmeleri.
 (function () {
   var kok = document.documentElement;
   try { if (localStorage.getItem("tema") === "acik") kok.dataset.tema = "acik"; } catch (e) {}
@@ -36,30 +36,16 @@
       guncelle();
     }
 
-    isik();
+    // Belge sekmeleri: bağlantı çerçevede kendiliğinden açılır (JS'siz de); burada yalnız seçili hali güncellenir.
+    var sekmeler = document.querySelectorAll(".belge-sekme");
+    sekmeler.forEach(function (sekme) {
+      sekme.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        sekmeler.forEach(function (s) { s.removeAttribute("aria-current"); });
+        sekme.setAttribute("aria-current", "true");
+        document.getElementsByName("belge-cercevesi")[0].title = sekme.textContent.trim();
+        document.getElementById("belge-yeni").href = sekme.href;
+      });
+    });
   });
-
-  // Kontrol listesindeki maddeye gelince/odaklanınca kâğıttaki ilgili alan yumuşak ışıkla vurgulanır,
-  // kâğıdın gerisi hafif kararır. Bölgeler 600×848 kâğıt düzeninde "x y genişlik yükseklik".
-  function isik() {
-    var kutu = document.getElementById("isik"), liste = document.querySelector("[data-isik-listesi]");
-    if (!kutu || !liste) return;
-    var simdiki = null;
-    function goster(bolge) {
-      if (bolge === simdiki) return;
-      simdiki = bolge;
-      if (!bolge) { kutu.classList.remove("acik"); return; }
-      var b = bolge.split(" ").map(Number), o = kutu.parentElement.clientWidth / 600;
-      kutu.style.width = b[2] * o + "px";
-      kutu.style.height = b[3] * o + "px";
-      kutu.style.transform = "translate(" + b[0] * o + "px," + b[1] * o + "px)";
-      kutu.getBoundingClientRect(); // kapalıyken yerine atlasın; açıkken maddeler arasında kaysın
-      kutu.classList.add("acik");
-    }
-    function bul(e) { var m = e.target.closest("[data-bolge]"); return m && m.dataset.bolge; }
-    liste.addEventListener("mouseover", function (e) { goster(bul(e)); });
-    liste.addEventListener("focusin", function (e) { goster(bul(e)); });
-    liste.addEventListener("mouseleave", function () { if (!liste.contains(document.activeElement)) goster(null); });
-    liste.addEventListener("focusout", function (e) { if (!liste.contains(e.relatedTarget)) goster(null); });
-  }
 })();

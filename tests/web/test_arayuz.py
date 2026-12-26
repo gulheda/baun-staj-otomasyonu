@@ -162,42 +162,6 @@ def test_evrak_numarasi_liste_ve_ayrintida_gorunur(
     assert "<b>Adım 2 / 7</b>" in ogrenci_sayfasi.content.decode()
 
 
-@pytest.mark.django_db
-def test_ek1_kagidi_gercek_alanlari_gosterir_kimlik_ve_telefon_yok(
-    client: Client, ek1_basvurusu: Basvuru, komisyon: Kullanici
-) -> None:
-    client.force_login(komisyon)
-    sayfa = client.get(
-        reverse("komisyon_basvuru_ayrinti", args=[ek1_basvurusu.pk])
-    ).content.decode()
-    kagit = re.search(r'<figure class="kagit">.*?</figure>', sayfa, re.S).group(0)
-    ek1 = ek1_basvurusu.ek1_formu
-    for deger in (
-        ek1.ad_soyad,
-        ek1.ogrenci_no,
-        ek1.firma_adi,
-        ek1.faaliyet_alani,
-        ek1.yetkili_ad_soyad,
-        ek1.yetkili_unvan,
-        "03.08.2026",
-        "28.08.2026",
-        f"Evrak no {ek1_basvurusu.evrak_no}",
-    ):
-        assert deger in kagit, deger
-    for gizli in (
-        ek1.tc_kimlik,
-        ek1.maskeli_kimlik,
-        ek1.telefon,
-        ek1.firma_telefonu,
-        ek1.yetkili_telefon,
-    ):
-        assert gizli not in kagit, gizli
-    for yok in ("Üniversite", "ÜNİVERSİTE", "Balıkesir", "BALIKESİR", "Fakülte"):
-        assert yok not in kagit, yok
-    assert "Staj başvuru ve kabul formu" in kagit and "EK-1" in kagit
-    assert 'id="isik"' in kagit
-
-
 @pytest.mark.parametrize(
     ("durum", "biten"),
     [
