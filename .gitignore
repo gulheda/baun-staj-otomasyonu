@@ -42,3 +42,6 @@ veri/sentetik/deneme_cikti/
 .impeccable/mocks/
 /web/statik/
 .impeccable/review/
+
+# W-25 statik tanıtım çıktısı (gh-pages dalına yayınlanır)
+_site/
