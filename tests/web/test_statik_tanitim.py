@@ -53,7 +53,7 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
         for yol in cikti.rglob("*.html")
     }
     index = sayfalar["index.html"]
-    assert "Statik tanıtım — sentetik veri, işlemler kapalı" in index
+    assert "Tanıtım sürümü · sentetik veri, işlemler kapalı" in index
     assert 'href="komisyon/komisyon-masa.html"' in index
     assert index.count('href="ogrenci-') == 3 and "Dönem stajı" in index
     for ad, metin in sayfalar.items():
