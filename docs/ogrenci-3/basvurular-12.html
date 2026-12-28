@@ -92,7 +92,7 @@
   <div class="om-metin">
     <p class="om-durum"><b>Adım 5 / 7</b><span>Başvurun staj bürosuna gönderildi</span></p>
     <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
-    <h1 id="om-baslik" tabindex="-1">Sırada kabul belgen var</h1>
+    <h1 id="om-baslik" tabindex="-1" class="uzun">Sırada <em>kabul belgen</em> var</h1>
     <p class="om-aciklama">İşyerinden aldığın imzalı kabul belgesini PDF olarak yükle.</p>
     
     
@@ -125,71 +125,65 @@
       </div>
     
 
-    <div class="om-ilerleme">
-      <div class="om-seritler" role="img" aria-label="7 adımın 5. adımındasın, 4 adım tamamlandı"><i class="bitti"></i><i class="bitti"></i><i class="bitti"></i><i class="bitti"></i><i class="simdi"></i><i class="sirada"></i><i class="sirada"></i></div>
-      <a class="om-tum" href="#om-adimlar" data-pencere="om-adimlar" aria-haspopup="dialog">Tüm adımlar</a>
-    </div>
+    
+      <ul class="masa-rakamlar om-rakamlar">
+        <li><b>3 Ağu</b><span>Başlangıç</span></li><li><b>20</b><span>İş günü</span></li>
+      </ul>
+    
   </div>
+  <ol class="om-adimlar" aria-label="Başvuru adımları, 7 adımdan 4 tamam">
+    
+      <li class="om-adim bitti">
+        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+        <span><span class="gizli-metin">Tamamlandı: </span>EK-1 gönderildi</span>
+        <small>28 Aralık 2026</small>
+        
+      </li>
+    
+      <li class="om-adim bitti">
+        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+        <span><span class="gizli-metin">Tamamlandı: </span>Komisyon incelemesi</span>
+        <small>28 Aralık 2026</small>
+        
+      </li>
+    
+      <li class="om-adim bitti">
+        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+        <span><span class="gizli-metin">Tamamlandı: </span>Komisyon onayı</span>
+        <small>28 Aralık 2026</small>
+        
+      </li>
+    
+      <li class="om-adim bitti">
+        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+        <span><span class="gizli-metin">Tamamlandı: </span>Büroya gönderim</span>
+        <small>28 Aralık 2026</small>
+        
+      </li>
+    
+      <li class="om-adim simdi" aria-current="step">
+        <b aria-hidden="true">5</b>
+        <span><span class="gizli-metin">Şu anki adım: </span>Stajda</span>
+        <small>Şu an</small>
+        <span class="om-adim-not">İşyerinden aldığın kabul belgesini yüklersin; stajın başlangıç tarihinde başlar.</span>
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">6</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Defter</span>
+        
+        <span class="om-adim-not">Staj bitince defterini PDF olarak yüklersin, komisyon okur.</span>
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">7</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
+        
+        
+      </li>
+    
+  </ol>
 </section>
-<div class="om-adimlar-yeri">
-  <dialog id="om-adimlar" class="om-pencere" aria-labelledby="om-adimlar-baslik">
-    <div class="om-pencere-ust">
-      <h2 id="om-adimlar-baslik">Stajın adım adım</h2>
-      <button type="button" class="om-kapat" aria-label="Kapat" data-kapat><svg class="i"><use href="#i-x"/></svg></button>
-    </div>
-    <ol class="yol" aria-label="Başvuru adımları, 7 adımdan 4 tamam">
-  
-    <li class="yol-adim bitti">
-      <span class="yol-isaret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>
-      <span class="yol-ad"><span class="gizli-metin">Tamamlandı: </span>EK-1 gönderildi</span>
-      <span class="yol-alt">Tamamlandı · 28 Aralık 2026</span>
-      
-    </li>
-  
-    <li class="yol-adim bitti">
-      <span class="yol-isaret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>
-      <span class="yol-ad"><span class="gizli-metin">Tamamlandı: </span>Komisyon incelemesi</span>
-      <span class="yol-alt">Tamamlandı · 28 Aralık 2026</span>
-      
-    </li>
-  
-    <li class="yol-adim bitti">
-      <span class="yol-isaret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>
-      <span class="yol-ad"><span class="gizli-metin">Tamamlandı: </span>Komisyon onayı</span>
-      <span class="yol-alt">Tamamlandı · 28 Aralık 2026</span>
-      
-    </li>
-  
-    <li class="yol-adim bitti">
-      <span class="yol-isaret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>
-      <span class="yol-ad"><span class="gizli-metin">Tamamlandı: </span>Büroya gönderim</span>
-      <span class="yol-alt">Tamamlandı · 28 Aralık 2026</span>
-      
-    </li>
-  
-    <li class="yol-adim simdi" aria-current="step">
-      <span class="yol-isaret" aria-hidden="true">5</span>
-      <span class="yol-ad"><span class="gizli-metin">Şu anki adım: </span>Stajda <span class="yol-etiket" aria-hidden="true">Şimdi</span></span>
-      <span class="yol-simdi">İşyerinden aldığın kabul belgesini yükle.</span>
-      
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">6</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Defter</span>
-      <span class="yol-alt">Staj bitince defterini PDF olarak yüklersin, komisyon okur.</span>
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">7</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
-      <span class="yol-alt">Defter onaylanıp sicil fişi gelince stajın tamamlanır.</span>
-    </li>
-  
-</ol>
-
-  </dialog>
-</div>
 <script id="om-veri" type="application/json">{"kagitlar": ["ek1", "imzali"], "hayalet": "Kabul belgesi", "yapiskan": false, "yeni": "kabul", "ek1": {"ad": "Umut Deneme", "no": "202313709911", "tur": "Yaz staj\u0131 1", "firma": "Taslak Sistem At\u00f6lyesi", "alan": "Yaz\u0131l\u0131m geli\u015ftirme", "yetkili": "Ekin Deneme \u00b7 Proje Sorumlusu", "bas": "03.08.2026", "bit": "28.08.2026", "gun": "20", "cumartesi": "H", "ek": "EK-1", "gunler": ""}, "etiket": {"no": "2026/0012", "ad": "Umut Deneme"}}</script>
 
 <div class="icerik om-ayrinti">
@@ -219,7 +213,7 @@
       
         <div class="ozet-oge">
           <dt>Aydınlatma metninin okunma zamanı</dt>
-          <dd class="ozet-deger sayi">28.12.2026 17:55</dd>
+          <dd class="ozet-deger sayi">28.12.2026 19:11</dd>
         </div>
       
     </dl>
@@ -237,7 +231,7 @@
           <h2>Hoca kararları</h2>
           <p class="ikincil">
   Örnek Komisyon
-  · 28.12.2026 17:55
+  · 28.12.2026 19:11
 </p>
 <dl class="karar-listesi">
   

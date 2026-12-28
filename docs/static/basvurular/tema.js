@@ -17,6 +17,16 @@
       });
     });
 
+    // Yapışkan çubuk: sayfa kayınca zemin ve ayraç kazanır.
+    var kaydi = function () { kok.classList.toggle("kaydi", scrollY > 8); };
+    addEventListener("scroll", kaydi, { passive: true });
+    kaydi();
+
+    // Telefonda yana kayan durum şeridinde seçili hap görünür alana gelsin.
+    var serit = document.querySelector(".ozet-serit");
+    var secili = serit && serit.querySelector('[aria-current="true"]');
+    if (secili && serit.scrollWidth > serit.clientWidth) serit.scrollLeft = secili.offsetLeft - (serit.clientWidth - secili.offsetWidth) / 2;
+
     // Açılır paneller (dar ekranda "Menü", geniş ekranda baş harf menüsü): düğme hedefine .acik verir.
     // Açık panel içeriği örtmesin: dışarı dokununca ya da Esc ile kapanır.
     var acilirlar = Array.prototype.slice.call(document.querySelectorAll("[data-acilir]"));

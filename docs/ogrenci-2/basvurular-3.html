@@ -92,7 +92,7 @@
   <div class="om-metin">
     <p class="om-durum"><b>Adım 2 / 7</b><span>EK-1A&#x27;n komisyonda</span></p>
     <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
-    <h1 id="om-baslik" tabindex="-1">Şu an senin yapacağın bir şey yok</h1>
+    <h1 id="om-baslik" tabindex="-1">Sıra <em>komisyonda.</em></h1>
     <p class="om-aciklama">Komisyon EK-1A&#x27;nı inceliyor. Onaylarsa ya da düzeltme isterse sana e-posta gönderilir ve bu sayfada görünür.</p>
     
     
@@ -100,68 +100,65 @@
 
     
 
-    <div class="om-ilerleme">
-      <div class="om-seritler" role="img" aria-label="7 adımın 2. adımındasın, 1 adım tamamlandı"><i class="bitti"></i><i class="simdi"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i></div>
-      <a class="om-tum" href="#om-adimlar" data-pencere="om-adimlar" aria-haspopup="dialog">Tüm adımlar</a>
-    </div>
+    
+      <ul class="masa-rakamlar om-rakamlar">
+        <li><b>1 Şub</b><span>Başlangıç</span></li><li><b>35</b><span>Gün kaldı</span></li><li><b>20</b><span>Staj günü</span></li>
+      </ul>
+    
   </div>
+  <ol class="om-adimlar" aria-label="Başvuru adımları, 7 adımdan 1 tamam">
+    
+      <li class="om-adim bitti">
+        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+        <span><span class="gizli-metin">Tamamlandı: </span>EK-1A gönderildi</span>
+        <small>28 Aralık 2026</small>
+        
+      </li>
+    
+      <li class="om-adim simdi" aria-current="step">
+        <b aria-hidden="true">2</b>
+        <span><span class="gizli-metin">Şu anki adım: </span>Komisyon incelemesi</span>
+        <small>Şu an</small>
+        <span class="om-adim-not">Komisyon EK-1A&#x27;nı inceler; gerekirse düzeltme ister.</span>
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">3</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Komisyon onayı</span>
+        
+        <span class="om-adim-not">Komisyon başvurunu onaylar.</span>
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">4</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Büroya gönderim</span>
+        
+        
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">5</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Stajda</span>
+        
+        
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">6</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Defter</span>
+        
+        
+      </li>
+    
+      <li class="om-adim sirada">
+        <b aria-hidden="true">7</b>
+        <span><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
+        
+        
+      </li>
+    
+  </ol>
 </section>
-<div class="om-adimlar-yeri">
-  <dialog id="om-adimlar" class="om-pencere" aria-labelledby="om-adimlar-baslik">
-    <div class="om-pencere-ust">
-      <h2 id="om-adimlar-baslik">Stajın adım adım</h2>
-      <button type="button" class="om-kapat" aria-label="Kapat" data-kapat><svg class="i"><use href="#i-x"/></svg></button>
-    </div>
-    <ol class="yol" aria-label="Başvuru adımları, 7 adımdan 1 tamam">
-  
-    <li class="yol-adim bitti">
-      <span class="yol-isaret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>
-      <span class="yol-ad"><span class="gizli-metin">Tamamlandı: </span>EK-1A gönderildi</span>
-      <span class="yol-alt">Tamamlandı · 28 Aralık 2026</span>
-      
-    </li>
-  
-    <li class="yol-adim simdi" aria-current="step">
-      <span class="yol-isaret" aria-hidden="true">2</span>
-      <span class="yol-ad"><span class="gizli-metin">Şu anki adım: </span>Komisyon incelemesi <span class="yol-etiket" aria-hidden="true">Şimdi</span></span>
-      <span class="yol-simdi">Komisyon EK-1A&#x27;nı inceliyor. Senden bir şey beklenmiyor.</span>
-      
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">3</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Komisyon onayı</span>
-      <span class="yol-alt">Komisyon başvurunu onaylar.</span>
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">4</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Büroya gönderim</span>
-      <span class="yol-alt">Komisyon başvurunu staj bürosuna gönderir.</span>
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">5</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Stajda</span>
-      <span class="yol-alt">İşyerinden aldığın kabul belgesini yüklersin; stajın başlangıç tarihinde başlar.</span>
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">6</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Defter</span>
-      <span class="yol-alt">Staj bitince defterini PDF olarak yüklersin, komisyon okur.</span>
-    </li>
-  
-    <li class="yol-adim sirada">
-      <span class="yol-isaret" aria-hidden="true">7</span>
-      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
-      <span class="yol-alt">Defter onaylanıp sicil fişi gelince stajın tamamlanır.</span>
-    </li>
-  
-</ol>
-
-  </dialog>
-</div>
 <script id="om-veri" type="application/json">{"kagitlar": ["ek1", "imzali"], "hayalet": null, "yapiskan": false, "yeni": null, "ek1": {"ad": "Deniz \u00d6rnek", "no": "202313709902", "tur": "D\u00f6nem staj\u0131", "firma": "Deneme Veri", "alan": "Yaz\u0131l\u0131m geli\u015ftirme", "yetkili": "Ada \u00d6rnek \u00b7 Proje Sorumlusu", "bas": "01.02.2027", "bit": "22.03.2027", "gun": "20", "cumartesi": "H", "ek": "EK-1A", "gunler": "Pzt \u00b7 \u00c7ar \u00b7 Cum"}, "etiket": {"no": "2026/0003", "ad": "Deniz \u00d6rnek"}}</script>
 
 <div class="icerik om-ayrinti">
@@ -191,7 +188,7 @@
       
         <div class="ozet-oge">
           <dt>Aydınlatma metninin okunma zamanı</dt>
-          <dd class="ozet-deger sayi">28.12.2026 17:55</dd>
+          <dd class="ozet-deger sayi">28.12.2026 19:11</dd>
         </div>
       
     </dl>
