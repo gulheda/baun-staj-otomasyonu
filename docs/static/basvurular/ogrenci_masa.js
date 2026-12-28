@@ -153,12 +153,12 @@
     // Düzeltme: en üst kâğıtta yapışkan not.
     if (VERI.yapiskan && n) {
       var t = S.tuval(320, 320), x = t[1], p = S.kalem(x);
-      x.fillStyle = "#d89a80"; x.fillRect(0, 0, 320, 320); S.gurultu(x, 320, 320, 8);
+      x.fillStyle = "#ff8f7f"; x.fillRect(0, 0, 320, 320); S.gurultu(x, 320, 320, 8);
       x.fillStyle = "rgba(0,0,0,.06)"; x.fillRect(0, 0, 320, 44);
       var yaz = function () {
-        x.fillStyle = "#d89a80"; x.fillRect(0, 50, 320, 270);
-        p.yazi("Düzeltme", 28, 124, 46, 600, "#3b2117");
-        p.yazi("istendi", 28, 186, 38, 400, "#4a2b1f");
+        x.fillStyle = "#ff8f7f"; x.fillRect(0, 50, 320, 270);
+        p.yazi("Düzeltme", 28, 124, 46, 600, "#3a1410");
+        p.yazi("istendi", 28, 186, 38, 400, "#4a1d17");
         m.map.needsUpdate = true;
       };
       var m = new THREE.MeshStandardMaterial({ map: S.doku(t[0]), roughness: 0.9 });

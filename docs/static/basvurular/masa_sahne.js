@@ -24,18 +24,18 @@ window.MasaSahne = function (canvas) {
   renderer.toneMapping = THREE.NeutralToneMapping;
 
   function V(x, y, z) { return new THREE.Vector3(x, y, z); }
-  var ZEMIN = new THREE.Color("#12100e");
+  var ZEMIN = new THREE.Color("#0e0b1a");
   var scene = new THREE.Scene();
   scene.background = ZEMIN;
   scene.fog = new THREE.Fog(ZEMIN, 13, 22);
 
-  // Ortam yansıması: koyu stüdyo ve üstte bir ışık kutusu (ataş ve kenar parlaması için).
+  // Ortam yansıması: mor gece stüdyosu ve üstte bir ışık kutusu (ataş ve kenar parlaması için).
   (function () {
     var ortam = new THREE.Scene();
-    ortam.add(new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshBasicMaterial({ color: "#0d0b09", side: THREE.BackSide })));
-    var isikKutusu = new THREE.Mesh(new THREE.PlaneGeometry(8, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff2dc").multiplyScalar(4), side: THREE.DoubleSide }));
+    ortam.add(new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshBasicMaterial({ color: "#0c0a16", side: THREE.BackSide })));
+    var isikKutusu = new THREE.Mesh(new THREE.PlaneGeometry(8, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff4ee").multiplyScalar(4), side: THREE.DoubleSide }));
     isikKutusu.position.set(-2, 9, 2); isikKutusu.lookAt(0, 0, 0); ortam.add(isikKutusu);
-    var arkaKutu = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.5), new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffe8c8").multiplyScalar(1.5), side: THREE.DoubleSide }));
+    var arkaKutu = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.5), new THREE.MeshBasicMaterial({ color: new THREE.Color("#cfc4ff").multiplyScalar(1.5), side: THREE.DoubleSide }));
     arkaKutu.position.set(0, 2, -9); arkaKutu.lookAt(0, 0, 0); ortam.add(arkaKutu);
     scene.environment = new THREE.PMREMGenerator(renderer).fromScene(ortam, 0.04).texture;
     scene.environmentIntensity = 0.28;
@@ -161,13 +161,13 @@ window.MasaSahne = function (canvas) {
     var s = ctx.canvas.width / 600, p = kalem(ctx);
     ctx.setTransform(s, 0, 0, s, 0, 0);
     ctx.clearRect(0, 0, 600, 848);
-    ctx.fillStyle = "rgba(24,20,16,.5)"; ctx.fillRect(6, 6, 588, 836);
-    ctx.strokeStyle = "rgba(230,211,173,.85)"; ctx.lineWidth = 5; ctx.setLineDash([26, 18]);
+    ctx.fillStyle = "rgba(20,16,36,.5)"; ctx.fillRect(6, 6, 588, 836);
+    ctx.strokeStyle = "rgba(255,125,110,.85)"; ctx.lineWidth = 5; ctx.setLineDash([26, 18]);
     ctx.strokeRect(8, 8, 584, 832); ctx.setLineDash([]);
-    ctx.strokeStyle = "rgba(230,211,173,.8)"; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(255,125,110,.8)"; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = "round";
     ctx.beginPath(); ctx.moveTo(300, 380); ctx.lineTo(300, 300); ctx.moveTo(268, 330); ctx.lineTo(300, 298); ctx.lineTo(332, 330); ctx.stroke();
-    p.yazi(ad, 300, 460, 54, 500, "rgba(236,226,206,.95)", true);
-    p.yazi("senden bekleniyor", 300, 520, 32, 400, "rgba(230,211,173,.7)", true);
+    p.yazi(ad, 300, 460, 54, 500, "rgba(238,235,247,.95)", true);
+    p.yazi("senden bekleniyor", 300, 520, 32, 400, "rgba(255,125,110,.75)", true);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   var semaDok = null;
@@ -241,8 +241,8 @@ window.MasaSahne = function (canvas) {
   // ---------- dosya ----------
   var dosya = new THREE.Group();
   scene.add(dosya);
-  var kartonDis = new THREE.MeshStandardMaterial({ map: kartonDokusu("#a98b63"), roughness: 0.86 });
-  var kartonIc = new THREE.MeshStandardMaterial({ map: kartonDokusu("#b89a70"), roughness: 0.88 });
+  var kartonDis = new THREE.MeshStandardMaterial({ map: kartonDokusu("#5e5279"), roughness: 0.86 });
+  var kartonIc = new THREE.MeshStandardMaterial({ map: kartonDokusu("#6b5e88"), roughness: 0.88 });
   var FW = 3.5, FD = 2.55;
   var arka = new THREE.Mesh(kartonLevha(FW, FD, [0.55, 1.05, 0.2]), kartonDis);
   arka.position.y = 0.022; arka.castShadow = arka.receiveShadow = true;
@@ -332,7 +332,7 @@ window.MasaSahne = function (canvas) {
   }
 
   // ---------- masa ----------
-  var masa = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: "#1d1915", roughness: 0.96 }));
+  var masa = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: "#1e1836", roughness: 0.96 }));
   masa.rotation.x = -Math.PI / 2; masa.receiveShadow = true;
   scene.add(masa);
   (function () { // temas gölgesi
@@ -346,17 +346,17 @@ window.MasaSahne = function (canvas) {
   })();
 
   // ---------- ışık ----------
-  scene.add(new THREE.HemisphereLight("#fff4e6", "#0b0907", 0.22));
-  var anaIsik = new THREE.SpotLight("#fff1dc", 270, 30, THREE.MathUtils.degToRad(24), 1, 2);
+  scene.add(new THREE.HemisphereLight("#ece6ff", "#0a0814", 0.22));
+  var anaIsik = new THREE.SpotLight("#fff3ea", 270, 30, THREE.MathUtils.degToRad(24), 1, 2);
   anaIsik.position.set(-2.6, 9.5, 2.2); anaIsik.target.position.set(0.8, 0, 0.3);
   anaIsik.castShadow = true; anaIsik.shadow.mapSize.set(DAR ? 1024 : 2048, DAR ? 1024 : 2048);
   anaIsik.shadow.bias = -0.0004; anaIsik.shadow.normalBias = 0.02;
   anaIsik.shadow.camera.near = 4; anaIsik.shadow.camera.far = 16;
   scene.add(anaIsik, anaIsik.target);
-  var kenarIsik = new THREE.DirectionalLight("#ffe6c4", 1.5); // arkadan alçak: istifin ve karton kenarlarının çizgisi
+  var kenarIsik = new THREE.DirectionalLight("#b8a6ff", 1.5); // arkadan alçak: istifin ve karton kenarlarının çizgisi
   kenarIsik.position.set(1.5, 2.2, -7);
   scene.add(kenarIsik);
-  var dolgu = new THREE.DirectionalLight("#c9d3e0", 0.14);
+  var dolgu = new THREE.DirectionalLight("#9a8aff", 0.14);
   dolgu.position.set(5, 3, -2);
   scene.add(dolgu);
 
