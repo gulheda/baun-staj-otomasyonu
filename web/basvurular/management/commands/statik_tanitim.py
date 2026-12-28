@@ -61,6 +61,8 @@ _TC = re.compile(r"(?<![0-9A-Za-z])[1-9]\d{10}(?![0-9A-Za-z])")
 _TEL = re.compile(r"(?<![\d•])0?[2-5]\d{2}\s?\d{3}\s?\d{2}\s?\d{2}(?!\d)")
 DOSYA_UZANTILARI = {".pdf", ".docx", ".png"}  # başka tür (xlsx, zip…) yayımlanmaz
 _DIS = ("#", "mailto:", "tel:", "data:", "javascript:")
+KAPALI = ""  # hedef bulucunun "bu adres dışa aktarılmadı" yanıtı
+NOT = "Tanıtımda kapalı"
 _SERIT = "<span>Sentetik verilerle çalışan tanıtım sürümü</span>"
 DAMGA = "ÖRNEK — SENTETİK TANITIM VERİSİ"
 _YAZI_TIPI = (
@@ -85,16 +87,43 @@ def formlari_kapat(metin: str) -> str:
             dugme = re.search(r"<button[^>]*>(.*?)</button>", form, re.S)
             return f'<a class="yan-dugme" href="{reverse("giris")}">{dugme.group(1)}</a>'
         form = re.sub(r'\saction="[^"]*"', "", form, count=1)
-        form = form.replace("<form", '<form onsubmit="return false" aria-disabled="true"', 1)
+        form = form.replace(
+            "<form", f'<form title="{NOT}" onsubmit="return false" aria-disabled="true"', 1
+        )
         return re.sub(r"<(button|input|select|textarea)\b", r"<\1 disabled", form)
 
     metin = _FORM.sub(kapat, metin)
-    metin = metin.replace(
-        _SERIT,
-        "<span>Statik tanıtım — sentetik veri, işlemler kapalı. "
-        f'<a href="{reverse("giris")}">Başa dön</a></span>',
+    metin = metin.replace(_SERIT, _gecis_seridi())
+    # Kapalı düğme ve bağlantılara tıklanınca not gösteren betik yalnız statik çıktıda.
+    betik = f'<script src="{settings.STATIC_URL}basvurular/tanitim.js" defer></script>'
+    return gizle(metin.replace("</head>", betik + "</head>"))
+
+
+def _gecis_seridi() -> str:
+    """Görünüm değiştirici; "#@ad" yer tutucuları tüm sayfalar gezildikten sonra doldurulur."""
+    return (
+        '<span class="tanitim-not">Statik tanıtım — sentetik veri, işlemler kapalı</span>'
+        # Şerit bir <p>: içinde <nav> olursa tarayıcı paragrafı kapatır, o yüzden span.
+        '<span class="tanitim-gecis" role="navigation" aria-label="Tanıtım görünümü">'
+        '<a href="#@komisyon">Komisyon <span>görünümü</span></a>'
+        '<a href="#@ogrenci">Öğrenci <span>görünümü</span></a>'
+        '<a href="#@bas">Başa dön</a></span>'
     )
-    return gizle(metin)
+
+
+def gecisleri_bagla(cikti: Path, adresler: dict[str, str]) -> None:
+    """Yer tutucuları sayfaya göreli adrese çevirir, bulunulan görünümü işaretler."""
+    for yol in cikti.rglob("*.html"):
+        dosya = yol.relative_to(cikti).as_posix()
+        metin = yol.read_text(encoding="utf-8")
+        gorunum = {"komisyon": "komisyon", ".": "bas"}.get(dosya.split("/")[0], "ogrenci")
+        if dosya == "index.html":
+            gorunum = "bas"
+        for ad, hedef in adresler.items():
+            goreli = posixpath.relpath(hedef, posixpath.dirname(dosya) or ".")
+            secili = ' aria-current="true"' if ad == gorunum else ""
+            metin = metin.replace(f'href="#@{ad}"', f'href="{html.escape(goreli)}"{secili}')
+        yol.write_text(metin, encoding="utf-8")
 
 
 def _tel_maskesi(m: re.Match[str]) -> str:
@@ -198,6 +227,8 @@ def yeniden_yaz(metin: str, dosya: str, hedef_bul: Callable[[str], str | None]) 
         hedef = hedef_bul(govde)
         if hedef is None:
             return m.group(0)
+        if hedef == KAPALI:
+            return f'{ad}="#" data-kapali title="{NOT}"'
         yeni = posixpath.relpath(hedef, posixpath.dirname(dosya) or ".") + diyez + parca
         return f'{ad}="{html.escape(yeni)}"'
 
@@ -243,14 +274,16 @@ class _Gezgin:
         try:
             ad = resolve(parca.path).url_name
         except Resolver404:
-            return "index.html"
+            return KAPALI
+        if ad == "giris":
+            return "index.html"  # "Başa dön" ve çıkış
         if ad in DOSYALAR:
             return self._dosya(istemci, parca.path)
         if ad not in SAYFALAR:
-            return "index.html"
+            return KAPALI
         anahtar = (kisi, parca.path + (f"?{parca.query}" if parca.query else ""))
         if anahtar not in self.sayfalar:
-            self.sayfalar[anahtar] = "index.html"  # yönlendirme döngüsüne karşı
+            self.sayfalar[anahtar] = KAPALI  # yönlendirme döngüsüne ve hatalı yanıta karşı
             yanit = istemci.get(anahtar[1])
             if yanit.status_code == 302:
                 self.sayfalar[anahtar] = self.hedef(kisi, istemci, urljoin(url, yanit.url))
@@ -265,7 +298,7 @@ class _Gezgin:
         if yol not in self.dosyalar and eslesme.url_name == "defter_sayfa":
             # Küçük resim uygulamadan değil, maskeli ve damgalı PDF'ten çizilir.
             pdf = self._dosya(istemci, reverse("belge_indir", args=[eslesme.kwargs["belge_id"]]))
-            self.dosyalar[yol] = "index.html"
+            self.dosyalar[yol] = KAPALI
             if pdf.endswith(".pdf"):
                 self.dosyalar[yol] = f"dosyalar/{_ad(yol)}.png"
                 png = pdf_kucuk_resim((self.cikti / pdf).read_bytes(), eslesme.kwargs["sayfa_no"])
@@ -273,8 +306,8 @@ class _Gezgin:
         if yol not in self.dosyalar:
             yanit = istemci.get(yol)
             if yanit.status_code != 200:
-                self.dosyalar[yol] = "index.html"
-                return "index.html"
+                self.dosyalar[yol] = KAPALI
+                return KAPALI
             icerik = b"".join(yanit.streaming_content) if yanit.streaming else yanit.content
             yanit.close()
             ozgun = re.search(r'filename="?([^";]+)', yanit.get("Content-Disposition", ""))
@@ -282,8 +315,8 @@ class _Gezgin:
             tur = yanit["Content-Type"].split(";")[0]
             uzanti = (uzanti or mimetypes.guess_extension(tur) or "").lower()
             if uzanti not in DOSYA_UZANTILARI - {".png"}:
-                self.dosyalar[yol] = "index.html"
-                return "index.html"
+                self.dosyalar[yol] = KAPALI
+                return KAPALI
             dosya = f"dosyalar/{_ad(yol)}{uzanti}"
             self._yaz(dosya, _belgeyi_guvenli_yap(uzanti, icerik))
             self.dosyalar[yol] = dosya
@@ -378,7 +411,6 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
         adres = gezgin.gez(f"ogrenci-{sira}", basvuru.ogrenci, [reverse("basvurularim")])
         ogrenciler.append({
             "ad": basvuru.ogrenci.get_full_name(),
-            "tur": basvuru.get_staj_turu_display(),
             "durum": basvuru.get_durum_display(),
             "durum_kodu": basvuru.durum,
             "adres": adres,
@@ -390,17 +422,23 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
             "komisyon_adresi": komisyon_adresi,
             "ogrenciler": ogrenciler,
             "tarih": f"{timezone.localdate():%d.%m.%Y}",
+            "DEMO_GIRIS": True,  # istek yok: bağlam işlemcisi çalışmaz, şerit yine çıksın
         },
     )
     statik = urlsplit(settings.STATIC_URL).path
     gezgin._yaz(
         "index.html",
         yeniden_yaz(
-            giris,
+            formlari_kapat(giris),
             "index.html",
             lambda a: "static/" + a.removeprefix(statik) if a.startswith(statik) else None,
         ).encode(),
     )
+    gecisleri_bagla(cikti, {
+        "komisyon": komisyon_adresi,
+        "ogrenci": ogrenciler[0]["adres"] if ogrenciler else "index.html",
+        "bas": "index.html",
+    })
     (cikti / ISARET).touch()
 
     yasaklar = [

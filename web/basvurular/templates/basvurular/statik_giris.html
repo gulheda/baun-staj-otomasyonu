@@ -5,33 +5,22 @@
   <header class="v-baslik">
     <p class="v-etiket">Tanıtım sürümü · sentetik veri, işlemler kapalı</p>
     <h1>Staj başvurusu, <em>kâğıt yığını</em> olmadan.</h1>
-    <p class="v-aciklama">{{ tarih }} tarihli anlık görüntüde öğrenci, firma ve belgeler uydurmadır; ekranları dilediğiniz gibi gezin.</p>
+    <p class="v-aciklama">Bir görünüm seçin ve ekranları gezin. Kişiler ve belgeler uydurmadır ({{ tarih }}).</p>
   </header>
   <div class="v-kartlar">
-    <section class="v-kart v-komisyon" aria-labelledby="v-komisyon">
+    <section class="v-kart" aria-labelledby="v-komisyon">
       <h2 id="v-komisyon">Komisyon</h2>
-      <p class="v-ozet">Başvuruların karşılandığı, incelendiği ve büroya gönderildiği taraf.</p>
-      <ul class="v-ekranlar">
-        <li>Ana masa</li>
-        <li>Başvuru inceleme</li>
-        <li>Büro gönderimi</li>
-        <li>Aktarım</li>
-      </ul>
+      <p class="v-ozet">Ana masa, inceleme, büro gönderimi ve aktarım.</p>
       <a class="v-dugme" href="{{ komisyon_adresi }}">Komisyon olarak gez <span aria-hidden="true">→</span></a>
     </section>
-    <section class="v-kart v-ogrenci" aria-labelledby="v-ogrenci">
+    <section class="v-kart" aria-labelledby="v-ogrenci">
       <h2 id="v-ogrenci">Öğrenci</h2>
-      <p class="v-ozet">Bir öğrenci seçin; her biri stajın farklı bir aşamasında.</p>
+      <p class="v-ozet">Her biri stajın farklı bir aşamasında.</p>
       <ul class="v-liste">
         {% for ogrenci in ogrenciler %}
-          <li><a href="{{ ogrenci.adres }}"><b>{{ ogrenci.ad }}</b><span>{{ ogrenci.tur }}</span><span class="durum" data-durum="{{ ogrenci.durum_kodu }}">{{ ogrenci.durum }}</span></a></li>
+          <li><a href="{{ ogrenci.adres }}"><b>{{ ogrenci.ad }}</b><span class="durum" data-durum="{{ ogrenci.durum_kodu }}">{{ ogrenci.durum }}</span></a></li>
         {% endfor %}
       </ul>
     </section>
   </div>
-  <ol class="v-adimlar">
-    <li><b>Öğrenci EK-1 formunu doldurur</b><span>25 madde anında kontrol edilir</span></li>
-    <li><b>Komisyon imzalı nüshayı inceler</b><span>Belge görüntüleyici ve kontrol listesi</span></li>
-    <li><b>Büro, aktarım, staj defteri</b><span>Onaydan stajın tamamlanmasına kadar</span></li>
-  </ol>
 {% endblock %}

@@ -55,7 +55,8 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
     index = sayfalar["index.html"]
     assert "Tanıtım sürümü · sentetik veri, işlemler kapalı" in index
     assert 'href="komisyon/komisyon-masa.html"' in index
-    assert index.count('href="ogrenci-') == 3 and "Dönem stajı" in index
+    assert index.count('class="durum"') == 3
+    assert any("Dönem stajı" in m for ad, m in sayfalar.items() if ad.startswith("ogrenci-1/"))
     for ad, metin in sayfalar.items():
         assert '="/' not in metin and "?v=" not in metin, ad
         assert "csrfmiddlewaretoken" not in metin, ad
@@ -71,6 +72,16 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
     assert '<button disabled name="islem" value="onayla"' in inceleme
     assert '<a class="yan-dugme" href="../index.html">' in inceleme
     assert "Statik tanıtım — sentetik veri, işlemler kapalı" in inceleme
+    assert 'title="Tanıtımda kapalı"' in form
+    assert 'src="../static/basvurular/tanitim.js"' in inceleme
+    # Görünüm değiştirici: her sayfada, bulunulan görünüm işaretli.
+    for ad, metin in sayfalar.items():
+        assert 'class="tanitim-gecis"' in metin and "#@" not in metin, ad
+    assert '<a href="komisyon-masa.html" aria-current="true">Komisyon' in inceleme
+    assert re.search(r'<a href="\.\./ogrenci-1/[\w-]+\.html">Öğrenci', inceleme)
+    assert '<a href="../index.html">Başa dön' in inceleme
+    # Dışa aktarılmayan sayfa başa dönmez, kapalı notu gösterir.
+    assert 'href="#" data-kapali title="Tanıtımda kapalı"' in inceleme
 
     # Öğrencinin EK-1A formu salt okunur: formdaki her denetim kapalı.
     ek1 = next(metin for ad, metin in sayfalar.items() if ad.endswith("-ek1.html"))
@@ -110,7 +121,7 @@ def test_formlari_kapat_ve_tc_maskesi() -> None:
         "<p>12345678901</p>"
     )
     assert metin == (
-        '<form onsubmit="return false" aria-disabled="true" method="post">'
+        '<form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="post">'
         '<input disabled name="tc_kimlik" value="100••••••46"><button disabled>Gönder</button>'
         '</form><a class="yan-dugme" href="/giris/">Çıkış yap</a>'
         "<p>12345678901</p>"  # sağlaması tutmayan sayı olduğu gibi kalır
