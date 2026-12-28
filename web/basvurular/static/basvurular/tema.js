@@ -21,8 +21,15 @@
     if (menu) {
       var yan = document.getElementById("yan-menu");
       menu.hidden = false;
-      menu.addEventListener("click", function () {
-        menu.setAttribute("aria-expanded", yan.classList.toggle("acik") ? "true" : "false");
+      var ac = function (acik) {
+        yan.classList.toggle("acik", acik);
+        menu.setAttribute("aria-expanded", acik ? "true" : "false");
+      };
+      menu.addEventListener("click", function () { ac(!yan.classList.contains("acik")); });
+      // Açık çekmece içeriği örtmesin: dışarı dokununca ya da Esc ile kapanır.
+      document.addEventListener("click", function (e) { if (!yan.contains(e.target)) ac(false); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && yan.classList.contains("acik")) { ac(false); menu.focus(); }
       });
     }
 

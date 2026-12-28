@@ -88,7 +88,7 @@ window.MasaSahne = function (canvas) {
     ctx.bezierCurveTo(x + 60 * s, y + 8 * s, x + 74 * s, y - 14 * s, x + 96 * s, y - 4 * s);
     ctx.stroke();
   }
-  // EK-1: inceleme ekranındaki kâğıtla aynı düzen. İmzalı nüshada yalnız süs karalaması çizilir.
+  // EK-1: formun temel alanlarıyla çizilen masa önizlemesi (inceleme ekranı gerçek PDF'i gösterir). İmzalı nüshada yalnız süs karalaması çizilir.
   function ek1Ciz(ctx, k, imzali) {
     var p = kalem(ctx), yazi = p.yazi, cizgi = p.cizgi;
     sayfaBasla(ctx, "#f3efe7");

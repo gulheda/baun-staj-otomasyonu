@@ -1,0 +1,33 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Staj otomasyonu · Statik tanıtım{% endblock %}
+{% block govde_sinifi %}giris-sayfasi{% endblock %}
+{% block icerik %}
+  <div class="giris">
+    <section class="giris-tanitim" aria-labelledby="giris-baslik">
+      <p class="marka-buyuk">Bilgisayar Mühendisliği · Staj Komisyonu</p>
+      <h1 id="giris-baslik">Statik tanıtım — sentetik veri, işlemler kapalı</h1>
+      <p class="ikincil">Bu sayfalar staj otomasyonunun tanıtım verisiyle alınmış bir anlık görüntüsüdür ({{ tarih }}). Öğrenciler, firmalar ve belgeler uydurmadır. Ekranlar gezilebilir; gönderme, onaylama ve yükleme düğmeleri bu sürümde çalışmaz.</p>
+      <ol class="giris-adimlar">
+        <li><span>Öğrenci EK-1 formunu doldurur</span><small>25 madde anında kontrol edilir</small></li>
+        <li><span>Komisyon imzalı nüshayı inceler</span><small>Belge görüntüleyici ve kontrol listesi</small></li>
+        <li><span>Büro, aktarım, staj defteri</span><small>Onaydan stajın tamamlanmasına kadar</small></li>
+      </ol>
+    </section>
+    <div class="giris-formlar">
+      <section class="panel">
+        <h2>Komisyon olarak gez</h2>
+        <p class="ikincil">Ana masa, başvuru listesi, her başvurunun inceleme ekranı, büro gönderimi ve aktarım.</p>
+        <a class="dugme dugme-birincil dugme-genis" href="{{ komisyon_adresi }}">Komisyon olarak gez</a>
+      </section>
+      <section class="panel panel-ikincil">
+        <h2>Öğrenci olarak gez</h2>
+        <p class="ikincil">Farklı aşamalardaki öğrencilerin masası, başvuru ayrıntısı ve form ekranı.</p>
+        <ul class="statik-ogrenciler">
+          {% for ogrenci in ogrenciler %}
+            <li><a href="{{ ogrenci.adres }}"><b>{{ ogrenci.ad }}</b><span>{{ ogrenci.tur }} · <span class="durum" data-durum="{{ ogrenci.durum_kodu }}">{{ ogrenci.durum }}</span></span></a></li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+{% endblock %}

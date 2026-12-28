@@ -41,7 +41,7 @@
     <div class="takvim-alt">
       <span class="takvim-anahtar"><i class="t-gecen-ornek"></i>Geçen günler</span>
       <span class="takvim-anahtar"><i class="t-kalan-ornek"></i>Kalan günler</span>
-      {% if takvim.fazla %}<a class="takvim-fazla" href="?durum=">+{{ takvim.fazla }} başvuru daha</a>{% endif %}
+      {% if takvim.fazla %}<a class="takvim-fazla" href="?durum={{ takvim.fazla_durum }}">+{{ takvim.fazla }} başvuru daha</a>{% endif %}
     </div>
   {% else %}
     <p class="takvim-bos">Stajda ya da onaylanmış, staj tarihi yazılmış başvuru yok. Tarihler girildikçe burada çizelge olarak görünür.</p>
