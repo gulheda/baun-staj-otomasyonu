@@ -56,4 +56,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-25 | GitHub Pages statik tanıtım + küçük eksikler | claude-opus | W-24 | ✅ |
 | W-26 | Üst menü + mor gece / mercan kimlik | claude-opus | W-25 | ✅ |
 | W-27 | Fuşya gece kimliği + 3B dosya (iki rol) | claude-opus | W-26 | ✅ |
+| W-28 | Tanıtım giriş sayfası yeniden tasarım | claude-sonnet | W-27 | 🔄 |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
