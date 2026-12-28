@@ -13,7 +13,8 @@
   var VERI = veriEl ? JSON.parse(veriEl.textContent) : null;
   var ADET = Math.max(0, Math.min(8, parseInt(canvas.dataset.kagit, 10) || 0));
 
-  // Kâğıtlar: bekleyen başvuru sayısı kadar (en çok 8). Üstteki, inceleme ekranındaki EK-1 kâğıdı;
+  // Kâğıtlar: bekleyen başvuru sayısı kadar (en çok 8). Üstteki, sıradaki başvurunun EK-1 alanlarıyla çizilir
+  // (inceleme ekranı W-24'ten beri öğrencinin yüklediği gerçek PDF'i gösterir; bu kâğıt yalnız masadaki önizlemedir);
   // üniversite adı, mühür, T.C. ve telefon yok; imza ve kaşe çizilmez (onlara hoca taranmış nüshadan bakar, K-22).
   var ustMat = ADET ? S.belgeMalzemesi(function (ctx) { S.ek1Ciz(ctx, VERI); }) : null;
   if (ustMat) { ustMat.emissive.set("#ffffff"); ustMat.emissiveMap = ustMat.map; ustMat.emissiveIntensity = 0; }
@@ -54,7 +55,7 @@
   // ---------- en üst kâğıdın kameraya uçuşu, ardından ayrıntı sayfası ----------
   function kameraPozu() {
     camera.updateMatrixWorld();
-    // Varış: inceleme ekranında kâğıdın durduğu yer (solda, yüksekliğin büyük kısmı).
+    // Varış: inceleme ekranında belge görüntüleyicisinin durduğu yer (solda, yüksekliğin büyük kısmı).
     var dar = S.W < 720, ry = dar ? 0.62 : 0.86, cxp = dar ? 0.5 : 0.3, cyp = 0.52;
     var tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom;
     var derinlik = S.PW / (2 * tanY * ry);
@@ -72,7 +73,7 @@
     ustKagit.position.y += Math.sin(Math.PI * k) * 0.9; // önce dosyadan kalkar
     ustKagit.quaternion.slerpQuaternions(ucus.a.quat, ucus.b.quat, k);
     S.kivir(ustKagit.geometry, 1 - k);
-    ustMat.emissiveIntensity = k; ustMat.color.setScalar(1 - k * 0.95); // varışta sahne ışığından bağımsız: sayfadaki kâğıt tonu
+    ustMat.emissiveIntensity = k; ustMat.color.setScalar(1 - k * 0.95); // varışta sahne ışığından bağımsız: görüntüleyicideki PDF sayfasının beyazı
   }
   function git(adres) {
     if (gidiliyor) return;

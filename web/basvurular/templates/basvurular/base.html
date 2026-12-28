@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Simge yok; tarayıcı kökten /favicon.ico istemesin (alt yoldaki statik sürümde 404 olur). #}
+  <link rel="icon" href="data:,">
   {% block bas_ek %}{% endblock %}
   <title>{% block baslik %}Staj Komisyonu{% endblock %}</title>
   <link rel="preload" href="{% static 'basvurular/fonts/SchibstedGrotesk-wght.woff2' %}" as="font" type="font/woff2" crossorigin>

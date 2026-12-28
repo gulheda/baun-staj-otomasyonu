@@ -1,4 +1,5 @@
 from calendar import monthrange
+from collections import Counter
 from datetime import date, timedelta
 
 from django.contrib.auth.decorators import login_required
@@ -278,6 +279,8 @@ def staj_takvimi(bugun: date) -> dict[str, object]:
         aylar.append({"ad": _AYLAR[ay.month - 1], "x": _yuzde((ay - bas).days / gun)})
         ay = date(ay.year + ay.month // 12, ay.month % 12 + 1, 1)
 
+    # "+n başvuru daha" çizelgeye sığmayanların en sık durumuyla süzülmüş listeyi açar.
+    fazla_durumlar = Counter(kayitlar[TAKVIM_SINIRI:].values_list("durum", flat=True))
     satirlar = []
     for sira, k in enumerate(secilen):
         ek1 = getattr(k, "ek1_formu", None)
@@ -299,6 +302,9 @@ def staj_takvimi(bugun: date) -> dict[str, object]:
         "satirlar": satirlar,
         "toplam": toplam,
         "fazla": toplam - len(secilen),
+        "fazla_durum": max(
+            _TAKVIM_DURUMLARI, key=lambda d: fazla_durumlar[d]
+        ) if fazla_durumlar else "",
         "aylar": aylar,
         "aralik": _aralik(bas, bitis),
         "yukseklik": 24 + len(satirlar) * 36 + 24,

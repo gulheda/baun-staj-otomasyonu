@@ -601,6 +601,11 @@ html:not(.js) .om-pencere:target { display: block; position: static; margin: 24p
 .giris-formlar { display: flex; flex-direction: column; gap: 12px; }
 .giris-formlar .panel { padding: 24px; }
 .giris-formlar .panel-ikincil { background: none; }
+.statik-ogrenciler li + li { border-top: 1px solid var(--line); }
+.statik-ogrenciler a { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; color: var(--t1); text-decoration: none; }
+.statik-ogrenciler a:hover b { text-decoration: underline; }
+.statik-ogrenciler b { font-weight: 500; }
+.statik-ogrenciler a > span { color: var(--t3); font-size: 13px; }
 
 /* ── Soru ── */
 .yanit p { margin: 0 0 8px; line-height: 22px; }
@@ -667,7 +672,8 @@ h1 .vt-ad { view-transition-name: ogrenci; }
   .menu-dugmesi:not([hidden]) { display: inline-flex; }
   .yan-gezinme { margin-top: 12px; }
   .js .yan-gezinme { display: none; }
-  .js .yan.acik .yan-gezinme { display: flex; }
+  /* Açık çekmece ekrandan uzun olmasın: kendi içinde kayar, alttaki "Çıkış yap" hep erişilir. */
+  .js .yan.acik .yan-gezinme { display: flex; max-height: calc(100svh - 64px); overflow-y: auto; overscroll-behavior: contain; }
   .yan-alt { margin-top: 16px; }
   .tanitim { padding: 8px 16px; flex-wrap: wrap; row-gap: 2px; }
   .ust { padding: 16px 16px 0; }

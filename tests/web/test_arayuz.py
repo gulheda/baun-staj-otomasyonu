@@ -272,14 +272,19 @@ def test_staj_takvimi_on_iki_sinir_ve_fazlasi(
     bugun = timezone.localdate()
     for gun in range(15):
         ilk = bugun + timedelta(days=gun)
-        _stajyer(ogrenci, Basvuru.Durum.STAJDA, ilk, ilk + timedelta(days=30))
+        # Sığmayan son üçün ikisi onaylı: "+3" bağlantısı onaylılar süzgeciyle açılır.
+        durum = Basvuru.Durum.ONAYLANDI if gun in (12, 14) else Basvuru.Durum.STAJDA
+        _stajyer(ogrenci, durum, ilk, ilk + timedelta(days=30))
     client.force_login(komisyon)
     yanit = client.get(reverse("komisyon"))
     takvim = yanit.context["takvim"]
     assert (len(takvim["satirlar"]), takvim["toplam"], takvim["fazla"]) == (12, 15, 3)
     sayfa = yanit.content.decode()
     assert sayfa.count('class="t-satir"') == 12
-    assert "+3 başvuru daha" in sayfa
+    assert '<a class="takvim-fazla" href="?durum=ONAYLANDI">+3 başvuru daha</a>' in sayfa
+    # Bağlantının açtığı liste, çizelgeye sığmayan onaylı başvuruları gösterir.
+    liste = client.get(reverse("komisyon"), {"durum": "ONAYLANDI"}).context["basvurular"]
+    assert len(liste) == 2
 
 
 @pytest.mark.django_db
