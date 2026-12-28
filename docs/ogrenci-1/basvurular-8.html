@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="tr" data-tema="koyu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <link rel="icon" href="data:,">
+  
+  <title>Başvuru 8 (Dönem stajı)</title>
+  <link rel="preload" href="../static/basvurular/fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../static/basvurular/site.css">
+  <script src="../static/basvurular/tema.js"></script>
+  <script src="../static/basvurular/hareket.js"></script>
+</head>
+<body class="">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 5l1.4 1.4M17.6 17.6 19 19M3 12h2M19 12h2M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9v10h14V9M10 19v-5h4v5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+    <symbol id="i-uyari" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
+  </svg>
+  <a class="atla" href="#icerik">İçeriğe geç</a>
+  <div class="kabuk">
+    
+      <aside class="yan" id="yan-menu" aria-label="Kenar çubuğu">
+        <div class="yan-ust">
+          <a class="marka" href="basvurularim.html">
+            <b>Staj Başvurum</b>
+            <span>Bilgisayar Mühendisliği</span>
+          </a>
+          <button type="button" class="menu-dugmesi" aria-controls="yan-gezinme" aria-expanded="false" hidden>
+            <svg class="i"><use href="#i-menu"/></svg><span>Menü</span>
+          </button>
+        </div>
+        <nav class="yan-gezinme" id="yan-gezinme" aria-label="Ana gezinme">
+          <ul>
+            
+              <li><a href="basvurularim.html"><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
+              <li><a href="../index.html"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
+            
+          </ul>
+          <ul class="yan-ikincil">
+            <li><a href="../index.html">Soru sor</a></li>
+            <li><a href="aydinlatma.html">Aydınlatma metni</a></li>
+          </ul>
+          <div class="yan-alt">
+            <div class="kim">
+              <span class="kim-harf" aria-hidden="true">TÖ</span>
+              <span class="kim-metin">
+                <span class="kim-ad">Toprak Örnek</span>
+                <span class="kim-rol">Öğrenci</span>
+              </span>
+            </div>
+            <button type="button" class="yan-dugme" data-tema-dugmesi hidden>
+              <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
+            </button>
+            <a class="yan-dugme" href="../index.html"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</a>
+          </div>
+        </nav>
+      </aside>
+    
+    <div class="sayfa-govde">
+      <p role="note" class="tanitim"><strong>TANITIM MODU</strong> <span>Statik tanıtım — sentetik veri, işlemler kapalı. <a href="../index.html">Başa dön</a></span></p>
+
+      <header class="ust">
+        <div class="ust-sol"><a class="geri" href="basvurularim.html">Başvuru listesi</a></div>
+        
+      </header>
+      <main id="icerik" class="om-sayfa">
+        
+        
+  
+
+<section class="masa om om-sorun" aria-labelledby="om-baslik">
+  <div class="om-sahne" aria-hidden="true">
+    <div class="masa-statik"></div>
+    <canvas class="masa-sahne" id="om-sahne" hidden></canvas>
+  </div>
+  <div class="om-metin">
+    <p class="om-durum"><b>Adım 2 / 7</b><span>Komisyon düzeltme istedi</span></p>
+    <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
+    <h1 id="om-baslik" tabindex="-1">Komisyon bir düzeltme istedi</h1>
+    
+    
+    
+      <div class="om-not">
+        <p class="om-not-kim">Komisyonun notu · 28 Aralık 2026</p>
+        <p>Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin.</p>
+
+<p>Uygun bulunmayan kontroller:<br>• 19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan ıslak isim kaşesi), ıslak, yapıştırılmamış</p>
+      </div>
+    
+    
+
+    
+      <div class="om-eylem">
+        
+          <form onsubmit="return false" aria-disabled="true" method="post" enctype="multipart/form-data" class="om-yukle" data-yukle data-uzanti=".pdf" data-tur-adi="PDF" data-sinir-mb="10" data-belge="İmzalı EK-1A PDF" data-basari="İmzalı EK-1A&#x27;n alındı.">
+            
+            <input disabled type="hidden" name="tur" value="EK1_IMZALI">
+            <div class="om-hata" role="alert" hidden><svg class="i"><use href="#i-uyari"/></svg><span></span></div>
+            <button disabled type="button" class="om-dugme om-sec"><svg class="i"><use href="#i-out"/></svg>Yeni imzalı nüshayı yükle</button>
+            <label class="om-girdi-etiket" for="om-dosya">İmzalı EK-1A PDF dosyası (PDF)</label>
+            <input disabled type="file" id="om-dosya" class="om-dosya" name="dosya" accept=".pdf,application/pdf" required>
+            <div class="om-secilen" hidden>
+              <svg class="i"><use href="#i-file"/></svg>
+              <p><b class="om-dosya-adi"></b><span class="om-dosya-boyu"></span></p>
+              <button disabled type="button" class="om-ikincil om-degistir">Değiştir</button>
+            </div>
+            <div class="om-gonder-satiri">
+              <button disabled type="submit" class="om-dugme om-gonder-dugmesi"><span>Gönder</span><svg class="i"><use href="#i-arrow"/></svg></button>
+              <button disabled type="button" class="om-ikincil om-vazgec">Vazgeç</button>
+            </div>
+            <div class="om-cubuk" hidden><i></i></div>
+            <p class="om-ipucu">Yalnız PDF · en çok 10 MB. Formu değiştirirsen EK-1A yeniden hazırlanır: yeni EK-1A&#x27;yı indir, yazdır, imzalat, tara ve yükle.</p>
+          </form>
+        
+        <p class="om-ikinci"><a href="../dosyalar/belgeler-13-indir.pdf">EK-1A&#x27;yı indir</a></p><p class="om-ikinci"><a href="basvurular-8-ek1.html">Formdaki bilgileri düzelt</a></p>
+      </div>
+    
+
+    <div class="om-ilerleme">
+      <div class="om-seritler" role="img" aria-label="7 adımın 2. adımındasın, 1 adım tamamlandı"><i class="bitti"></i><i class="simdi"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i></div>
+      <a class="om-tum" href="#om-adimlar" data-pencere="om-adimlar" aria-haspopup="dialog">Tüm adımlar</a>
+    </div>
+  </div>
+</section>
+<div class="om-adimlar-yeri">
+  <dialog id="om-adimlar" class="om-pencere" aria-labelledby="om-adimlar-baslik">
+    <div class="om-pencere-ust">
+      <h2 id="om-adimlar-baslik">Stajın adım adım</h2>
+      <button type="button" class="om-kapat" aria-label="Kapat" data-kapat><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <ol class="yol yol-sorun" aria-label="Başvuru adımları, 7 adımdan 1 tamam">
+  
+    <li class="yol-adim bitti">
+      <span class="yol-isaret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>
+      <span class="yol-ad"><span class="gizli-metin">Tamamlandı: </span>EK-1A gönderildi</span>
+      <span class="yol-alt">Tamamlandı · 28 Aralık 2026</span>
+      
+    </li>
+  
+    <li class="yol-adim simdi" aria-current="step">
+      <span class="yol-isaret" aria-hidden="true">2</span>
+      <span class="yol-ad"><span class="gizli-metin">Şu anki adım: </span>Komisyon incelemesi <span class="yol-etiket" aria-hidden="true">Şimdi</span></span>
+      <span class="yol-simdi">Düzeltme notunu oku, EK-1A&#x27;yı düzeltip yeniden gönder.</span>
+      
+    </li>
+  
+    <li class="yol-adim sirada">
+      <span class="yol-isaret" aria-hidden="true">3</span>
+      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Komisyon onayı</span>
+      <span class="yol-alt">Komisyon başvurunu onaylar.</span>
+    </li>
+  
+    <li class="yol-adim sirada">
+      <span class="yol-isaret" aria-hidden="true">4</span>
+      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Büroya gönderim</span>
+      <span class="yol-alt">Komisyon başvurunu staj bürosuna gönderir.</span>
+    </li>
+  
+    <li class="yol-adim sirada">
+      <span class="yol-isaret" aria-hidden="true">5</span>
+      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Stajda</span>
+      <span class="yol-alt">İşyerinden aldığın kabul belgesini yüklersin; stajın başlangıç tarihinde başlar.</span>
+    </li>
+  
+    <li class="yol-adim sirada">
+      <span class="yol-isaret" aria-hidden="true">6</span>
+      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Defter</span>
+      <span class="yol-alt">Staj bitince defterini PDF olarak yüklersin, komisyon okur.</span>
+    </li>
+  
+    <li class="yol-adim sirada">
+      <span class="yol-isaret" aria-hidden="true">7</span>
+      <span class="yol-ad"><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
+      <span class="yol-alt">Defter onaylanıp sicil fişi gelince stajın tamamlanır.</span>
+    </li>
+  
+</ol>
+
+  </dialog>
+</div>
+<script id="om-veri" type="application/json">{"kagitlar": ["ek1", "imzali"], "hayalet": "\u0130mzal\u0131 EK-1A", "yapiskan": true, "yeni": "imzali", "ek1": {"ad": "Toprak \u00d6rnek", "no": "202313709907", "tur": "D\u00f6nem staj\u0131", "firma": "\u00d6rnek Yaz\u0131l\u0131m", "alan": "Yaz\u0131l\u0131m geli\u015ftirme", "yetkili": "Ay\u015fe Y\u0131lmaz \u00b7 Proje Sorumlusu", "bas": "01.02.2027", "bit": "22.03.2027", "gun": "20", "cumartesi": "H", "ek": "EK-1A", "gunler": "Pzt \u00b7 \u00c7ar \u00b7 Cum"}, "etiket": {"no": "2026/0008", "ad": "Toprak \u00d6rnek"}}</script>
+
+<div class="icerik om-ayrinti">
+  
+  <div class="sayfa-baslik">
+    <div>
+      <span class="evrak-no">2026/0008</span>
+      <h2 class="om-ayrinti-baslik">Dosyanın içi · Başvuru 8 (Dönem stajı)</h2>
+    </div>
+  </div>
+
+  <section class="kart ilerleme" aria-label="Başvuru bilgileri">
+    
+    <dl class="ozet ozet-ogrenci">
+      <div class="ozet-oge ozet-durum">
+        <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="DUZELTME_BEKLIYOR">Düzeltme bekliyor</span></dd>
+      </div>
+      <div class="ozet-oge">
+        <dt>Staj başlangıç tarihi</dt><dd class="ozet-deger sayi">01.02.2027</dd>
+      </div>
+      <div class="ozet-oge">
+        <dt>Staj bitiş tarihi</dt><dd class="ozet-deger sayi">22.03.2027</dd>
+      </div>
+      <div class="ozet-oge">
+        <dt>Firma adı</dt><dd class="ozet-deger">Örnek Yazılım</dd>
+      </div>
+      
+        <div class="ozet-oge">
+          <dt>Aydınlatma metninin okunma zamanı</dt>
+          <dd class="ozet-deger sayi">28.12.2026 09:37</dd>
+        </div>
+      
+    </dl>
+  </section>
+
+  
+  
+
+  <div class="iki-kolon">
+    <div class="kolon">
+      
+        <section class="panel">
+          <h2>Diğer işlemler</h2>
+          <p class="baglanti-satiri">
+            <a class="dugme" href="basvurular-8-ek1.html">EK-1A formunu aç</a>
+            <a class="dugme" href="../index.html">Staj türünü düzenle</a>
+          </p>
+        </section>
+      
+
+      
+        <section class="panel">
+          <h2>Hoca kararları</h2>
+          <p class="ikincil">
+  Örnek Komisyon
+  · 28.12.2026 09:37
+</p>
+<dl class="karar-listesi">
+  
+    <dt>19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan ıslak isim kaşesi), ıslak, yapıştırılmamış</dt><dd>Uygun değil</dd>
+  
+    <dt>20. Yetkili imzası var, ıslak ve yapıştırılmamış</dt><dd>Uygun</dd>
+  
+    <dt>21. Onay tarihi doğru ve zamanında</dt><dd>Uygun</dd>
+  
+    <dt>22. Öğrenci imzası var, ıslak ve yapıştırılmamış</dt><dd>Uygun</dd>
+  
+    <dt>İmzalı nüsha sistemin ürettiği formla aynı (bilgiler değiştirilmemiş)</dt><dd>Uygun</dd>
+  
+    <dt>İşaretli staj günleri öğrencinin ders/sınav günleriyle çakışmıyor</dt><dd>Uygun</dd>
+  
+</dl>
+
+
+  <p><strong>Düzeltme notu</strong></p>
+  <p>Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin.</p>
+
+<p>Uygun bulunmayan kontroller:<br>• 19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan ıslak isim kaşesi), ıslak, yapıştırılmamış</p>
+
+
+        </section>
+      
+      
+
+
+      
+        <section class="panel" id="belge-yukle">
+          <h2>Başka belge yükle</h2>
+          <form onsubmit="return false" aria-disabled="true" method="post" enctype="multipart/form-data" class="form">
+            
+            
+
+
+  <div class="alan zorunlu">
+  
+    <label for="id_tur">Belge türü:</label><select disabled name="tur" id="id_tur">
+  <option value="EK1_IMZALI">İmzalı EK-1 PDF</option>
+
+  <option value="EK2_PDF">EK-2 PDF</option>
+
+</select>
+  
+  
+  
+  
+</div>
+
+
+  <div class="alan zorunlu">
+  
+    <label for="id_dosya">Dosya:</label><input disabled type="file" name="dosya" required id="id_dosya">
+  
+  
+  
+  
+</div>
+
+
+
+            
+              <p class="ipucu">İmzalı EK-1A PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
+            
+            <div class="eylemler"><button disabled type="submit" class="dugme">Belge yükle</button></div>
+          </form>
+        </section>
+      
+
+      
+        <section class="panel">
+          <h2>Başvuruyu gönder</h2>
+          <p><a href="aydinlatma.html" target="_blank" rel="noopener">Aydınlatma metni</a></p>
+          <form onsubmit="return false" aria-disabled="true" method="post" class="form">
+            
+            
+
+
+  <div class="alan zorunlu alan-kutu">
+  
+    <input disabled type="checkbox" name="aydinlatma_okundu" required id="id_aydinlatma_okundu"><label for="id_aydinlatma_okundu">Aydınlatma metnini okudum:</label>
+  
+  
+  
+  
+</div>
+
+
+
+            <div class="eylemler"><button disabled type="submit" class="dugme dugme-birincil">Gönder</button></div>
+          </form>
+        </section>
+      
+    </div>
+
+    <div class="kolon">
+      <section class="panel">
+        <h2>Belgeler</h2>
+        <ul class="belge-listesi">
+          
+            <li>
+              <span class="belge-ad"><span class="belge-tur">İmzalı EK-1 PDF</span> · ek1_imzali.pdf</span>
+              <span class="belge-eylem">
+                
+                <a href="../dosyalar/belgeler-14-indir.pdf">İndir</a>
+                
+                  <a href="../dosyalar/belgeler-14-indir.pdf">Görüntüle</a>
+                
+              </span>
+            </li>
+          
+            <li>
+              <span class="belge-ad"><span class="belge-tur">Oluşturulan EK-1</span> · EK-1A.pdf</span>
+              <span class="belge-eylem">
+                
+                <a href="../dosyalar/belgeler-13-indir.pdf">İndir</a>
+                
+                  <a href="../dosyalar/belgeler-13-indir.pdf">Görüntüle</a>
+                
+              </span>
+            </li>
+          
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  
+  
+    <section class="bolum">
+      <h2>EK-1A denetim sonucu</h2>
+      <div class="tablo-cerceve">
+        <table class="tablo tablo-kart">
+          <thead>
+            <tr>
+              <th scope="col">Madde</th>
+              <th scope="col">Sonuç</th>
+              <th scope="col">Gerekçe</th>
+              
+            </tr>
+          </thead>
+          <tbody>
+            
+              <tr>
+                <th scope="row">0. Belge EK-1 yaz stajı formu mu?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Sistem tarafından sağlandı</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">1. Öğrenci numarası doğru biçimde girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Öğrenci numarası 12 haneli, kodu 13709 ve giriş yılı 2023.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">2. Ad ve soyad yalnızca harflerden mi oluşuyor?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Ad soyad en az iki sözcük içeriyor ve yazım koşullarına uyuyor.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">3. TC kimlik numarası geçerli mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">T.C. kimlik numarasının iki doğrulama hanesi de geçerli.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">4. Öğrencinin e-posta adresi ve telefonu girilmiş mi, biçimleri doğru mu?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">E-posta ve cep telefonu beklenen biçime uyuyor.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">5. Firma adı girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;Örnek Yazılım&#x27;. Firma adı alanı doldurulmuş. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">6. Faaliyet alanı girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;Yazılım geliştirme&#x27;. Faaliyet alanı alanı doldurulmuş. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">7. Firma telefon numarası girilmiş mi, uygun bir numara mı?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;0216 ••• •• 06&#x27;. &#x27;0216 ••• •• 06&#x27; telefon biçimine uyuyor. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">8. Firma e-posta adresi girilmiş mi, uygun biçimde mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;firma@example.test&#x27;. Adres e-posta biçimine uyuyor. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">9. Firma çalışan sayısı girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Sistem tarafından sağlandı</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">10. Mühendis sayısı ve alanları girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Sistem tarafından sağlandı</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">11. Yurt dışı stajı bilgisi doğru biçimde girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Yurt dışı stajı bilgisi Hayır olarak yazılmış.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">12. Staj başlama ve bitiş tarihleri doğru girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Başlangıç 01.02.2027, bitiş 22.03.2027. Tarihler geçerli ve sıralı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">13. Cumartesi çalışma bilgisi doğru biçimde girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Cumartesi çalışma bilgisi Hayır olarak yazılmış.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">14. Ücret bilgisi doğru biçimde girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Ücret bilgisi Hayır olarak yazılmış.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">15. Yetkilinin adı soyadı girilmiş mi, yalnızca harflerden mi oluşuyor?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Ad soyad en az iki sözcük içeriyor ve yazım koşullarına uyuyor.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">16. Yetkilinin görev unvanı girilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;Proje Sorumlusu&#x27;. Görev unvanı alanı doldurulmuş. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">17. Yetkilinin e-posta adresi girilmiş mi, doğru biçimde mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;yetkili@example.test&#x27;. Adres e-posta biçimine uyuyor. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">18. Yetkilinin telefon numarası girilmiş mi, doğru biçimde mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Alan değeri &#x27;0532 ••• •• 11&#x27;. Yazılan her numara telefon biçimine uyuyor. Kaşe istisnası uygulanmadı.</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">19. Kaşe var mı, ıslak mı, resim olarak yapıştırılmamış mı?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="BELIRSIZ">
+                  Komisyon inceleyecek
+                  
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Komisyon üyesi imzalı nüshada kontrol edecek</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">20. Yetkilinin imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="BELIRSIZ">
+                  Komisyon inceleyecek
+                  
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Komisyon üyesi imzalı nüshada kontrol edecek</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">21. Onay tarihi doğru mu, belge zamanında teslim edilmiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="BELIRSIZ">
+                  Komisyon inceleyecek
+                  
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Komisyon üyesi imzalı nüshada kontrol edecek</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">22. Öğrenci imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="BELIRSIZ">
+                  Komisyon inceleyecek
+                  
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Komisyon üyesi imzalı nüshada kontrol edecek</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">25. Form başlık kutusundaki bilgiler değiştirilmemiş mi?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Sistem tarafından sağlandı</td>
+                
+              </tr>
+            
+              <tr>
+                <th scope="row">26. Staj tarihleri staj yapmaya uygun mu?</th>
+                <td data-etiket="Sonuç">
+                  <span class="karar" data-karar="DOGRU">
+                  Kuralı karşılıyor
+                  </span>
+                </td>
+                <td data-etiket="Gerekçe" class="gerekce">Formda “20 gün” yazıyor. 01.02.2027–22.03.2027 arası seçili günlerde (Pazartesi, Çarşamba, Cuma) 20 staj günü. Cumartesi sayılırsa 20, sayılmazsa 20 staj günü. Sayılmayan günler 08.03 Ramazan Bayramı (saat 13.00&#x27;ten) (yarım gün), 10.03 Ramazan Bayramı. Tarihler 14.09.2026–18.06.2027 dönem stajı penceresinde.</td>
+                
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+    </section>
+  
+  </div>
+
+      </main>
+    </div>
+  </div>
+  
+  
+    <script src="../static/basvurular/vendor/three-r170.iife.min.js" defer></script>
+    <script src="../static/basvurular/masa_sahne.js" defer></script>
+    <script src="../static/basvurular/ogrenci_masa.js" defer></script>
+  
+
+</body>
+</html>

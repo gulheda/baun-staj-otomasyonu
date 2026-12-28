@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="tr" data-tema="koyu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <link rel="icon" href="data:,">
+  
+  <title>Komisyon başvuruları</title>
+  <link rel="preload" href="../static/basvurular/fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../static/basvurular/site.css">
+  <script src="../static/basvurular/tema.js"></script>
+  <script src="../static/basvurular/hareket.js"></script>
+</head>
+<body class="">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 5l1.4 1.4M17.6 17.6 19 19M3 12h2M19 12h2M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9v10h14V9M10 19v-5h4v5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+    <symbol id="i-uyari" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
+  </svg>
+  <a class="atla" href="#icerik">İçeriğe geç</a>
+  <div class="kabuk">
+    
+      <aside class="yan" id="yan-menu" aria-label="Kenar çubuğu">
+        <div class="yan-ust">
+          <a class="marka" href="komisyon-masa.html">
+            <b>Staj Komisyonu</b>
+            <span>Bilgisayar Mühendisliği</span>
+          </a>
+          <button type="button" class="menu-dugmesi" aria-controls="yan-gezinme" aria-expanded="false" hidden>
+            <svg class="i"><use href="#i-menu"/></svg><span>Menü</span>
+          </button>
+        </div>
+        <nav class="yan-gezinme" id="yan-gezinme" aria-label="Ana gezinme">
+          <ul>
+            
+              
+                <li><a href="komisyon-masa.html"><svg class="i"><use href="#i-desk"/></svg>Ana masa</a></li>
+              
+              <li><a href="komisyon.html" aria-current="page"><svg class="i"><use href="#i-file"/></svg>Başvurular</a></li>
+              
+                <li><a href="komisyon-buro.html"><svg class="i"><use href="#i-sheet"/></svg>Büro gönderimi</a></li>
+                <li><a href="komisyon-aktar.html"><svg class="i"><use href="#i-out"/></svg>Aktarım</a></li>
+                <li><a href="../index.html"><svg class="i"><use href="#i-bell"/></svg>Bildirim tercihi</a></li>
+              
+            
+          </ul>
+          <ul class="yan-ikincil">
+            <li><a href="../index.html">Soru sor</a></li>
+            <li><a href="aydinlatma.html">Aydınlatma metni</a></li>
+          </ul>
+          <div class="yan-alt">
+            <div class="kim">
+              <span class="kim-harf" aria-hidden="true">ÖK</span>
+              <span class="kim-metin">
+                <span class="kim-ad">Örnek Komisyon</span>
+                <span class="kim-rol">Komisyon</span>
+              </span>
+            </div>
+            <button type="button" class="yan-dugme" data-tema-dugmesi hidden>
+              <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
+            </button>
+            <a class="yan-dugme" href="../index.html"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</a>
+          </div>
+        </nav>
+      </aside>
+    
+    <div class="sayfa-govde">
+      <p role="note" class="tanitim"><strong>TANITIM MODU</strong> <span>Statik tanıtım — sentetik veri, işlemler kapalı. <a href="../index.html">Başa dön</a></span></p>
+
+      <header class="ust">
+        <div class="ust-sol"></div>
+        
+      </header>
+      <main id="icerik" class="icerik icerik-genis">
+        
+        
+  <div class="sayfa-baslik">
+    <div>
+      <h1>Komisyon başvuruları</h1>
+      <p class="baslik-alt">28 Aralık 2026 Pazartesi</p>
+    </div>
+    
+      <p class="baglanti-satiri">
+        <a class="dugme" href="komisyon-buro.html"><svg class="i"><use href="#i-sheet"/></svg>Staj bürosuna gönderim</a>
+        <a class="dugme" href="komisyon-aktar.html"><svg class="i"><use href="#i-out"/></svg>Tamamlanan stajları aktar</a>
+      </p>
+    
+  </div>
+
+  <nav class="ozet-serit kart" aria-label="Duruma göre süz">
+    
+      <a class="ozet-oge" href="komisyon-durum-INCELEMEDE.html">
+        <span class="ozet-etiket"><i class="nokta" data-durum="INCELEMEDE"></i>İncelemede</span>
+        <span class="ozet-sayi" data-say>6</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="30.0%" height="2" rx="1"/></svg>
+      </a>
+    
+      <a class="ozet-oge" href="komisyon-durum-DUZELTME_BEKLIYOR.html">
+        <span class="ozet-etiket"><i class="nokta" data-durum="DUZELTME_BEKLIYOR"></i>Düzeltme bekliyor</span>
+        <span class="ozet-sayi" data-say>2</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="10.0%" height="2" rx="1"/></svg>
+      </a>
+    
+      <a class="ozet-oge" href="komisyon-durum-ONAYLANDI.html">
+        <span class="ozet-etiket"><i class="nokta" data-durum="ONAYLANDI"></i>Onaylandı</span>
+        <span class="ozet-sayi" data-say>2</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="10.0%" height="2" rx="1"/></svg>
+      </a>
+    
+      <a class="ozet-oge" href="komisyon-durum-STAJDA.html">
+        <span class="ozet-etiket"><i class="nokta" data-durum="STAJDA"></i>Stajda</span>
+        <span class="ozet-sayi" data-say>5</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="25.0%" height="2" rx="1"/></svg>
+      </a>
+    
+      <a class="ozet-oge" href="komisyon-durum-DEFTER_YUKLENDI.html" aria-current="true">
+        <span class="ozet-etiket"><i class="nokta" data-durum="DEFTER_YUKLENDI"></i>Defter yüklendi</span>
+        <span class="ozet-sayi" data-say>2</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="10.0%" height="2" rx="1"/></svg>
+      </a>
+    
+      <a class="ozet-oge" href="komisyon-durum-TAMAMLANDI.html">
+        <span class="ozet-etiket"><i class="nokta" data-durum="TAMAMLANDI"></i>Tamamlandı</span>
+        <span class="ozet-sayi" data-say>3</span>
+        <svg class="ozet-pay" aria-hidden="true"><rect class="ozet-pay-zemin" width="100%" height="2" rx="1"/><rect class="ozet-pay-dolu" width="15.0%" height="2" rx="1"/></svg>
+      </a>
+    
+  </nav>
+
+  <section class="kart takvim" aria-labelledby="takvim-baslik">
+  <div class="kart-baslik">
+    <h2 id="takvim-baslik">Staj takvimi</h2>
+    <span class="ikincil">Aralık 2026 – Ocak 2027 · 5 başvuru</span>
+  </div>
+  
+    <div class="takvim-govde">
+      <ol class="takvim-adlar">
+        
+          <li><a href="komisyon-basvuru-13.html"><b>Derya Deneme</b><span class="alt-mono">2026/0013</span><span class="gizli-metin">, Varsayım Robotik, 18.12.2026 – 14.01.2027</span></a></li>
+        
+          <li><a href="komisyon-basvuru-14.html"><b>Evren Deneme</b><span class="alt-mono">2026/0014</span><span class="gizli-metin">, Örnek Yazılım, 18.12.2026 – 14.01.2027</span></a></li>
+        
+          <li><a href="komisyon-basvuru-15.html"><b>Toprak Deneme</b><span class="alt-mono">2026/0015</span><span class="gizli-metin">, Deneme Veri, 18.12.2026 – 14.01.2027</span></a></li>
+        
+          <li><a href="komisyon-basvuru-16.html"><b>Ada Kurgu</b><span class="alt-mono">2026/0016</span><span class="gizli-metin">, Kurgu Teknoloji, 18.12.2026 – 14.01.2027</span></a></li>
+        
+          <li><a href="komisyon-basvuru-17.html"><b>Deniz Kurgu</b><span class="alt-mono">2026/0017</span><span class="gizli-metin">, Sınama Bilişim, 18.12.2026 – 14.01.2027</span></a></li>
+        
+      </ol>
+      <svg class="takvim-cizim" width="100%" height="228" aria-hidden="true" focusable="false">
+        
+          <line class="t-izgara" x1="0.000%" x2="0.000%" y1="24" y2="204"/>
+          <text class="t-ay" x="0.000%" dx="8" y="222">Aralık</text>
+        
+          <line class="t-izgara" x1="50.000%" x2="50.000%" y1="24" y2="204"/>
+          <text class="t-ay" x="50.000%" dx="8" y="222">Ocak</text>
+        
+        
+          <g class="t-satir">
+            <a href="komisyon-basvuru-13.html" tabindex="-1">
+              <title>Derya Deneme · Varsayım Robotik · 18.12.2026 – 14.01.2027</title>
+              <svg class="t-cubuk" x="27.419%" y="32" width="45.161%" height="20">
+                <clipPath id="t-kirp-1"><rect width="100%" height="20" rx="4"/></clipPath>
+                <g class="t-dolgu" clip-path="url(#t-kirp-1)">
+                  <rect class="t-kalan" width="100%" height="20"/>
+                  <rect class="t-gecen" width="35.714%" height="20"/>
+                </g>
+                <text class="t-firma" x="8" y="14">Varsayım Robotik</text>
+              </svg>
+            </a>
+          </g>
+        
+          <g class="t-satir">
+            <a href="komisyon-basvuru-14.html" tabindex="-1">
+              <title>Evren Deneme · Örnek Yazılım · 18.12.2026 – 14.01.2027</title>
+              <svg class="t-cubuk" x="27.419%" y="68" width="45.161%" height="20">
+                <clipPath id="t-kirp-2"><rect width="100%" height="20" rx="4"/></clipPath>
+                <g class="t-dolgu" clip-path="url(#t-kirp-2)">
+                  <rect class="t-kalan" width="100%" height="20"/>
+                  <rect class="t-gecen" width="35.714%" height="20"/>
+                </g>
+                <text class="t-firma" x="8" y="14">Örnek Yazılım</text>
+              </svg>
+            </a>
+          </g>
+        
+          <g class="t-satir">
+            <a href="komisyon-basvuru-15.html" tabindex="-1">
+              <title>Toprak Deneme · Deneme Veri · 18.12.2026 – 14.01.2027</title>
+              <svg class="t-cubuk" x="27.419%" y="104" width="45.161%" height="20">
+                <clipPath id="t-kirp-3"><rect width="100%" height="20" rx="4"/></clipPath>
+                <g class="t-dolgu" clip-path="url(#t-kirp-3)">
+                  <rect class="t-kalan" width="100%" height="20"/>
+                  <rect class="t-gecen" width="35.714%" height="20"/>
+                </g>
+                <text class="t-firma" x="8" y="14">Deneme Veri</text>
+              </svg>
+            </a>
+          </g>
+        
+          <g class="t-satir">
+            <a href="komisyon-basvuru-16.html" tabindex="-1">
+              <title>Ada Kurgu · Kurgu Teknoloji · 18.12.2026 – 14.01.2027</title>
+              <svg class="t-cubuk" x="27.419%" y="140" width="45.161%" height="20">
+                <clipPath id="t-kirp-4"><rect width="100%" height="20" rx="4"/></clipPath>
+                <g class="t-dolgu" clip-path="url(#t-kirp-4)">
+                  <rect class="t-kalan" width="100%" height="20"/>
+                  <rect class="t-gecen" width="35.714%" height="20"/>
+                </g>
+                <text class="t-firma" x="8" y="14">Kurgu Teknoloji</text>
+              </svg>
+            </a>
+          </g>
+        
+          <g class="t-satir">
+            <a href="komisyon-basvuru-17.html" tabindex="-1">
+              <title>Deniz Kurgu · Sınama Bilişim · 18.12.2026 – 14.01.2027</title>
+              <svg class="t-cubuk" x="27.419%" y="176" width="45.161%" height="20">
+                <clipPath id="t-kirp-5"><rect width="100%" height="20" rx="4"/></clipPath>
+                <g class="t-dolgu" clip-path="url(#t-kirp-5)">
+                  <rect class="t-kalan" width="100%" height="20"/>
+                  <rect class="t-gecen" width="35.714%" height="20"/>
+                </g>
+                <text class="t-firma" x="8" y="14">Sınama Bilişim</text>
+              </svg>
+            </a>
+          </g>
+        
+        
+          <g class="t-bugun">
+            <line x1="44.355%" x2="44.355%" y1="20" y2="204"/>
+            <text x="44.355%" y="14" dx="6">Bugün · 28 Ara</text>
+          </g>
+        
+      </svg>
+    </div>
+    <div class="takvim-alt">
+      <span class="takvim-anahtar"><i class="t-gecen-ornek"></i>Geçen günler</span>
+      <span class="takvim-anahtar"><i class="t-kalan-ornek"></i>Kalan günler</span>
+      
+    </div>
+  
+</section>
+
+
+  <section class="kart tablo-karti">
+    <div class="kart-baslik">
+      <h2>Tüm başvurular</h2>
+      <span class="ikincil">2 gösteriliyor</span>
+    </div>
+    <form onsubmit="return false" aria-disabled="true" method="get" class="suzgec">
+      
+        <div class="alan suzgec-durum"><label for="id_durum">Durum:</label><select disabled name="durum" id="id_durum">
+  <option value="">Tümü</option>
+
+  <option value="TASLAK">Taslak</option>
+
+  <option value="ON_KONTROLDE">Ön kontrolde</option>
+
+  <option value="DUZELTME_BEKLIYOR">Düzeltme bekliyor</option>
+
+  <option value="INCELEMEDE">İncelemede</option>
+
+  <option value="ONAYLANDI">Onaylandı</option>
+
+  <option value="BUROYA_GONDERILDI">Büroya gönderildi</option>
+
+  <option value="KABUL_BELGESI_YUKLENDI">Kabul belgesi yüklendi</option>
+
+  <option value="STAJDA">Stajda</option>
+
+  <option value="DEFTER_YUKLENDI" selected>Defter yüklendi</option>
+
+  <option value="DEFTER_DUZELTME">Defter düzeltme bekliyor</option>
+
+  <option value="SICIL_YUKLENDI">Defter onaylandı, sicil fişi bekleniyor</option>
+
+  <option value="TAMAMLANDI">Tamamlandı</option>
+
+  <option value="AKTARILDI">Aktarıldı</option>
+
+</select></div>
+      
+        <div class="alan suzgec-arama"><label for="id_arama">Öğrenci adı veya numarası:</label><input disabled type="text" name="arama" id="id_arama"></div>
+      
+        <div class="alan suzgec-staj_turu"><label for="id_staj_turu">Staj türü:</label><select disabled name="staj_turu" id="id_staj_turu">
+  <option value="" selected>Tümü</option>
+
+  <option value="ZORUNLU_1">Yaz stajı 1</option>
+
+  <option value="ZORUNLU_2">Yaz stajı 2</option>
+
+  <option value="DONEM">Dönem stajı</option>
+
+</select></div>
+      
+        <div class="alan suzgec-gonderim_tarihi"><label for="id_gonderim_tarihi">Gönderim tarihi:</label><input disabled type="date" name="gonderim_tarihi" id="id_gonderim_tarihi"></div>
+      
+        <div class="alan suzgec-siralama"><label for="id_siralama">Sıralama:</label><select disabled name="siralama" id="id_siralama">
+  <option value="yeni">En yeni gönderim</option>
+
+  <option value="eski">En eski gönderim</option>
+
+</select></div>
+      
+      <button disabled type="submit" class="dugme">Süz</button>
+    </form>
+    <table class="tablo tablo-kart tablo-tikla">
+      <thead>
+        <tr>
+          <th scope="col">Evrak no</th>
+          <th scope="col">Öğrenci</th>
+          <th scope="col">Staj türü</th>
+          <th scope="col">Firma</th>
+          <th scope="col">Staj tarihleri</th>
+          <th scope="col">Durum</th>
+          <th scope="col" class="sag">Gönderim</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+          <tr>
+            <th scope="row"><a class="evrak" href="komisyon-basvuru-19.html" aria-label="Başvuru 19, evrak 2026/0019">2026/0019</a></th>
+            <td data-etiket="Öğrenci" class="vurgulu"><span class="vt-ad">Umut Kurgu</span><span class="alt-mono">202313709918</span></td>
+            <td data-etiket="Staj türü">Yaz stajı 2</td>
+            <td data-etiket="Firma">Varsayım Robotik</td>
+            <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
+            <td data-etiket="Durum"><span class="durum" data-durum="DEFTER_YUKLENDI">Defter yüklendi</span></td>
+            <td data-etiket="Gönderim" class="sayi sag">28.12.2026 09:37</td>
+          </tr>
+        
+          <tr>
+            <th scope="row"><a class="evrak" href="komisyon-basvuru-18.html" aria-label="Başvuru 18, evrak 2026/0018">2026/0018</a></th>
+            <td data-etiket="Öğrenci" class="vurgulu"><span class="vt-ad">Ekin Kurgu</span><span class="alt-mono">202313709917</span></td>
+            <td data-etiket="Staj türü">Yaz stajı 1</td>
+            <td data-etiket="Firma">Taslak Sistem Atölyesi</td>
+            <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
+            <td data-etiket="Durum"><span class="durum" data-durum="DEFTER_YUKLENDI">Defter yüklendi</span></td>
+            <td data-etiket="Gönderim" class="sayi sag">28.12.2026 09:37</td>
+          </tr>
+        
+      </tbody>
+    </table>
+  </section>
+
+      </main>
+    </div>
+  </div>
+  
+</body>
+</html>
