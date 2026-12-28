@@ -139,7 +139,7 @@ def test_buro_exceli_ve_ogrenci_masasi(client: Client, donem: Basvuru) -> None:
     assert masa["sahne"]["ek1"]["ek"] == "EK-1A"
     assert masa["sahne"]["ek1"]["gunler"] == "Pzt · Çar · Cum"
     assert masa["sahne"]["ek1"]["gun"] == "20"
-    assert "EK-1A&#x27;nı imzalat ve yükle" in client.get(
+    assert '<span class="bitisik">EK-1A&#x27;nı</span> <em>imzalat ve yükle</em>' in client.get(
         reverse("basvuru_ayrinti", args=[donem.pk])
     ).content.decode()
 

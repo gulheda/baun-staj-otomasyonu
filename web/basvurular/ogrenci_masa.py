@@ -14,10 +14,31 @@ from django.utils import formats, timezone
 from .forms import _DOSYA_KURALLARI
 from .komisyon import _ust_kagit
 from .models import Basvuru, Belge, DenetimIsi
-from .templatetags.arayuz import _TAMAMLANAN, adimlar
+from .templatetags.arayuz import _TAMAMLANAN, adimlar, is_gunu
 
 D = Basvuru.Durum
 _BEKLE = "Şu an senin yapacağın bir şey yok"
+# Öğrencinin işi yokken dev başlık işin kimde olduğunu söyler; açıklama ayrıntıyı verir.
+_SIRA = {
+    D.ON_KONTROLDE: "Sıra ön kontrolde.",
+    D.INCELEMEDE: "Sıra komisyonda.",
+    D.ONAYLANDI: "Başvurun onaylandı.",
+    D.KABUL_BELGESI_YUKLENDI: "Stajına az kaldı.",
+    D.DEFTER_YUKLENDI: "Sıra komisyonda.",
+    D.SICIL_YUKLENDI: "Sıra sicil fişinde.",
+}
+# Başlıkta pembe yazılan kısım; listede yoksa son kelime.
+_VURGU = {
+    "Sıra ön kontrolde.": "ön kontrolde.",
+    "Stajına az kaldı.": "az kaldı.",
+    "Sıra sicil fişinde.": "sicil fişinde.",
+    "Komisyon bir düzeltme istedi": "düzeltme",
+    "Komisyon defterinde düzeltme istedi": "düzeltme",
+    "Başvurunu yeniden gönder": "yeniden gönder",
+    "EK-1'ini imzalat ve yükle": "imzalat ve yükle",
+    "Sırada kabul belgen var": "kabul belgen",
+    "Sırada staj defterin var": "staj defterin",
+}
 
 _DURUM_CUMLESI = {
     D.TASLAK: "Başvurun henüz gönderilmedi",
@@ -209,6 +230,25 @@ def _adim_tarihleri(basvuru: Basvuru, ilerleme: dict) -> None:
             adim["tarih"] = _gun(tarihler.get(i))
 
 
+def _sayilar(basvuru: Basvuru) -> list[dict[str, object]]:
+    """Büyük rakamlar: kayıtlı başlangıç tarihi, ona (stajdaysa bitişe) kalan gün, iş günü."""
+    bas, bit = basvuru.baslangic_tarihi, basvuru.bitis_tarihi
+    if not bas:
+        return []
+    bugun = timezone.localdate()
+    sayilar: list[dict[str, object]] = [
+        {"deger": formats.date_format(bas, "j M"), "etiket": "Başlangıç"}
+    ]
+    if bugun < bas:
+        sayilar.append({"deger": (bas - bugun).days, "etiket": "Gün kaldı"})
+    elif bit and bugun <= bit:
+        sayilar.append({"deger": (bit - bugun).days, "etiket": "Bitişe gün"})
+    gun = is_gunu(basvuru)
+    if gun != "—":
+        sayilar.append({"deger": gun, "etiket": "Staj günü" if basvuru.donem_staji else "İş günü"})
+    return sayilar
+
+
 def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, object]:
     """Öğrenci ekranının üst bölümü: adım, durum cümlesi, başlık, açıklama, eylem ve 3B sahne."""
     belgeler = {b.tur: b for b in basvuru.belgeler.filter(etkin=True).order_by("pk")}
@@ -329,6 +369,10 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         masa["baslik"] = "Stajın tamamlandı"
         masa["aciklama"] = "Tüm adımlar bitti. Belgelerin aşağıda duruyor."
 
+    if masa["baslik"] == _BEKLE:
+        masa["baslik"] = _SIRA.get(durum, _BEKLE)
+    masa["vurgu"] = _VURGU.get(masa["baslik"], masa["baslik"].split()[-1])
+    masa["sayilar"] = _sayilar(basvuru)
     eylem = masa["eylem"]
     yukleme = eylem["belge_turu"] if eylem and eylem["tur"] == "yukle" else None
     biten = ilerleme["biten"]

@@ -64,7 +64,7 @@ def test_bekleyen_sayisi_ve_rakamlar_gercek_sorgulardan(
     assert yanit.context["ilk"] == eski
     assert yanit.context["rakamlar"] == {"stajda": 3, "defter": 2, "tamam": 3}
     sayfa = yanit.content.decode()
-    assert '<span class="masa-sayi">3</span> başvuru<br>incelemeni bekliyor' in sayfa
+    assert '<em class="masa-sayi">3 başvuru</em><br>seni bekliyor.' in sayfa
     for sayi, etiket in ((3, "Stajda"), (2, "Defter bekleniyor"), (3, "Tamamlandı")):
         assert f"<li><b>{sayi}</b><span>{etiket}</span></li>" in sayfa
     assert 'data-kagit="3"' in sayfa
@@ -77,7 +77,7 @@ def test_kagit_sayisi_en_cok_sekiz(
         _basvuru(ogrenci, Basvuru.Durum.INCELEMEDE, gonderim_gun_once=gun)
     client.force_login(komisyon)
     sayfa = client.get(reverse("ana_masa")).content.decode()
-    assert '<span class="masa-sayi">11</span>' in sayfa and 'data-kagit="8"' in sayfa
+    assert '<em class="masa-sayi">11 başvuru</em>' in sayfa and 'data-kagit="8"' in sayfa
 
 
 def test_bekleyen_yoksa_sakin_cumle_ve_basvurular_baglantisi(
@@ -88,7 +88,7 @@ def test_bekleyen_yoksa_sakin_cumle_ve_basvurular_baglantisi(
     yanit = client.get(reverse("ana_masa"))
     sayfa = yanit.content.decode()
     assert yanit.context["bekleyen_sayisi"] == 0
-    assert "<h1>Bekleyen başvuru yok</h1>" in sayfa and "incelemeni bekliyor" not in sayfa
+    assert "<h1>Bekleyen başvuru yok<em>.</em></h1>" in sayfa and "seni bekliyor" not in sayfa
     assert f'<a class="masa-dugme" href="{reverse("komisyon")}">' in sayfa
     assert 'data-kagit="0"' in sayfa and "masa-basla" not in sayfa
 
@@ -207,7 +207,7 @@ def test_defter_satiri_ve_bos_masada_deftere_yonlendirme(
     for _ in range(2):
         _basvuru(ogrenci, Basvuru.Durum.DEFTER_YUKLENDI)
     sayfa = client.get(reverse("ana_masa")).content.decode()
-    assert "<h1>Bekleyen başvuru yok</h1>" in sayfa
+    assert "<h1>Bekleyen başvuru yok<em>.</em></h1>" in sayfa
     assert f'<a href="{defterler}">2 defter okunmayı bekliyor</a>' in sayfa
     assert f'<a class="masa-dugme" href="{defterler}">Defterlere geç' in sayfa
 
@@ -215,7 +215,7 @@ def test_defter_satiri_ve_bos_masada_deftere_yonlendirme(
     yanit = client.get(reverse("ana_masa"))
     sayfa = yanit.content.decode()
     assert yanit.context["bekleyen_sayisi"] == 1  # defterler N'ye girmez
-    assert f'<a href="{defterler}">Ayrıca 2 defter okunmayı bekliyor</a>' in sayfa
+    assert f'<a href="{defterler}">2 defter de okunmayı bekliyor.</a>' in sayfa
     assert 'id="masa-basla"' in sayfa and "masa-statik-bos" not in sayfa
 
 

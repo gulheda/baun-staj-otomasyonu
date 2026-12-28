@@ -1,6 +1,10 @@
 """Yalnız gösterim yardımcıları: öğrencinin 7 adımlık ilerlemesi ve EK-1 kâğıdındaki iş günü."""
 
+import re
+
 from django import template
+from django.utils.html import conditional_escape, format_html
+from django.utils.safestring import mark_safe
 
 from staj_denetim.takvim import is_gunleri
 
@@ -18,7 +22,7 @@ ADIMLAR = (
     "Defter",
     "Tamamlandı",
 )
-# "Tüm adımlar" penceresinde sıradaki adımların kısa açıklaması.
+# Adım listesinde şimdiki ve sıradaki adımın altındaki kısa açıklama.
 _ADIM_ACIKLAMA = (
     "EK-1 formunu doldurur, imzalatıp yükler ve gönderirsin.",
     "Komisyon EK-1'ini inceler; gerekirse düzeltme ister.",
@@ -100,3 +104,17 @@ def staj_gunleri_metni(basvuru: Basvuru) -> str:
     """Dönem stajında işaretli günlerin kısa adları ("Pzt · Çar · Cum"); yaz stajında boş."""
     gunler = basvuru.staj_gunleri
     return " · ".join(_KISA_GUNLER[g] for g in gunler) if gunler else ""
+
+
+@register.filter
+def vurgula(baslik: str, vurgu: str) -> str:
+    """Başlıkta `vurgu` geçen son yeri <em> ile sarar (pembe vurgu kelimesi); metin kaçışlanır."""
+    baslik = str(baslik)
+    i = baslik.rfind(vurgu) if vurgu else -1
+    html = (
+        format_html("{}<em>{}</em>{}", baslik[:i], vurgu, baslik[i + len(vurgu):])
+        if i >= 0
+        else conditional_escape(baslik)
+    )
+    # Dev başlıkta "EK-1" tirede bölünmesin.
+    return mark_safe(re.sub(r"EK-1[^\s<]*", r'<span class="bitisik">\g<0></span>', html))
