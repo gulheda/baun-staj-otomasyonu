@@ -39,7 +39,7 @@
     </div>
   {% else %}
     <div class="sayfa-baslik">
-      <h1>{{ baslik }}</h1>
+      <h1 class="buyuk">{{ baslik }}</h1>
       {% if yeni_basvuru %}
         <form action="{% url 'basvuru_yeni' %}">
           <button type="submit" class="dugme dugme-birincil"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</button>

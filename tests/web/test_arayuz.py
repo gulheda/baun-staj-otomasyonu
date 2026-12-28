@@ -63,6 +63,45 @@ def test_yasak_gorsel_efektler_yok() -> None:
             assert yasak not in metin, f"{yol.name}: {yasak}"
 
 
+def test_eski_kahve_krem_palet_kalmadi() -> None:
+    # W-26: mor gece + mercan. Kâğıt nesnesinin kremi (--paper, kâğıt çizimleri) bu listede yok.
+    eski = ("#0f0d0b", "#12100e", "#1d1915", "#27221c", "#e6d3ad", "#efdfbf", "#dcc595", "#ece6dc",
+            "#b4aca1", "#8b8379", "#1c1813", "#a98b63", "#b89a70", "#bdb5aa", "#1a1713", "#120b01")
+    for yol in _arayuz_dosyalari():
+        metin = yol.read_text(encoding="utf-8").lower()
+        assert not [h for h in eski if h in metin], yol.name
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("rol", "adres", "baglantilar"),
+    [
+        (Kullanici.Rol.OGRENCI, "basvurularim", ["basvurularim", "basvuru_yeni"]),
+        (
+            Kullanici.Rol.KOMISYON,
+            "ana_masa",
+            ["ana_masa", "komisyon", "buro_secim", "aktar_secim",
+             "admin:basvurular_bildirim_tercihi"],
+        ),
+        (Kullanici.Rol.YONETICI, "komisyon", ["komisyon"]),
+    ],
+)
+def test_ust_cubukta_rolun_baglantilari_ve_gecerli_sayfa(
+    client: Client, rol: str, adres: str, baglantilar: list[str]
+) -> None:
+    client.force_login(Kullanici.objects.create_user("kisi@ornek.test", rol=rol))
+    sayfa = client.get(reverse(adres)).content.decode()
+    assert "<aside" not in sayfa and 'class="cubuk"' in sayfa
+    gezinme = re.search(r'<nav class="ust-gezinme".*?</nav>', sayfa, re.S)[0]
+    assert re.findall(r'<a href="([^"]+)"', gezinme) == [reverse(ad) for ad in baglantilar]
+    assert re.findall(r'href="([^"]+)" aria-current="page"', gezinme) == [reverse(adres)]
+    # Kişi menüsü: Soru sor, Aydınlatma metni, Çıkış; dar ekranda tek "Menü" düğmesi.
+    kisi = re.search(r'<div class="kisi-menu".*?</form>', sayfa, re.S)[0]
+    for parca in (reverse("soru_sor"), reverse("aydinlatma_metni"), f'action="{reverse("cikis")}"'):
+        assert parca in kisi
+    assert 'class="menu-dugmesi" aria-controls="cubuk-panel" aria-expanded="false"' in sayfa
+
+
 @pytest.mark.django_db
 def test_giris_sayfasi_stil_ve_tema_dosyalarini_yukler(client: Client) -> None:
     sayfa = client.get(reverse("giris")).content.decode()
