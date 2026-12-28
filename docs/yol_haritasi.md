@@ -57,4 +57,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-26 | Üst menü + mor gece / mercan kimlik | claude-opus | W-25 | ✅ |
 | W-27 | Fuşya gece kimliği + 3B dosya (iki rol) | claude-opus | W-26 | ✅ |
 | W-28 | Tanıtım giriş sayfası yeniden tasarım | claude-sonnet | W-27 | ✅ |
+| W-29 | Tanıtım: ana sayfa renkleri, kolay geçiş, sıfır hata | claude-sonnet | W-28 | 🔄 |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
