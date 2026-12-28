@@ -17,21 +17,35 @@
       });
     });
 
-    var menu = document.querySelector(".menu-dugmesi");
-    if (menu) {
-      var yan = document.getElementById("yan-menu");
-      menu.hidden = false;
-      var ac = function (acik) {
-        yan.classList.toggle("acik", acik);
-        menu.setAttribute("aria-expanded", acik ? "true" : "false");
-      };
-      menu.addEventListener("click", function () { ac(!yan.classList.contains("acik")); });
-      // Açık çekmece içeriği örtmesin: dışarı dokununca ya da Esc ile kapanır.
-      document.addEventListener("click", function (e) { if (!yan.contains(e.target)) ac(false); });
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && yan.classList.contains("acik")) { ac(false); menu.focus(); }
+    // Açılır paneller (dar ekranda "Menü", geniş ekranda baş harf menüsü): düğme hedefine .acik verir.
+    // Açık panel içeriği örtmesin: dışarı dokununca ya da Esc ile kapanır.
+    var acilirlar = Array.prototype.slice.call(document.querySelectorAll("[data-acilir]"));
+    var ac = function (dugme, acik) {
+      document.getElementById(dugme.getAttribute("aria-controls")).classList.toggle("acik", acik);
+      dugme.setAttribute("aria-expanded", acik ? "true" : "false");
+    };
+    acilirlar.forEach(function (dugme) {
+      dugme.hidden = false;
+      dugme.addEventListener("click", function () { ac(dugme, dugme.getAttribute("aria-expanded") !== "true"); });
+      // Tab ile panelden çıkınca kapanır (odak boşluğa giderse dokunulmaz: dış tık zaten kapatır).
+      [dugme, document.getElementById(dugme.getAttribute("aria-controls"))].forEach(function (el) {
+        el.addEventListener("focusout", function (e) {
+          var hedef = document.getElementById(dugme.getAttribute("aria-controls"));
+          if (e.relatedTarget && !dugme.contains(e.relatedTarget) && !hedef.contains(e.relatedTarget)) ac(dugme, false);
+        });
       });
-    }
+    });
+    document.addEventListener("click", function (e) {
+      acilirlar.forEach(function (dugme) {
+        if (!dugme.contains(e.target) && !document.getElementById(dugme.getAttribute("aria-controls")).contains(e.target)) ac(dugme, false);
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      acilirlar.forEach(function (dugme) {
+        if (dugme.getAttribute("aria-expanded") === "true") { ac(dugme, false); dugme.focus(); }
+      });
+    });
 
     // Onayla düğmesi yalnız beş madde de "Uygun" seçiliyken açılır (sunucu da aynı kuralı denetler).
     var kontrol = document.getElementById("hoca-kontrolu"), onay = document.getElementById("onayla");

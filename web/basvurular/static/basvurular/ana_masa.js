@@ -28,7 +28,7 @@
 
   S.boyutla(function (W, H) {
     var dar = W < 720;
-    // Kenar çubuğu yanında sahne daralır: dosya metne yaklaşmasın diye biraz küçülür.
+    // Dar pencerede sahne daralır: dosya metne yaklaşmasın diye biraz küçülür.
     camera.zoom = dar ? Math.min(1, camera.aspect * 1.15) : Math.max(0.78, Math.min(1, W / 1320));
     // Metin solda, dosya sağda (dar ekranda dosya üstte, metin altta).
     camera.setViewOffset(W, H, dar ? W * 0.02 : -W * 0.24, dar ? H * 0.17 : -H * 0.02, W, H);

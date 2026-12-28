@@ -33,68 +33,68 @@
     <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
   </svg>
   <a class="atla" href="#icerik">İçeriğe geç</a>
-  <div class="kabuk{% if not user.is_authenticated %} kabuk-yalin{% endif %}">
-    {% if user.is_authenticated %}
-      <aside class="yan" id="yan-menu" aria-label="Kenar çubuğu">
-        <div class="yan-ust">
-          <a class="marka" href="{% url 'anasayfa' %}">
-            <b>{% if user.rol == "OGRENCI" %}Staj Başvurum{% else %}Staj Komisyonu{% endif %}</b>
-            <span>Bilgisayar Mühendisliği</span>
-          </a>
-          <button type="button" class="menu-dugmesi" aria-controls="yan-gezinme" aria-expanded="false" hidden>
-            <svg class="i"><use href="#i-menu"/></svg><span>Menü</span>
-          </button>
-        </div>
-        <nav class="yan-gezinme" id="yan-gezinme" aria-label="Ana gezinme">
-          <ul>
-            {% if user.rol == "OGRENCI" %}
-              <li><a href="{% url 'basvurularim' %}"{% if request.resolver_match.url_name == "basvurularim" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
-              <li><a href="{% url 'basvuru_yeni' %}"{% if request.resolver_match.url_name == "basvuru_yeni" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
-            {% else %}
-              {% if user.rol == "KOMISYON" %}
-                <li><a href="{% url 'ana_masa' %}"{% if request.resolver_match.url_name == "ana_masa" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-desk"/></svg>Ana masa</a></li>
+  <div class="kabuk">
+    {% include "basvurular/tanitim_seridi.html" %}
+    <header class="cubuk">
+      {# Giriş yapılmamışken marka bağlantı değil: gidilecek bir ana sayfa yok. #}
+      <{% if user.is_authenticated %}a href="{% url 'anasayfa' %}"{% else %}span{% endif %} class="marka">
+        <b>{% if user.is_authenticated and user.rol == "OGRENCI" %}Staj Başvurum{% else %}Staj Komisyonu{% endif %}</b>
+        <span>Bilgisayar Mühendisliği</span>
+      </{% if user.is_authenticated %}a{% else %}span{% endif %}>
+      {% if user.is_authenticated %}
+        <button type="button" class="menu-dugmesi" aria-controls="cubuk-panel" aria-expanded="false" data-acilir hidden>
+          <svg class="i"><use href="#i-menu"/></svg><span>Menü</span>
+        </button>
+        <div class="cubuk-panel" id="cubuk-panel">
+          <nav class="ust-gezinme" aria-label="Ana gezinme">
+            <ul>
+              {% if user.rol == "OGRENCI" %}
+                <li><a href="{% url 'basvurularim' %}"{% if request.resolver_match.url_name == "basvurularim" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
+                <li><a href="{% url 'basvuru_yeni' %}"{% if request.resolver_match.url_name == "basvuru_yeni" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
+              {% else %}
+                {% if user.rol == "KOMISYON" %}
+                  <li><a href="{% url 'ana_masa' %}"{% if request.resolver_match.url_name == "ana_masa" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-desk"/></svg>Ana masa</a></li>
+                {% endif %}
+                <li><a href="{% url 'komisyon' %}"{% if request.resolver_match.url_name == "komisyon" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-file"/></svg>Başvurular</a></li>
+                {% if user.rol == "KOMISYON" %}
+                  <li><a href="{% url 'buro_secim' %}"{% if request.resolver_match.url_name == "buro_secim" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-sheet"/></svg>Büro gönderimi</a></li>
+                  <li><a href="{% url 'aktar_secim' %}"{% if request.resolver_match.url_name == "aktar_secim" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-out"/></svg>Aktarım</a></li>
+                  <li><a href="{% url 'admin:basvurular_bildirim_tercihi' %}"><svg class="i"><use href="#i-bell"/></svg>Bildirim tercihi</a></li>
+                {% endif %}
               {% endif %}
-              <li><a href="{% url 'komisyon' %}"{% if request.resolver_match.url_name == "komisyon" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-file"/></svg>Başvurular</a></li>
-              {% if user.rol == "KOMISYON" %}
-                <li><a href="{% url 'buro_secim' %}"{% if request.resolver_match.url_name == "buro_secim" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-sheet"/></svg>Büro gönderimi</a></li>
-                <li><a href="{% url 'aktar_secim' %}"{% if request.resolver_match.url_name == "aktar_secim" %} aria-current="page"{% endif %}><svg class="i"><use href="#i-out"/></svg>Aktarım</a></li>
-                <li><a href="{% url 'admin:basvurular_bildirim_tercihi' %}"><svg class="i"><use href="#i-bell"/></svg>Bildirim tercihi</a></li>
-              {% endif %}
-            {% endif %}
-          </ul>
-          <ul class="yan-ikincil">
-            <li><a href="{% url 'soru_sor' %}"{% if request.resolver_match.url_name == "soru_sor" %} aria-current="page"{% endif %}>Soru sor</a></li>
-            <li><a href="{% url 'aydinlatma_metni' %}"{% if request.resolver_match.url_name == "aydinlatma_metni" %} aria-current="page"{% endif %}>Aydınlatma metni</a></li>
-          </ul>
-          <div class="yan-alt">
-            <div class="kim">
-              <span class="kim-harf" aria-hidden="true">{{ user.first_name|slice:":1"|default:user.email|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
-              <span class="kim-metin">
-                <span class="kim-ad">{{ user.get_full_name|default:user.email }}</span>
-                <span class="kim-rol">{{ user.get_rol_display }}</span>
-              </span>
-            </div>
-            <button type="button" class="yan-dugme" data-tema-dugmesi hidden>
+            </ul>
+          </nav>
+          <div class="cubuk-sag">
+            <button type="button" class="tema-dugmesi" data-tema-dugmesi hidden>
               <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
             </button>
-            <form method="post" action="{% url 'cikis' %}">
-              {% csrf_token %}
-              <button type="submit" class="yan-dugme"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</button>
-            </form>
+            <div class="kisi">
+              <button type="button" class="kim-harf" aria-controls="kisi-menu" aria-expanded="false" aria-label="Hesap: {{ user.get_full_name|default:user.email }}" data-acilir hidden>{{ user.first_name|slice:":1"|default:user.email|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</button>
+              <div class="kisi-menu" id="kisi-menu">
+                <p class="kim-metin">
+                  <span class="kim-ad">{{ user.get_full_name|default:user.email }}</span>
+                  <span class="kim-rol">{{ user.get_rol_display }}</span>
+                </p>
+                <ul>
+                  <li><a href="{% url 'soru_sor' %}"{% if request.resolver_match.url_name == "soru_sor" %} aria-current="page"{% endif %}>Soru sor</a></li>
+                  <li><a href="{% url 'aydinlatma_metni' %}"{% if request.resolver_match.url_name == "aydinlatma_metni" %} aria-current="page"{% endif %}>Aydınlatma metni</a></li>
+                </ul>
+                <form method="post" action="{% url 'cikis' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="yan-dugme"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</button>
+                </form>
+              </div>
+            </div>
           </div>
-        </nav>
-      </aside>
-    {% endif %}
+        </div>
+      {% else %}
+        <button type="button" class="tema-dugmesi" data-tema-dugmesi hidden>
+          <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
+        </button>
+      {% endif %}
+    </header>
     <div class="sayfa-govde">
-      {% include "basvurular/tanitim_seridi.html" %}
-      <header class="ust">
-        <div class="ust-sol">{% block geri %}{% endblock %}</div>
-        {% if not user.is_authenticated %}
-          <button type="button" class="yan-dugme" data-tema-dugmesi hidden>
-            <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
-          </button>
-        {% endif %}
-      </header>
+      <div class="ust"><div class="ust-sol">{% block geri %}{% endblock %}</div></div>
       <main id="icerik" class="{% block icerik_sinifi %}icerik{% endblock %}">
         {% if messages %}
           <ul class="mesajlar">
