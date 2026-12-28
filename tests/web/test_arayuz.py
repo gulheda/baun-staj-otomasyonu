@@ -57,8 +57,13 @@ def test_tam_sayfalar_base_sablonundan_turer_ve_style_kullanmaz() -> None:
 
 
 def test_yasak_gorsel_efektler_yok() -> None:
+    # W-27: gradyan yalnız sayfa zemininde (fuşya ışık ve ince ızgara); yazıda, düğmede, kartta yok.
+    zemin = re.compile(r"^body(::before)? \{.*?\}", re.S | re.M)
     for yol in _arayuz_dosyalari():
         metin = yol.read_text(encoding="utf-8").lower()
+        if yol.name == "site.css":
+            assert len(zemin.findall(metin)) == 2
+            metin = zemin.sub("", metin)
         for yasak in ("backdrop-filter", "linear-gradient", "radial-gradient", "uppercase"):
             assert yasak not in metin, f"{yol.name}: {yasak}"
 
@@ -362,12 +367,13 @@ def test_ogrenci_ayrintisinda_ve_listede_yol_cizgisi(
 ) -> None:
     client.force_login(ogrenci)
     sayfa = client.get(reverse("basvuru_ayrinti", args=[ek1_basvurusu.pk])).content.decode()
-    yol = re.search(r'<ol class="yol.*?</ol>', sayfa, re.S).group(0)
-    assert yol.count('class="yol-adim bitti"') == 1
-    simdiki = r'yol-adim simdi" aria-current="step">.*?Komisyon incelemesi.*?yol-simdi'
+    # W-27: adımlar masada her zaman görünen dikey liste (ayrı pencere yok).
+    yol = re.search(r'<ol class="om-adimlar.*?</ol>', sayfa, re.S).group(0)
+    assert yol.count('class="om-adim bitti"') == 1
+    simdiki = r'om-adim simdi" aria-current="step">.*?Komisyon incelemesi.*?Şu an'
     assert re.search(simdiki, yol, re.S)
     liste = client.get(reverse("basvurularim")).content.decode()
-    assert 'class="yol' in liste and 'id="om-baslik"' in liste
+    assert 'class="om-adimlar' in liste and 'id="om-baslik"' in liste
 
 
 def _css() -> str:

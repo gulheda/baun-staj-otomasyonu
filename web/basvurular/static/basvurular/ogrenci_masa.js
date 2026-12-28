@@ -1,5 +1,5 @@
-// Öğrenci ekranı (w19): "Tüm adımlar" penceresi, yükleme akışı ve masadaki öğrenci dosyası.
-// JS yoksa: yükleme normal form, adımlar bağlantısı sayfadaki listeye gider, statik görüntü kalır.
+// Öğrenci ekranı: yükleme akışı, başarı mesajı ve masadaki öğrenci dosyası.
+// JS yoksa: yükleme normal form, statik görüntü kalır.
 // Sahne yalnız görseldir (aria-hidden); hareket azaltılmışsa ya da WebGL yoksa hiç kurulmaz.
 (function () {
   "use strict";
@@ -16,16 +16,6 @@
       basari.hidden = false;
     }
   } catch (e) { /* gizli pencere: mesaj yalnız gösterilmez */ }
-
-  // ---------- tüm adımlar: telefonda alttan açılan sayfa ----------
-  var pencere = document.getElementById("om-adimlar");
-  var acan = document.querySelector("[data-pencere]");
-  if (pencere && acan && pencere.showModal) {
-    acan.addEventListener("click", function (e) { e.preventDefault(); pencere.showModal(); });
-    pencere.querySelector("[data-kapat]").addEventListener("click", function () { pencere.close(); });
-    pencere.addEventListener("click", function (e) { if (e.target === pencere) pencere.close(); }); // dışına dokununca kapanır
-    pencere.addEventListener("close", function () { acan.focus(); });
-  }
 
   // ---------- yükleme: dosya seç → ad ve boyut → Gönder → gönderiliyor → başarı ----------
   var form = document.querySelector("[data-yukle]");
@@ -153,12 +143,12 @@
     // Düzeltme: en üst kâğıtta yapışkan not.
     if (VERI.yapiskan && n) {
       var t = S.tuval(320, 320), x = t[1], p = S.kalem(x);
-      x.fillStyle = "#ff8f7f"; x.fillRect(0, 0, 320, 320); S.gurultu(x, 320, 320, 8);
+      x.fillStyle = "#ffd23f"; x.fillRect(0, 0, 320, 320); S.gurultu(x, 320, 320, 8);
       x.fillStyle = "rgba(0,0,0,.06)"; x.fillRect(0, 0, 320, 44);
       var yaz = function () {
-        x.fillStyle = "#ff8f7f"; x.fillRect(0, 50, 320, 270);
-        p.yazi("Düzeltme", 28, 124, 46, 600, "#3a1410");
-        p.yazi("istendi", 28, 186, 38, 400, "#4a1d17");
+        x.fillStyle = "#ffd23f"; x.fillRect(0, 50, 320, 270);
+        p.yazi("Düzeltme", 28, 124, 46, 600, "#2a0716");
+        p.yazi("istendi", 28, 186, 38, 400, "#4a1228");
         m.map.needsUpdate = true;
       };
       var m = new THREE.MeshStandardMaterial({ map: S.doku(t[0]), roughness: 0.9 });
@@ -190,10 +180,14 @@
         dosya.position.set(0.25, 0, 0.55);
         camera.zoom = Math.min(1.2, camera.aspect * 1.2);
         camera.setViewOffset(W, H, W * 0.03, -H * 0.06, W, H);
-      } else { // metin solda, dosya sağda
+      } else if (W < 1240) { // adımlar metnin altında: dosya sağda
         dosya.position.set(0.2, 0, 0.9);
-        camera.zoom = Math.max(0.8, Math.min(1, W / 1320));
-        camera.setViewOffset(W, H, -W * 0.24, -H * 0.02, W, H);
+        camera.zoom = Math.max(0.7, Math.min(0.9, W / 1320));
+        camera.setViewOffset(W, H, -W * 0.25, -H * 0.02, W, H);
+      } else { // metin solda, dosya ortada, adımlar sağda
+        dosya.position.set(0.2, 0, 0.9);
+        camera.zoom = 0.78 * Math.min(1.15, W / 1440);
+        camera.setViewOffset(W, H, -W * 0.085, -H * 0.03, W, H);
       }
     });
 

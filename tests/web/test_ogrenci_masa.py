@@ -51,16 +51,16 @@ KABUL, DEFTER = Belge.Tur.KABUL_BELGESI, Belge.Tur.DEFTER
         (D.TASLAK, (), 1, "Önce EK-1 formunu doldur", "baglanti", None),
         (D.TASLAK, (URETILEN,), 1, "EK-1'ini imzalat ve yükle", "yukle", IMZALI),
         (D.TASLAK, (URETILEN, IMZALI), 1, "Başvurunu gönder", "gonder", None),
-        (D.INCELEMEDE, (URETILEN, IMZALI), 2, "Şu an senin yapacağın bir şey yok", None, None),
-        (D.ONAYLANDI, (URETILEN, IMZALI), 4, "Şu an senin yapacağın bir şey yok", None, None),
+        (D.INCELEMEDE, (URETILEN, IMZALI), 2, "Sıra komisyonda.", None, None),
+        (D.ONAYLANDI, (URETILEN, IMZALI), 4, "Başvurun onaylandı.", None, None),
         (D.BUROYA_GONDERILDI, (URETILEN, IMZALI), 5, "Sırada kabul belgen var", "yukle", KABUL),
-        (D.KABUL_BELGESI_YUKLENDI, (KABUL,), 5, "Şu an senin yapacağın bir şey yok", None, None),
+        (D.KABUL_BELGESI_YUKLENDI, (KABUL,), 5, "Stajına az kaldı.", None, None),
         (D.STAJDA, (KABUL,), 5, None, "yukle", DEFTER),
-        (D.DEFTER_YUKLENDI, (DEFTER,), 6, "Şu an senin yapacağın bir şey yok", None, None),
+        (D.DEFTER_YUKLENDI, (DEFTER,), 6, "Sıra komisyonda.", None, None),
         (D.DEFTER_DUZELTME, (DEFTER,), 6, "Komisyon defterinde düzeltme istedi", "yukle", DEFTER),
-        (D.ON_KONTROLDE, (URETILEN, IMZALI), 2, "Şu an senin yapacağın bir şey yok", None, None),
+        (D.ON_KONTROLDE, (URETILEN, IMZALI), 2, "Sıra ön kontrolde.", None, None),
         (D.AKTARILDI, (DEFTER,), 7, "Stajın tamamlandı", None, None),
-        (D.SICIL_YUKLENDI, (DEFTER,), 7, "Şu an senin yapacağın bir şey yok", None, None),
+        (D.SICIL_YUKLENDI, (DEFTER,), 7, "Sıra sicil fişinde.", None, None),
         (D.TAMAMLANDI, (DEFTER,), 7, "Stajın tamamlandı", None, None),
     ],
 )
@@ -110,7 +110,7 @@ def test_duzeltme_notu_tam_gorunur_ve_yapiskan_not(
     client.force_login(ogrenci)
     sayfa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
     om = _om(sayfa)
-    assert "Komisyon bir düzeltme istedi" in om
+    assert "Komisyon bir <em>düzeltme</em> istedi" in om
     notu = re.search(r'<div class="om-not">.*?</div>', om, re.S).group(0)
     assert "Firma kaşesi okunmuyor &lt;script&gt;" in notu and "• 19. Kaşe var" in notu
     assert "<script>x" not in om
@@ -240,3 +240,31 @@ def test_uydurma_sure_ifadesi_yok() -> None:
     for yol in kaynaklar:
         metin = yol.read_text(encoding="utf-8")
         assert not yasak.search(metin), (yol.name, yasak.search(metin))
+
+
+def test_baslikta_vurgu_ve_kacis() -> None:
+    from basvurular.templatetags.arayuz import vurgula
+
+    assert vurgula("Sıra komisyonda.", "komisyonda.") == "Sıra <em>komisyonda.</em>"
+    assert vurgula("<b> düzeltme", "düzeltme") == "&lt;b&gt; <em>düzeltme</em>"
+    assert vurgula("Stajın tamamlandı", "yok") == "Stajın tamamlandı"
+    assert vurgula("Önce EK-1 formunu doldur", "doldur") == (
+        'Önce <span class="bitisik">EK-1</span> formunu <em>doldur</em>'
+    )
+    assert vurgula("Önce EK-1", "EK-1") == 'Önce <em><span class="bitisik">EK-1</span></em>'
+
+
+def test_buyuk_rakamlar_kayitli_tarihlerden(ogrenci: Kullanici, monkeypatch) -> None:
+    from basvurular import ogrenci_masa
+
+    basvuru = _basvuru(ogrenci, D.KABUL_BELGESI_YUKLENDI)  # 03.08–28.08.2026
+    for bugun, beklenen in (
+        (date(2026, 7, 24), [("Başlangıç", "3 Ağu"), ("Gün kaldı", 10), ("İş günü", 20)]),
+        (date(2026, 8, 18), [("Başlangıç", "3 Ağu"), ("Bitişe gün", 10), ("İş günü", 20)]),
+        (date(2026, 9, 1), [("Başlangıç", "3 Ağu"), ("İş günü", 20)]),
+    ):
+        monkeypatch.setattr(ogrenci_masa.timezone, "localdate", lambda b=bugun: b)
+        sayilar = ogrenci_masa._sayilar(basvuru)
+        assert [(s["etiket"], s["deger"]) for s in sayilar] == beklenen
+    basvuru.baslangic_tarihi = None
+    assert ogrenci_masa._sayilar(basvuru) == []
