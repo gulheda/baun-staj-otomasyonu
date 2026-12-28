@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../static/basvurular/site.css">
   <script src="../static/basvurular/tema.js"></script>
   <script src="../static/basvurular/hareket.js"></script>
-</head>
+<script src="../static/basvurular/tanitim.js" defer></script></head>
 <body class="">
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
@@ -34,7 +34,7 @@
   </svg>
   <a class="atla" href="#icerik">İçeriğe geç</a>
   <div class="kabuk">
-    <p role="note" class="tanitim"><strong>TANITIM MODU</strong> <span>Statik tanıtım — sentetik veri, işlemler kapalı. <a href="../index.html">Başa dön</a></span></p>
+    <p role="note" class="tanitim"><strong>TANITIM MODU</strong> <span class="tanitim-not">Statik tanıtım — sentetik veri, işlemler kapalı</span><span class="tanitim-gecis" role="navigation" aria-label="Tanıtım görünümü"><a href="komisyon-masa.html" aria-current="true">Komisyon <span>görünümü</span></a><a href="../ogrenci-1/basvurularim.html">Öğrenci <span>görünümü</span></a><a href="../index.html">Başa dön</a></span></p>
 
     <header class="cubuk">
       
@@ -57,7 +57,7 @@
                 
                   <li><a href="komisyon-buro.html"><svg class="i"><use href="#i-sheet"/></svg>Büro gönderimi</a></li>
                   <li><a href="komisyon-aktar.html"><svg class="i"><use href="#i-out"/></svg>Aktarım</a></li>
-                  <li><a href="../index.html"><svg class="i"><use href="#i-bell"/></svg>Bildirim tercihi</a></li>
+                  <li><a href="#" data-kapali title="Tanıtımda kapalı"><svg class="i"><use href="#i-bell"/></svg>Bildirim tercihi</a></li>
                 
               
             </ul>
@@ -74,7 +74,7 @@
                   <span class="kim-rol">Komisyon</span>
                 </p>
                 <ul>
-                  <li><a href="../index.html">Soru sor</a></li>
+                  <li><a href="#" data-kapali title="Tanıtımda kapalı">Soru sor</a></li>
                   <li><a href="aydinlatma.html">Aydınlatma metni</a></li>
                 </ul>
                 <a class="yan-dugme" href="../index.html"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</a>
@@ -105,7 +105,7 @@
     
     
     
-      <form onsubmit="return false" aria-disabled="true" method="post" class="defter-formu">
+      <form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="post" class="defter-formu">
         
         <input disabled type="hidden" name="belge" value="45">
         

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="static/basvurular/site.css">
   <script src="static/basvurular/tema.js"></script>
   <script src="static/basvurular/hareket.js"></script>
-</head>
+<script src="static/basvurular/tanitim.js" defer></script></head>
 <body class="giris-sayfasi vitrin">
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
@@ -34,7 +34,7 @@
   </svg>
   <a class="atla" href="#icerik">İçeriğe geç</a>
   <div class="kabuk">
-    
+    <p role="note" class="tanitim"><strong>TANITIM MODU</strong> <span class="tanitim-not">Statik tanıtım — sentetik veri, işlemler kapalı</span><span class="tanitim-gecis" role="navigation" aria-label="Tanıtım görünümü"><a href="komisyon/komisyon-masa.html">Komisyon <span>görünümü</span></a><a href="ogrenci-1/basvurularim.html">Öğrenci <span>görünümü</span></a><a href="index.html" aria-current="true">Başa dön</a></span></p>
 
     <header class="cubuk">
       
@@ -56,43 +56,32 @@
   <header class="v-baslik">
     <p class="v-etiket">Tanıtım sürümü · sentetik veri, işlemler kapalı</p>
     <h1>Staj başvurusu, <em>kâğıt yığını</em> olmadan.</h1>
-    <p class="v-aciklama">28.12.2026 tarihli anlık görüntüde öğrenci, firma ve belgeler uydurmadır; ekranları dilediğiniz gibi gezin.</p>
+    <p class="v-aciklama">Bir görünüm seçin ve ekranları gezin. Kişiler ve belgeler uydurmadır (28.12.2026).</p>
   </header>
   <div class="v-kartlar">
-    <section class="v-kart v-komisyon" aria-labelledby="v-komisyon">
+    <section class="v-kart" aria-labelledby="v-komisyon">
       <h2 id="v-komisyon">Komisyon</h2>
-      <p class="v-ozet">Başvuruların karşılandığı, incelendiği ve büroya gönderildiği taraf.</p>
-      <ul class="v-ekranlar">
-        <li>Ana masa</li>
-        <li>Başvuru inceleme</li>
-        <li>Büro gönderimi</li>
-        <li>Aktarım</li>
-      </ul>
+      <p class="v-ozet">Ana masa, inceleme, büro gönderimi ve aktarım.</p>
       <a class="v-dugme" href="komisyon/komisyon-masa.html">Komisyon olarak gez <span aria-hidden="true">→</span></a>
     </section>
-    <section class="v-kart v-ogrenci" aria-labelledby="v-ogrenci">
+    <section class="v-kart" aria-labelledby="v-ogrenci">
       <h2 id="v-ogrenci">Öğrenci</h2>
-      <p class="v-ozet">Bir öğrenci seçin; her biri stajın farklı bir aşamasında.</p>
+      <p class="v-ozet">Her biri stajın farklı bir aşamasında.</p>
       <ul class="v-liste">
         
-          <li><a href="ogrenci-1/basvurularim.html"><b>Toprak Örnek</b><span>Dönem stajı</span><span class="durum" data-durum="DUZELTME_BEKLIYOR">Düzeltme bekliyor</span></a></li>
+          <li><a href="ogrenci-1/basvurularim.html"><b>Toprak Örnek</b><span class="durum" data-durum="DUZELTME_BEKLIYOR">Düzeltme bekliyor</span></a></li>
         
-          <li><a href="ogrenci-2/basvurularim.html"><b>Deniz Örnek</b><span>Dönem stajı</span><span class="durum" data-durum="INCELEMEDE">İncelemede</span></a></li>
+          <li><a href="ogrenci-2/basvurularim.html"><b>Deniz Örnek</b><span class="durum" data-durum="INCELEMEDE">İncelemede</span></a></li>
         
-          <li><a href="ogrenci-3/basvurularim.html"><b>Umut Deneme</b><span>Yaz stajı 1</span><span class="durum" data-durum="BUROYA_GONDERILDI">Büroya gönderildi</span></a></li>
+          <li><a href="ogrenci-3/basvurularim.html"><b>Umut Deneme</b><span class="durum" data-durum="BUROYA_GONDERILDI">Büroya gönderildi</span></a></li>
         
-          <li><a href="ogrenci-4/basvurularim.html"><b>Derya Deneme</b><span>Yaz stajı 2</span><span class="durum" data-durum="STAJDA">Stajda</span></a></li>
+          <li><a href="ogrenci-4/basvurularim.html"><b>Derya Deneme</b><span class="durum" data-durum="STAJDA">Stajda</span></a></li>
         
-          <li><a href="ogrenci-5/basvurularim.html"><b>Derya Kurgu</b><span>Yaz stajı 1</span><span class="durum" data-durum="TAMAMLANDI">Tamamlandı</span></a></li>
+          <li><a href="ogrenci-5/basvurularim.html"><b>Derya Kurgu</b><span class="durum" data-durum="TAMAMLANDI">Tamamlandı</span></a></li>
         
       </ul>
     </section>
   </div>
-  <ol class="v-adimlar">
-    <li><b>Öğrenci EK-1 formunu doldurur</b><span>25 madde anında kontrol edilir</span></li>
-    <li><b>Komisyon imzalı nüshayı inceler</b><span>Belge görüntüleyici ve kontrol listesi</span></li>
-    <li><b>Büro, aktarım, staj defteri</b><span>Onaydan stajın tamamlanmasına kadar</span></li>
-  </ol>
 
       </main>
     </div>
