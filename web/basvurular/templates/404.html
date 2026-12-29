@@ -1,0 +1,8 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Sayfa bulunamadı{% endblock %}
+{% block icerik %}
+  <div class="sayfa-baslik">
+    <h1 class="buyuk">Sayfa bulunamadı</h1>
+  </div>
+  <p class="baglanti-satiri"><a class="dugme dugme-birincil" href="{% if user.is_authenticated %}{% url 'anasayfa' %}{% else %}{% url 'giris' %}{% endif %}">Ana sayfaya dön</a></p>
+{% endblock %}

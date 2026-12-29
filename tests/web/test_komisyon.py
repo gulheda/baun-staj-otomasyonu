@@ -241,7 +241,7 @@ def test_onay_ve_durum_gecmisi(client: Client, basvuru: Basvuru, komisyon: Kulla
     assert basvuru.history.first().history_user == komisyon
     assert basvuru.history.first().history_change_reason == "INCELEMEDE → ONAYLANDI"
     sayfa = client.get(adres).content.decode()
-    assert "INCELEMEDE → ONAYLANDI" in sayfa and komisyon.email in sayfa
+    assert "İncelemede → Onaylandı" in sayfa and komisyon.email in sayfa
     assert KASE_KONTROLU in sayfa
     assert client.post(adres, veri).status_code == 409
     assert basvuru.hoca_kontrolleri.count() == 2

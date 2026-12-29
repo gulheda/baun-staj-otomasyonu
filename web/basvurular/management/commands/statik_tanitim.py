@@ -43,6 +43,7 @@ from ...models import Basvuru, Kullanici
 SAYFALAR = {
     "anasayfa", "ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_basvuru_ayrinti",
     "defter_incele", "basvurularim", "basvuru_ayrinti", "ek1_formu", "aydinlatma_metni",
+    "soru_sor", "basvuru_duzenle",
 }
 DOSYALAR = {"belge_indir", "defter_sayfa", "buro_paket_indir", "aktar_paket_indir"}
 # Masada farklı aşamalar görünsün; dönem stajı (EK-1A) olan öne alınır.
@@ -54,10 +55,13 @@ OGRENCI_DURUMLARI = (
     Basvuru.Durum.TAMAMLANDI,
 )
 YENI = "ogrenci-yeni/basvuru.html"  # tanıtımda açık tek form: yeni başvuru (W-30)
+SUZGEC = "data-tanitim-suzgec"  # komisyon listesi süzgeci: statikte tarayıcıda çalışır
 ACIK = "data-tanitim-acik"  # bu işaretli form kapatılmaz; gönderimi tarayıcıda canlandırılır
 ISARET = ".nojekyll"  # GitHub Pages Jekyll'i atlasın; aynı zamanda "bu klasörü biz yazdık" işareti
 _BAGLANTI = re.compile(r'\b(href|src|action)="([^"]*)"')
 _CSS_URL = re.compile(r"""url\(\s*["']?([^"')]+)""")
+# Dışa aktarılmayan sayfaya giden menü ögesi (ör. yönetimdeki bildirim tercihi) hiç görünmez.
+_KAPALI_OGE = re.compile(r'<li><a href="#" data-kapali[^>]*>.*?</a></li>', re.S)
 _FORM = re.compile(r"<form\b[^>]*>.*?</form>", re.S)
 _CSRF = re.compile(r'<input type="hidden" name="csrfmiddlewaretoken"[^>]*>')
 _EPOSTA = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
@@ -90,6 +94,8 @@ def formlari_kapat(metin: str) -> str:
         form = _CSRF.sub("", m.group(0))
         if ACIK in form.split(">", 1)[0]:
             return form
+        if 'class="suzgec"' in form.split(">", 1)[0] and '<select name="durum"' in form:
+            return _suzgeci_ac(form)
         if f'action="{cikis}"' in form:
             dugme = re.search(r"<button[^>]*>(.*?)</button>", form, re.S)
             return f'<a class="yan-dugme" href="{reverse("giris")}">{dugme.group(1)}</a>'
@@ -104,6 +110,22 @@ def formlari_kapat(metin: str) -> str:
     # Kapalı düğme ve bağlantılara tıklanınca not gösteren betik yalnız statik çıktıda.
     betik = f'<script src="{settings.STATIC_URL}basvurular/tanitim.js" defer></script>'
     return gizle(metin.replace("</head>", betik + "</head>"))
+
+
+def _suzgeci_ac(form: str) -> str:
+    """Liste süzgeci tarayıcıda çalışır (tanitim.js): durum seçimi o durumun dışa aktarılmış
+    sayfasına gider (data-href yeniden yazılır, sayfa gezilir); diğer alanlar satırları süzer."""
+    liste = reverse("komisyon")
+    form = form.replace("<form", f'<form {SUZGEC} onsubmit="return false"', 1)
+    form = re.sub(
+        r'(<select name="durum"[^>]*>.*?</select>)',
+        lambda s: re.sub(
+            r'<option value="(\w*)"', rf'<option value="\1" data-href="{liste}?durum=\1"', s[1]
+        ),
+        form, count=1, flags=re.S,
+    )
+    # Süzme anında olur: "Süz" düğmesi gereksiz.
+    return re.sub(r'<button type="submit"', "<button hidden type=\"submit\"", form, count=1)
 
 
 def _gecis_seridi() -> str:
@@ -260,11 +282,11 @@ class _Gezgin:
         ilk = [self.hedef(kisi, istemci, url) for url in tohumlar][0]
         while self.kuyruk:
             dosya, url, metin = self.kuyruk.popleft()
-            metin = yeniden_yaz(
+            metin = _KAPALI_OGE.sub("", yeniden_yaz(
                 formlari_kapat(metin),
                 dosya,
                 lambda adres, url=url: self.hedef(kisi, istemci, urljoin(url, adres)),
-            )
+            ))
             self._yaz(dosya, metin.encode())
         return ilk
 
@@ -367,6 +389,12 @@ def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
     betik = f'<script src="{settings.STATIC_URL}basvurular/tanitim_yeni.js" defer></script>'
     metin = formlari_kapat(metin.replace("</head>", betik + "</head>"))
     sayfalar = {"basvuru_yeni": YENI, "basvurularim": sonraki, "anasayfa": sonraki}
+    # Aydınlatma ve soru sayfası, "sonraki" ile aynı örnek öğrencinin kabuğunda açılır.
+    ayni_kisi = sonraki.split("/")[0]
+    for (kisi, url), cikti in gezgin.sayfalar.items():
+        ad = resolve(urlsplit(url).path).url_name
+        if kisi == ayni_kisi and cikti and ad in {"aydinlatma_metni", "soru_sor"}:
+            sayfalar.setdefault(ad, cikti)
 
     def hedef(adres: str) -> str | None:
         if not adres.startswith("/"):
@@ -380,7 +408,7 @@ def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
             return KAPALI
         return "index.html" if ad == "giris" else sayfalar.get(ad, KAPALI)
 
-    gezgin._yaz(YENI, yeniden_yaz(metin, YENI, hedef).encode())
+    gezgin._yaz(YENI, _KAPALI_OGE.sub("", yeniden_yaz(metin, YENI, hedef)).encode())
 
 
 def baglantilari_denetle(cikti: Path) -> list[str]:

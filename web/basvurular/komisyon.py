@@ -207,7 +207,12 @@ def liste(request: HttpRequest) -> HttpResponse:
             "filtre": filtre,
             "basvurular": basvurular,
             "ozet": _durum_ozeti(filtre),
-            "takvim": staj_takvimi(timezone.localdate()),
+            # Süzgeçte açıkça seçilen durum takvimi de süzer; varsayılan görünüm genel takvimdir.
+            "takvim": staj_takvimi(
+                timezone.localdate(),
+                filtre.cleaned_data["durum"] if filtre.is_valid() and "durum" in request.GET
+                else None,
+            ),
         },
     )
 
@@ -245,10 +250,14 @@ def _aralik(bas: date, bitis: date) -> str:
     return f"{ilk} – {son} {bitis.year}" if ilk != son else f"{son} {bitis.year}"
 
 
-def staj_takvimi(bugun: date) -> dict[str, object]:
-    """Liste üstündeki Gantt: tarihli, onaylanmış ve stajdaki başvurular; en çok 12 satır."""
+def staj_takvimi(bugun: date, durum: str | None = None) -> dict[str, object]:
+    """Liste üstündeki Gantt: tarihli, onaylanmış ve stajdaki başvurular; en çok 12 satır.
+
+    `durum` verilirse yalnız o durumdaki tarihli başvurular çizilir (listeyle tutarlı).
+    """
+    durumlar = (durum,) if durum else _TAKVIM_DURUMLARI
     kayitlar = (
-        Basvuru.objects.filter(durum__in=_TAKVIM_DURUMLARI)
+        Basvuru.objects.filter(durum__in=durumlar)
         .annotate(
             ilk=Coalesce("ek1_formu__baslangic", "baslangic_tarihi"),
             son=Coalesce("ek1_formu__bitis", "bitis_tarihi"),
@@ -268,7 +277,7 @@ def staj_takvimi(bugun: date) -> dict[str, object]:
     toplam = kayitlar.count()
     secilen = list(kayitlar[:TAKVIM_SINIRI])
     if not secilen:
-        return {"satirlar": [], "toplam": 0, "fazla": 0}
+        return {"satirlar": [], "toplam": 0, "fazla": 0, "suzulu": bool(durum)}
     bas = min(k.ilk for k in secilen).replace(day=1)
     en_son = max(k.son for k in secilen)
     bitis = en_son.replace(day=monthrange(en_son.year, en_son.month)[1])
@@ -303,7 +312,7 @@ def staj_takvimi(bugun: date) -> dict[str, object]:
         "toplam": toplam,
         "fazla": toplam - len(secilen),
         "fazla_durum": max(
-            _TAKVIM_DURUMLARI, key=lambda d: fazla_durumlar[d]
+            durumlar, key=lambda d: fazla_durumlar[d]
         ) if fazla_durumlar else "",
         "aylar": aylar,
         "aralik": _aralik(bas, bitis),

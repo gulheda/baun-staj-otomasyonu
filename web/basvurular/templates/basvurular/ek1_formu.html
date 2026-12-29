@@ -26,7 +26,8 @@
         {% elif alan.name == "firma_adi" %}</div></fieldset><fieldset class="form-bolum"><legend>Staj yeri</legend><div class="alan-izgara">
         {% elif alan.name == "baslangic" %}</div></fieldset><fieldset class="form-bolum"><legend>Tarihler</legend><div class="alan-izgara">
         {% elif alan.name == "yetkili_ad_soyad" %}</div></fieldset><fieldset class="form-bolum"><legend>Yetkili</legend><div class="alan-izgara">{% endif %}
-        {% include "basvurular/_alan.html" %}
+        {# Tarih maddeleri (12, 26) iki alana da yazılır: metin yalnız başlangıçta bir kez görünür. #}
+        {% if alan.name == "bitis" and alan.errors and alan.errors == form.baslangic.errors %}{% include "basvurular/_alan.html" with yinelenen=True %}{% else %}{% include "basvurular/_alan.html" %}{% endif %}
         {% if forloop.last %}</div></fieldset>{% endif %}
       {% endfor %}
       <div class="kaydet-cubugu">
