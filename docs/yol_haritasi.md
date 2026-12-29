@@ -58,5 +58,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-27 | Fuşya gece kimliği + 3B dosya (iki rol) | claude-opus | W-26 | ✅ |
 | W-28 | Tanıtım giriş sayfası yeniden tasarım | claude-sonnet | W-27 | ✅ |
 | W-29 | Tanıtım: ana sayfa renkleri, kolay geçiş, sıfır hata | claude-sonnet | W-28 | ✅ |
-| W-30 | Öğrenci sadeleştirme + tanıtımda yeni başvuru | claude-opus | W-29 | 🔄 |
+| W-30 | Öğrenci sadeleştirme + tanıtımda yeni başvuru | claude-opus | W-29 | ✅ |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
