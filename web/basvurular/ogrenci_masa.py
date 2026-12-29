@@ -13,8 +13,8 @@ from django.utils import formats, timezone
 
 from .forms import _DOSYA_KURALLARI
 from .komisyon import _ust_kagit
-from .models import Basvuru, Belge, DenetimIsi
-from .templatetags.arayuz import _TAMAMLANAN, adimlar, is_gunu
+from .models import Basvuru, Belge, DenetimIsi, HocaKontrolu
+from .templatetags.arayuz import _TAMAMLANAN, adimlar
 
 D = Basvuru.Durum
 _BEKLE = "Şu an senin yapacağın bir şey yok"
@@ -40,21 +40,6 @@ _VURGU = {
     "Sırada staj defterin var": "staj defterin",
 }
 
-_DURUM_CUMLESI = {
-    D.TASLAK: "Başvurun henüz gönderilmedi",
-    D.ON_KONTROLDE: "EK-1'in ön kontrolde",
-    D.DUZELTME_BEKLIYOR: "Komisyon düzeltme istedi",
-    D.INCELEMEDE: "EK-1'in komisyonda",
-    D.ONAYLANDI: "Başvurun onaylandı",
-    D.BUROYA_GONDERILDI: "Başvurun staj bürosuna gönderildi",
-    D.KABUL_BELGESI_YUKLENDI: "Kabul belgen alındı",
-    D.STAJDA: "Stajdasın",
-    D.DEFTER_YUKLENDI: "Staj defterin komisyonda",
-    D.DEFTER_DUZELTME: "Komisyon defterinde düzeltme istedi",
-    D.SICIL_YUKLENDI: "Staj defterin onaylandı",
-    D.TAMAMLANDI: "Stajın tamamlandı",
-    D.AKTARILDI: "Stajın tamamlandı",
-}
 # Yüklenen belge masada hangi kâğıt olur (alttan üste sıra).
 _KAGITLAR = (
     ("ek1", (Belge.Tur.EK1_URETILEN, Belge.Tur.EK1_PDF)),
@@ -98,7 +83,7 @@ def _gun(an: object) -> str:
 def _yukle(basvuru: Basvuru, tur: str, etiket: str, basari: str) -> dict[str, object]:
     uzanti, _, sinir_mb = _DOSYA_KURALLARI[tur]
     tur_adi = uzanti[1:].upper()
-    ipucu = f"Yalnız {tur_adi} · en çok {sinir_mb} MB"
+    ipucu = f"{tur_adi} · en çok {sinir_mb} MB"
     if tur == Belge.Tur.DEFTER:
         ipucu += f" · en çok {settings.DEFTER_AZAMI_SAYFA} sayfa"
     return {
@@ -140,11 +125,8 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
         yer = "Düzeltilmiş EK-1 PDF ve Excel" if duzeltme else "EK-1 PDF ve EK-1 Excel"
         return {
             "baslik": "EK-1 dosyalarını yükle",
-            "aciklama": f"{yer} dosyalarını “Belge yükle” bölümünden yükle.",
-            "eylem": _baglanti(
-                "Belge yükleme bölümüne git", "#belge-yukle",
-                f"{yer} dosyalarını yükle; sonra başvurunu gönder." if duzeltme else "",
-            ),
+            "aciklama": f"{yer} dosyalarını yükle.",
+            "eylem": _baglanti("Belge yükleme bölümüne git", "#belge-yukle"),
             "hayalet": "EK-1",
         }
     form_adresi = reverse("ek1_formu", args=[basvuru.pk])
@@ -153,28 +135,26 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
     if uretim and uretim.durum in (DenetimIsi.Durum.BEKLIYOR, DenetimIsi.Durum.CALISIYOR):
         return {
             "baslik": "EK-1'in hazırlanıyor",
-            "aciklama": "EK-1 hazırlanıyor. Hazır olunca bu sayfa kendiliğinden yenilenir.",
+            "aciklama": "Hazır olunca sayfa kendiliğinden yenilenir.",
             "yenile": True,
         }
     if uretim and uretim.durum == DenetimIsi.Durum.HATA and not uretilen:
         return {
             "baslik": "EK-1 oluşturulamadı",
-            "aciklama": "EK-1 oluşturulamadı. Formu açıp yeniden oluşturmayı dene.",
+            "aciklama": "Formu açıp yeniden dene.",
             "eylem": _baglanti("EK-1 formunu aç", form_adresi),
         }
     if not hasattr(basvuru, "ek1_formu"):
         return {
             "baslik": "Önce EK-1 formunu doldur",
-            "aciklama": "Staj yerini, tarihleri ve işyeri yetkilisini yazarsın. Sistem formu "
-            "kurallara göre kontrol eder, sonra yazdırılacak EK-1'i hazırlar.",
+            "aciklama": "Staj yerini, tarihleri ve yetkiliyi yaz.",
             "eylem": _baglanti("EK-1 formunu doldur", form_adresi),
             "hayalet": "EK-1",
         }
     if not uretilen:
         return {
             "baslik": "EK-1 formunu düzelt" if duzeltme else "EK-1 formunu tamamla",
-            "aciklama": "Formu kontrol et; hata yoksa “EK-1'i oluştur” düğmesiyle yazdırılacak "
-            "EK-1'i hazırla.",
+            "aciklama": "Kontrol et, sonra EK-1'i oluştur.",
             "eylem": _baglanti(
                 "EK-1 formunu düzelt" if duzeltme else "EK-1 formuna devam et", form_adresi
             ),
@@ -183,8 +163,7 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
     if imzali and (not duzeltme or (duzeltme_ani and imzali.yukleme_zamani > duzeltme_ani)):
         return {
             "baslik": "Başvurunu yeniden gönder" if duzeltme else "Başvurunu gönder",
-            "aciklama": "İmzalı EK-1'in yüklendi. Aydınlatma metnini okuduğunu işaretleyip "
-            "başvurunu komisyona gönder.",
+            "aciklama": "Aydınlatma metnini okuduğunu işaretle ve gönder.",
             "eylem": _gonder("Yeniden gönder" if duzeltme else "Başvuruyu gönder"),
         }
     eylem = _yukle(
@@ -201,16 +180,10 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
         )
     ]
     if duzeltme:
-        eylem["ikinci"].append(_baglanti("Formdaki bilgileri düzelt", form_adresi))
-        # Masada düzeltmede açıklamanın yerini not alır; adımlar ipucunda kalır.
-        eylem["ipucu"] += (
-            ". Formu değiştirirsen EK-1 yeniden hazırlanır: yeni EK-1'i indir, yazdır, "
-            "imzalat, tara ve yükle."
-        )
+        eylem["ikinci"].append(_baglanti("Formu düzelt", form_adresi))
     return {
         "baslik": "EK-1'ini imzalat ve yükle",
-        "aciklama": "EK-1'i indirip yazdır. Onay tarihini yazıp imzala, işyerine imzalatıp "
-        "kaşelet. İmzalı nüshayı tarayıp PDF olarak yükle.",
+        "aciklama": "İndir, onay tarihini yazıp imzala, işyerine imzalat ve kaşelet.",
         "docx": docx,
         "eylem": eylem,
         "hayalet": "İmzalı EK-1",
@@ -230,27 +203,19 @@ def _adim_tarihleri(basvuru: Basvuru, ilerleme: dict) -> None:
             adim["tarih"] = _gun(tarihler.get(i))
 
 
-def _sayilar(basvuru: Basvuru) -> list[dict[str, object]]:
-    """Büyük rakamlar: kayıtlı başlangıç tarihi, ona (stajdaysa bitişe) kalan gün, iş günü."""
+def _tarih_satiri(basvuru: Basvuru) -> str:
+    """Tek ikincil satır: kayıtlı başlangıç (stajdaysa bitiş) ve ona kalan gün."""
     bas, bit = basvuru.baslangic_tarihi, basvuru.bitis_tarihi
-    if not bas:
-        return []
     bugun = timezone.localdate()
-    sayilar: list[dict[str, object]] = [
-        {"deger": formats.date_format(bas, "j M"), "etiket": "Başlangıç"}
-    ]
-    if bugun < bas:
-        sayilar.append({"deger": (bas - bugun).days, "etiket": "Gün kaldı"})
-    elif bit and bugun <= bit:
-        sayilar.append({"deger": (bit - bugun).days, "etiket": "Bitişe gün"})
-    gun = is_gunu(basvuru)
-    if gun != "—":
-        sayilar.append({"deger": gun, "etiket": "Staj günü" if basvuru.donem_staji else "İş günü"})
-    return sayilar
+    if bas and bugun < bas:
+        return f"Başlangıç {formats.date_format(bas, 'j F')} · {(bas - bugun).days} gün kaldı"
+    if bas and bit and bugun <= bit:
+        return f"Bitiş {formats.date_format(bit, 'j F')} · {(bit - bugun).days} gün kaldı"
+    return ""
 
 
 def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, object]:
-    """Öğrenci ekranının üst bölümü: adım, durum cümlesi, başlık, açıklama, eylem ve 3B sahne."""
+    """Öğrenci ekranının üst bölümü: adım, başlık, açıklama, eylem ve 3B sahne."""
     belgeler = {b.tur: b for b in basvuru.belgeler.filter(etkin=True).order_by("pk")}
     uretim = (
         DenetimIsi.objects.filter(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
@@ -261,7 +226,6 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     ilerleme = adimlar(basvuru)
     _adim_tarihleri(basvuru, ilerleme)
     masa: dict[str, object] = {
-        "durum": _DURUM_CUMLESI.get(durum, basvuru.get_durum_display()),
         "baslik": _BEKLE,
         "aciklama": "",
         "eylem": None,
@@ -283,12 +247,15 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
             )
             notu = getattr(hoca_kontrolu, "duzeltme_notu", "")
             if notu:
-                masa["not_kim"] = f"Komisyonun notu · {_gun(hoca_kontrolu.olusturma)}"
-                masa["not_metni"] = notu
+                masa["not_kim"] = "Komisyonun notu"
+                # Kayıtlı notun sonundaki uzun kural adları yerine kısa adlar (Kaşe, Onay tarihi…).
+                masa["not_metni"] = notu.split("\n\nUygun bulunmayan kontroller:")[0]
+                masa["not_maddeler"] = [
+                    HocaKontrolu.KISA_ADLAR[alan] for alan in hoca_kontrolu.maddeler
+                    if getattr(hoca_kontrolu, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
+                ]
             else:
-                masa["aciklama"] = (
-                    "Düzeltilecek yerler sana gelen e-postada ve aşağıdaki sonuçlarda."
-                )
+                masa["aciklama"] = "Düzeltilecek yerler e-postanda ve kontrol sonuçlarında."
         is_ = _ek1_isi(basvuru, belgeler, uretim, duzeltme_ani)
         if durum == D.DUZELTME_BEKLIYOR:
             # Başlık "düzeltme istedi" kalır; eylem varsa açıklamanın yerini not alır.
@@ -300,60 +267,37 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         ek1 = belgeler.get(Belge.Tur.EK1_PDF)
         son_is = ek1.denetim_isleri.order_by("-pk").first() if ek1 else None
         if son_is and son_is.durum == DenetimIsi.Durum.HATA:
-            masa["aciklama"] = (
-                "Ön kontrol tamamlanamadı. Komisyon denetim işini yeniden başlatabilir."
-            )
+            masa["aciklama"] = "Ön kontrol tamamlanamadı; komisyon yeniden başlatabilir."
         else:
-            masa["aciklama"] = (
-                "Ön kontrol sürüyor. Sonuç bu sayfada görünecek; sayfa kendiliğinden yenilenir."
-            )
+            masa["aciklama"] = "Sonuç burada görünecek."
             masa["yenile"] = True
     elif durum == D.INCELEMEDE:
-        masa["aciklama"] = (
-            "Komisyon EK-1'ini inceliyor. Onaylarsa ya da düzeltme isterse sana e-posta "
-            "gönderilir ve bu sayfada görünür."
-        )
+        masa["aciklama"] = "Sonuç e-postayla gelir, burada da görünür."
     elif durum == D.ONAYLANDI:
-        masa["aciklama"] = (
-            "Komisyon başvurunu staj bürosuna gönderecek; gönderince sana e-posta gelir. "
-            "Sonra işyerinden aldığın kabul belgesini buraya yüklersin."
-        )
+        masa["aciklama"] = "Komisyon dosyanı staj bürosuna gönderecek."
     elif durum == D.BUROYA_GONDERILDI:
         masa["baslik"] = "Sırada kabul belgen var"
-        masa["aciklama"] = "İşyerinden aldığın imzalı kabul belgesini PDF olarak yükle."
+        masa["aciklama"] = "İşyerinden aldığın imzalı kabul belgesini yükle."
         masa["eylem"] = _yukle(
             basvuru, Belge.Tur.KABUL_BELGESI, "Kabul belgesini yükle", "Kabul belgen alındı."
         )
         masa["hayalet"] = "Kabul belgesi"
     elif durum == D.KABUL_BELGESI_YUKLENDI:
-        bas = _gun(basvuru.baslangic_tarihi)
-        masa["aciklama"] = (
-            f"Staj başlangıç tarihin {bas}. O gün işyerinde ol; dosyan kendiliğinden "
-            "“Stajda” olur."
-            if bas
-            else "Staj başlangıç tarihinde dosyan kendiliğinden “Stajda” olur."
-        )
+        masa["aciklama"] = "Başlangıç günü işyerinde ol."
     elif durum == D.STAJDA:
         bitis = basvuru.bitis_tarihi
         bitti = bitis is not None and bitis < timezone.localdate()
         masa["baslik"] = "Sırada staj defterin var" if bitti else "Stajın sürüyor"
-        masa["aciklama"] = "Staj bitince staj defterini PDF olarak buraya yükle." + (
-            f" Staj bitiş tarihin {_gun(bitis)}." if bitis else ""
-        )
+        masa["aciklama"] = "Staj bitince defterini yükle."
         masa["eylem"] = _yukle(
             basvuru, Belge.Tur.DEFTER, "Defteri yükle", "Staj defterin alındı."
         )
         masa["hayalet"] = "Staj defteri"
     elif durum == D.DEFTER_YUKLENDI:
-        masa["aciklama"] = (
-            "Komisyon staj defterini okuyor. Düzeltme isterse sana e-posta gelir; "
-            "sonuç bu sayfada görünür."
-        )
+        masa["aciklama"] = "Komisyon defterini okuyor; sonuç burada görünür."
     elif durum == D.DEFTER_DUZELTME:
         masa["baslik"] = "Komisyon defterinde düzeltme istedi"
-        masa["aciklama"] = (
-            "Notlardaki sayfaları düzelt, defterin tamamını yeniden PDF olarak yükle."
-        )
+        masa["aciklama"] = "Notlardaki sayfaları düzelt, defterin tamamını yeniden yükle."
         masa["eylem"] = _yukle(
             basvuru, Belge.Tur.DEFTER, "Düzeltilmiş defteri yükle",
             "Düzeltilmiş defterin alındı.",
@@ -361,24 +305,22 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         defter = belgeler.get(Belge.Tur.DEFTER)
         masa["defter_notlari"] = defter.sayfa_notlari.all() if defter else ()
     elif durum == D.SICIL_YUKLENDI:
-        masa["aciklama"] = (
-            "Staj defterin onaylandı. İşyerinin doldurduğu sicil fişi bölüme kâğıt olarak "
-            "ulaşınca komisyon stajını tamamlar."
-        )
+        masa["aciklama"] = "Sicil fişi bölüme ulaşınca stajın tamamlanır."
     elif durum in (D.TAMAMLANDI, D.AKTARILDI):
         masa["baslik"] = "Stajın tamamlandı"
-        masa["aciklama"] = "Tüm adımlar bitti. Belgelerin aşağıda duruyor."
+        masa["aciklama"] = ""
 
     if masa["baslik"] == _BEKLE:
         masa["baslik"] = _SIRA.get(durum, _BEKLE)
     masa["vurgu"] = _VURGU.get(masa["baslik"], masa["baslik"].split()[-1])
-    masa["sayilar"] = _sayilar(basvuru)
+    masa["tarih_satiri"] = _tarih_satiri(basvuru)
     eylem = masa["eylem"]
     yukleme = eylem["belge_turu"] if eylem and eylem["tur"] == "yukle" else None
     biten = ilerleme["biten"]
     masa.update(
         {
             "adim": min(biten + 1, ilerleme["toplam"]),
+            "adim_adi": ilerleme["liste"][min(biten, ilerleme["toplam"] - 1)]["ad"],
             "toplam": ilerleme["toplam"],
             "ilerleme": ilerleme,
             "sorun": ilerleme["sorun"],

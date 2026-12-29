@@ -6,22 +6,31 @@
 {% block icerik_sinifi %}{% if masa %}om-sayfa{% else %}icerik{% endif %}{% endblock %}
 {% block icerik %}
   {% if masa %}{% include "basvurular/_ogrenci_masa.html" %}<div class="icerik om-ayrinti">{% endif %}
+  {% if masa %}
+    {% if duzenlenebilir %}
+      <details class="panel om-detay">
+        <summary><h2>Düzenle</h2></summary>
+        <p class="om-alt">
+          {% if not model_akisi %}<a href="{% url 'ek1_formu' basvuru.pk %}">{{ basvuru.form_adi }} formunu aç</a>{% endif %}
+          <a href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a>
+        </p>
+      </details>
+    {% endif %}
+  {% else %}
   {% adimlar basvuru as ilerleme %}
   <div class="sayfa-baslik">
     <div>
       <span class="evrak-no">{{ basvuru.evrak_no }}</span>
-      {% if masa %}<h2 class="om-ayrinti-baslik">Dosyanın içi · {{ basvuru }}</h2>{% else %}<h1>{{ basvuru }}</h1>{% endif %}
+      <h1>{{ basvuru }}</h1>
     </div>
   </div>
 
-  <section class="kart ilerleme" aria-label="{% if masa %}Başvuru bilgileri{% else %}İlerleme{% endif %}">
-    {% if not masa %}
-      <div class="ilerleme-ust">
-        <p class="ilerleme-sayi"><span>{{ ilerleme.biten }}</span><small>/{{ ilerleme.toplam }}</small></p>
-        <p class="ikincil">adım tamam</p>
-      </div>
-      {% include "basvurular/_yol.html" %}
-    {% endif %}
+  <section class="kart ilerleme" aria-label="İlerleme">
+    <div class="ilerleme-ust">
+      <p class="ilerleme-sayi"><span>{{ ilerleme.biten }}</span><small>/{{ ilerleme.toplam }}</small></p>
+      <p class="ikincil">adım tamam</p>
+    </div>
+    {% include "basvurular/_yol.html" %}
     <dl class="ozet ozet-ogrenci">
       <div class="ozet-oge ozet-durum">
         <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></dd>
@@ -44,6 +53,8 @@
     </dl>
   </section>
 
+  {% endif %}
+
   {% if masa %}
   {% elif denetim_suruyor %}
     <p role="status" class="uyari uyari-bilgi">Ön kontrol sürüyor</p>
@@ -53,15 +64,7 @@
 
   <div class="iki-kolon">
     <div class="kolon">
-      {% if duzenlenebilir and masa %}
-        <section class="panel">
-          <h2>Diğer işlemler</h2>
-          <p class="baglanti-satiri">
-            {% if not model_akisi %}<a class="dugme" href="{% url 'ek1_formu' basvuru.pk %}">{{ basvuru.form_adi }} formunu aç</a>{% endif %}
-            <a class="dugme" href="{% url 'basvuru_duzenle' basvuru.pk %}">{% if model_akisi %}Bilgileri düzenle{% else %}Staj türünü düzenle{% endif %}</a>
-          </p>
-        </section>
-      {% elif duzenlenebilir %}
+      {% if duzenlenebilir and not masa %}
         <section class="panel">
           <h2>Sıradaki adım</h2>
           {% if not model_akisi %}
@@ -83,13 +86,19 @@
         </section>
       {% endif %}
 
-      {% if hoca_kontrolu %}
+      {% if hoca_kontrolu and masa %}
+        <details class="panel om-detay">
+          <summary><h2>Hoca kararları</h2></summary>
+          {% include "basvurular/hoca_kararlari.html" with kontrol=hoca_kontrolu only %}
+          {% if onceki_duzeltme_notu %}<h3>Önceki düzeltme notu</h3>{{ onceki_duzeltme_notu|linebreaks }}{% endif %}
+        </details>
+      {% elif hoca_kontrolu %}
         <section class="panel">
           <h2>Hoca kararları</h2>
           {% include "basvurular/hoca_kararlari.html" with kontrol=hoca_kontrolu only %}
         </section>
       {% endif %}
-      {% if onceki_duzeltme_notu %}
+      {% if onceki_duzeltme_notu and not hoca_kontrolu or onceki_duzeltme_notu and not masa %}
         <section class="panel panel-kiremit">
           <h2>Önceki düzeltme notu</h2>
           {{ onceki_duzeltme_notu|linebreaks }}
@@ -98,8 +107,8 @@
 
 
       {% if duzenlenebilir and model_akisi or duzenlenebilir and uretilen or duzenlenebilir and belge_formu.errors %}
-        <section class="panel" id="belge-yukle">
-          <h2>{% if masa %}Başka belge yükle{% else %}Belge yükle{% endif %}</h2>
+        <details class="panel om-detay" id="belge-yukle"{% if not masa or model_akisi or belge_formu.errors %} open{% endif %}>
+          <summary><h2>{% if masa %}Başka belge yükle{% else %}Belge yükle{% endif %}</h2></summary>
           <form method="post" enctype="multipart/form-data" action="{% url 'belge_yukle' basvuru.pk %}" class="form">
             {% csrf_token %}
             {% include "basvurular/_alanlar.html" with form=belge_formu %}
@@ -110,26 +119,27 @@
             {% endif %}
             <div class="eylemler"><button type="submit" class="dugme">Belge yükle</button></div>
           </form>
-        </section>
+        </details>
       {% endif %}
 
       {% if masa.eylem.tur == "gonder" %}
       {% elif duzenlenebilir and model_akisi or duzenlenebilir and imzali or duzenlenebilir and gonderim_formu.errors %}
-        <section class="panel">
-          <h2>Başvuruyu gönder</h2>
+        {# Masada asıl iş başka olsa da sunucunun kabul ettiği her gönderim buradan yapılabilir. #}
+        <details class="panel om-detay" id="basvuru-gonder"{% if not masa or gonderim_formu.errors %} open{% endif %}>
+          <summary><h2>Başvuruyu gönder</h2></summary>
           <p><a href="{% url 'aydinlatma_metni' %}" target="_blank" rel="noopener">Aydınlatma metni</a></p>
           <form method="post" action="{% url 'basvuru_gonder' basvuru.pk %}" class="form">
             {% csrf_token %}
             {% include "basvurular/_alanlar.html" with form=gonderim_formu %}
             <div class="eylemler"><button type="submit" class="dugme dugme-birincil">Gönder</button></div>
           </form>
-        </section>
+        </details>
       {% endif %}
     </div>
 
     <div class="kolon">
-      <section class="panel">
-        <h2>Belgeler</h2>
+      <details class="panel om-detay"{% if not masa %} open{% endif %}>
+        <summary><h2>Belgeler</h2></summary>
         <ul class="belge-listesi">
           {% for belge in belgeler %}
             <li>
@@ -146,14 +156,14 @@
             <li class="bos-satir">Henüz belge yüklenmedi.</li>
           {% endfor %}
         </ul>
-      </section>
+      </details>
     </div>
   </div>
 
   {{ itiraz_hatalari|default_if_none:"" }}
   {% if maddeler %}
-    <section class="bolum">
-      <h2>{% if hoca_kontrolu %}{{ basvuru.form_adi }} denetim sonucu{% else %}{{ basvuru.form_adi }} ön kontrol sonucu{% endif %}</h2>
+    <details class="bolum om-detay"{% if not masa or itiraz_edebilir %} open{% endif %}>
+      <summary><h2>{% if hoca_kontrolu %}{{ basvuru.form_adi }} denetim sonucu{% else %}{{ basvuru.form_adi }} ön kontrol sonucu{% endif %}</h2></summary>
       <div class="tablo-cerceve">
         <table class="tablo tablo-kart">
           <thead>
@@ -197,7 +207,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   {% endif %}
   {% if masa %}</div>{% endif %}
 {% endblock %}

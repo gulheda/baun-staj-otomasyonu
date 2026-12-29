@@ -5,6 +5,7 @@ birkaç öğrenci olarak gezilir; sayfalar göreli bağlantılı HTML olarak yaz
 """
 
 import html
+import json
 import mimetypes
 import posixpath
 import re
@@ -13,6 +14,7 @@ import zipfile
 from argparse import ArgumentParser
 from collections import deque
 from collections.abc import Callable
+from datetime import timedelta
 from io import BytesIO, StringIO
 from math import atan2, degrees, hypot
 from pathlib import Path
@@ -32,6 +34,7 @@ from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from staj_denetim.pdf_yapisi import sayfa_goruntusu
+from staj_denetim.takvim import is_gunleri
 
 from ...belgeler import pdf_kucuk_resim
 from ...models import Basvuru, Kullanici
@@ -50,6 +53,8 @@ OGRENCI_DURUMLARI = (
     Basvuru.Durum.STAJDA,
     Basvuru.Durum.TAMAMLANDI,
 )
+YENI = "ogrenci-yeni/basvuru.html"  # tanıtımda açık tek form: yeni başvuru (W-30)
+ACIK = "data-tanitim-acik"  # bu işaretli form kapatılmaz; gönderimi tarayıcıda canlandırılır
 ISARET = ".nojekyll"  # GitHub Pages Jekyll'i atlasın; aynı zamanda "bu klasörü biz yazdık" işareti
 _BAGLANTI = re.compile(r'\b(href|src|action)="([^"]*)"')
 _CSS_URL = re.compile(r"""url\(\s*["']?([^"')]+)""")
@@ -83,6 +88,8 @@ def formlari_kapat(metin: str) -> str:
 
     def kapat(m: re.Match[str]) -> str:
         form = _CSRF.sub("", m.group(0))
+        if ACIK in form.split(">", 1)[0]:
+            return form
         if f'action="{cikis}"' in form:
             dugme = re.search(r"<button[^>]*>(.*?)</button>", form, re.S)
             return f'<a class="yan-dugme" href="{reverse("giris")}">{dugme.group(1)}</a>'
@@ -277,6 +284,8 @@ class _Gezgin:
             return KAPALI
         if ad == "giris":
             return "index.html"  # "Başa dön" ve çıkış
+        if ad == "basvuru_yeni":
+            return YENI
         if ad in DOSYALAR:
             return self._dosya(istemci, parca.path)
         if ad not in SAYFALAR:
@@ -321,6 +330,57 @@ class _Gezgin:
             self._yaz(dosya, _belgeyi_guvenli_yap(uzanti, icerik))
             self.dosyalar[yol] = dosya
         return self.dosyalar[yol]
+
+
+def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
+    """Boş bir taslağın EK-1 formu, açık ve gönderimi tarayıcıda canlandırılan sayfa olarak.
+
+    Sunucu yok: tanitim_yeni.js tarih, iş günü ve son başvuru gününe bakıp sonucu gösterir.
+    """
+    ogrenci = Kullanici.objects.create_user(
+        "tanitim-yeni@ornek.test", ogrenci_no="202313709999", first_name="Ece", last_name="Yeni"
+    )
+    basvuru = Basvuru.objects.create(ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1)
+    istemci = Client(HTTP_HOST="localhost")
+    istemci.force_login(ogrenci)
+    metin = istemci.get(reverse("ek1_formu", args=[basvuru.pk])).content.decode()
+    metin = re.sub(r'<a class="geri"[^>]*>.*?</a>', "", metin, flags=re.S)
+    metin = metin.replace("<h1>EK-1 formu</h1>", "<h1>Yeni başvuru</h1>", 1)
+    metin = metin.replace(
+        '<form method="post" novalidate class="form ek1-form">',
+        # method="dialog": JS çalışmasa da form hiçbir yere gönderilmez.
+        f'<form method="dialog" {ACIK} class="form ek1-form">', 1,
+    )
+    bugun = timezone.localdate()
+    # shortcut: iş günleri dışa aktarım gününden 2 yıl ileriye kadar; sonrası sayılmaz.
+    gunler = [g.isoformat() for g in is_gunleri(bugun, bugun + timedelta(days=730), False)]
+    goreli = posixpath.relpath(sonraki, posixpath.dirname(YENI))
+    sonuc = render_to_string(
+        "basvurular/_tanitim_yeni_sonuc.html",
+        {"sonraki": goreli, "bas": posixpath.relpath("index.html", posixpath.dirname(YENI))},
+    )
+    metin = metin.replace(
+        '<div class="form-sayfa">',
+        sonuc + f'<script type="application/json" id="tanitim-is-gunleri">{json.dumps(gunler)}'
+        '</script><div class="form-sayfa">', 1,
+    )
+    betik = f'<script src="{settings.STATIC_URL}basvurular/tanitim_yeni.js" defer></script>'
+    metin = formlari_kapat(metin.replace("</head>", betik + "</head>"))
+    sayfalar = {"basvuru_yeni": YENI, "basvurularim": sonraki, "anasayfa": sonraki}
+
+    def hedef(adres: str) -> str | None:
+        if not adres.startswith("/"):
+            return None  # sonuç bölümündeki bağlantılar zaten göreli
+        statik = urlsplit(settings.STATIC_URL).path
+        if adres.startswith(statik):
+            return "static/" + adres.removeprefix(statik)
+        try:
+            ad = resolve(urlsplit(adres).path).url_name
+        except Resolver404:
+            return KAPALI
+        return "index.html" if ad == "giris" else sayfalar.get(ad, KAPALI)
+
+    gezgin._yaz(YENI, yeniden_yaz(metin, YENI, hedef).encode())
 
 
 def baglantilari_denetle(cikti: Path) -> list[str]:
@@ -416,12 +476,18 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
             "adres": adres,
         })
 
+    sonraki = next(
+        (o["adres"] for o in ogrenciler if o["durum_kodu"] == Basvuru.Durum.INCELEMEDE),
+        ogrenciler[0]["adres"] if ogrenciler else "index.html",
+    )
+    yeni_basvuru_sayfasi(gezgin, sonraki)
+
     giris = render_to_string(
         "basvurular/statik_giris.html",
         {
             "komisyon_adresi": komisyon_adresi,
             "ogrenciler": ogrenciler,
-            "tarih": f"{timezone.localdate():%d.%m.%Y}",
+            "yeni_adresi": YENI,
             "DEMO_GIRIS": True,  # istek yok: bağlam işlemcisi çalışmaz, şerit yine çıksın
         },
     )

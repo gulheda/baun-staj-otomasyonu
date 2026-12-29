@@ -14,7 +14,7 @@
       {% csrf_token %}
       {% include "basvurular/_alanlar.html" with form=form %}
       <div class="eylemler">
-        <button type="submit" class="dugme dugme-birincil">Kaydet</button>
+        <button type="submit" class="dugme dugme-birincil">{% if basvuru %}Kaydet{% else %}Devam et{% endif %}</button>
       </div>
     </form>
   </div>

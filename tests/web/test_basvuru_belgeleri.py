@@ -69,8 +69,7 @@ def test_ogrenci_basvuru_olusturur_ve_gonderir(
     assert basvuru.bitis_tarihi == date(2026, 8, 28)
     liste = client.get(reverse("basvurularim")).content.decode()
     assert "Yeni başvuru" in liste
-    assert "Taslak" in liste
-    assert timezone.localdate(basvuru.olusturma).strftime("%d.%m.%Y") in liste
+    assert 'id="om-baslik"' in liste
     ayrinti = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
     assert "Aydınlatma metnini okudum" in ayrinti
     assert reverse("aydinlatma_metni") in ayrinti

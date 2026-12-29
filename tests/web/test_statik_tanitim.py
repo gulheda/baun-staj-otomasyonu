@@ -53,7 +53,21 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
         for yol in cikti.rglob("*.html")
     }
     index = sayfalar["index.html"]
-    assert "Tanıtım sürümü · sentetik veri, işlemler kapalı" in index
+    # Tanıtım uyarısı yalnız üst şeritte, bir kez; slogan yok.
+    assert index.count("sentetik veri, işlemler kapalı") == 1
+    assert "<h1>Staj otomasyonu</h1>" in index
+    # Yeni başvuru tanıtımda açık: giriş sayfasından ve öğrenci menüsünden aynı sayfaya gidilir.
+    assert 'href="ogrenci-yeni/basvuru.html"' in index
+    yeni = sayfalar["ogrenci-yeni/basvuru.html"]
+    acik = re.search(r"<form[^>]*data-tanitim-acik[^>]*>.*?</form>", yeni, re.S)[0]
+    assert " disabled" not in acik and "action=" not in acik and "csrfmiddlewaretoken" not in acik
+    assert '<form method="dialog"' in acik  # JS'siz de hiçbir yere gönderilmez
+    assert 'id="tanitim-sonuc"' in yeni and 'src="../static/basvurular/tanitim_yeni.js"' in yeni
+    assert all(
+        'href="../ogrenci-yeni/basvuru.html"' in m
+        for ad, m in sayfalar.items()
+        if ad.startswith("ogrenci-") and not ad.startswith("ogrenci-yeni")
+    )
     assert 'href="komisyon/komisyon-masa.html"' in index
     assert index.count('class="durum"') == 3
     assert any("Dönem stajı" in m for ad, m in sayfalar.items() if ad.startswith("ogrenci-1/"))

@@ -7,34 +7,32 @@
   {% if masa %}
     {% include "basvurular/_ogrenci_masa.html" %}
     <div class="icerik om-ayrinti">
-      <div class="sayfa-baslik">
-        <div>
-          <span class="evrak-no">{{ basvuru.evrak_no }}</span>
-          <h2 class="om-ayrinti-baslik">{{ basvuru }}</h2>
-          <p class="kart-alt"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span> · {{ basvuru.firma_adi|default:"Firma henüz yazılmadı" }} · Oluşturma <span class="sayi">{{ basvuru.olusturma|date:"d.m.Y" }}</span></p>
-        </div>
-        <a class="dugme" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Belgeler ve ayrıntılar<svg class="i"><use href="#i-arrow"/></svg></a>
-      </div>
+      {# İlk ekranda yalnız masa; belgeler ve diğer başvurular katlı. "Yeni başvuru" üst menüde. #}
+      <details class="panel om-detay">
+        <summary><h2>Belgeler</h2></summary>
+        <ul class="belge-listesi">
+          {% for belge in belgeler %}
+            <li><span class="belge-ad"><span class="belge-tur">{{ belge.get_tur_display }}</span> · {{ belge.ozgun_ad }}</span><span class="belge-eylem"><a href="{% url 'belge_indir' belge.pk %}">İndir</a></span></li>
+          {% empty %}
+            <li class="bos-satir">Henüz belge yok.</li>
+          {% endfor %}
+        </ul>
+        <p class="om-alt"><a href="{% url 'basvuru_ayrinti' basvuru.pk %}">Tüm ayrıntılar<svg class="i"><use href="#i-arrow"/></svg></a></p>
+      </details>
       {% if digerleri %}
-        <h2 class="om-diger-baslik">Diğer başvuruların</h2>
+        <details class="panel om-detay">
+        <summary><h2>Diğer başvuruların</h2></summary>
         <ul class="basvuru-kartlari">
           {% for diger in digerleri %}
             {% adimlar diger as ilerleme %}
             <li class="basvuru-karti kart">
-              <span class="evrak-no">{{ diger.evrak_no }}</span>
               <a href="{% url 'basvuru_ayrinti' diger.pk %}">{{ diger }}</a>
-              <p class="kart-alt">{{ diger.firma_adi|default:"Firma henüz yazılmadı" }} · Oluşturma <span class="sayi">{{ diger.olusturma|date:"d.m.Y" }}</span></p>
-              <div class="kart-ilerleme">
-                <span class="durum" data-durum="{{ diger.durum }}">{{ diger.get_durum_display }}</span>
-                <span class="ikincil"><span class="sayi">{{ ilerleme.biten }}/{{ ilerleme.toplam }}</span> adım</span>
-              </div>
+              <div class="kart-ilerleme"><span class="durum" data-durum="{{ diger.durum }}">{{ diger.get_durum_display }}</span></div>
               <div class="parcali" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</div>
             </li>
           {% endfor %}
         </ul>
-      {% endif %}
-      {% if yeni_basvuru %}
-        <p><a class="om-tum" href="{% url 'basvuru_yeni' %}"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></p>
+        </details>
       {% endif %}
     </div>
   {% else %}
@@ -49,7 +47,6 @@
     <ul class="basvuru-kartlari">
       <li class="bos kart">
         <p class="bos-baslik">Başvuru bulunamadı.</p>
-        <p class="ikincil">Staja başlamak için yeni bir başvuru oluşturun; ardından EK-1 formunu doldurursunuz.</p>
       </li>
     </ul>
   {% endif %}

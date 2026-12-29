@@ -5,14 +5,13 @@
   <div class="form-sayfa">
     <header class="form-baslik">
       {% if basvuru.donem_staji %}
-        <h1>EK-1A zorunlu staj kabul formu (dönem içi)</h1>
-        <p class="ikincil">Staj süresi 20 staj günüdür. Haftada en az 3 gün seçersiniz; yalnız işaretlediğiniz günler sayılır. Ders veya sınavınız olan günlerde staj yapılmaz.</p>
+        <h1>EK-1A formu</h1>
+        <p class="ikincil">20 staj günü; haftada en az 3 gün.</p>
       {% else %}
-        <h1>EK-1 zorunlu staj kabul formu</h1>
-        <p class="ikincil">Staj süresi 20 iş günüdür. Komisyon onayına kadar cumartesi iş günü sayılmaz.</p>
+        <h1>EK-1 formu</h1>
+        <p class="ikincil">20 iş günü; cumartesi sayılmaz.</p>
       {% endif %}
-      <p class="ikincil">Bilgileri değiştirirseniz belgeyi yeniden imzalatıp yüklemeniz gerekir.</p>
-      <p class="ipucu">Kontrol et, eksik ya da kurala uymayan alanları gösterir.</p>
+      {% if form.instance.pk %}<p class="ikincil">Formu değiştirirsen {% if basvuru.donem_staji %}EK-1A'yı{% else %}EK-1'i{% endif %} yeniden imzalatıp yüklemen gerekir.</p>{% endif %}
     </header>
     {% if kaydedildi %}
       <p role="status" class="uyari uyari-tamam">Form kaydedildi. {% if form.errors and not form.non_field_errors %}İşaretli alanları düzeltin.{% endif %}</p>
@@ -23,15 +22,14 @@
       {% csrf_token %}
       {{ form.non_field_errors }}
       {% for alan in form %}
-        {% if alan.name == "ogrenci_no" %}<section class="form-bolum"><h2>Öğrenci bilgileri</h2><div class="alan-izgara">
-        {% elif alan.name == "firma_adi" %}</div></section><section class="form-bolum"><h2>Firma bilgileri</h2><div class="alan-izgara">
-        {% elif alan.name == "yurt_disi" %}</div></section><section class="form-bolum"><h2>Staj bilgileri</h2><div class="alan-izgara">
-        {% elif alan.name == "yetkili_ad_soyad" %}</div></section><section class="form-bolum"><h2>İşveren veya yetkili</h2><div class="alan-izgara">{% endif %}
+        {% if alan.name == "ogrenci_no" %}<fieldset class="form-bolum"><legend>Öğrenci</legend><div class="alan-izgara">
+        {% elif alan.name == "firma_adi" %}</div></fieldset><fieldset class="form-bolum"><legend>Staj yeri</legend><div class="alan-izgara">
+        {% elif alan.name == "baslangic" %}</div></fieldset><fieldset class="form-bolum"><legend>Tarihler</legend><div class="alan-izgara">
+        {% elif alan.name == "yetkili_ad_soyad" %}</div></fieldset><fieldset class="form-bolum"><legend>Yetkili</legend><div class="alan-izgara">{% endif %}
         {% include "basvurular/_alan.html" %}
-        {% if forloop.last %}</div></section>{% endif %}
+        {% if forloop.last %}</div></fieldset>{% endif %}
       {% endfor %}
       <div class="kaydet-cubugu">
-        <p class="ipucu">Kontrol, formu kaydeder ve kuralları denetler.</p>
         <div class="eylemler">
           <button type="submit" name="islem" value="kontrol" class="dugme{% if not maddeler or form.errors %} dugme-birincil{% endif %}">Kontrol et</button>
           {% if maddeler and not form.errors %}
@@ -41,8 +39,9 @@
       </div>
     </form>
     {% if maddeler %}
-      <section class="bolum">
-        <h2>Kontrol sonuçları</h2>
+      {# Hatalar zaten alanların altında; tam tablo isteyene açılır. #}
+      <details class="bolum om-detay">
+        <summary><h2>Kontrol sonuçları</h2></summary>
         <div class="tablo-cerceve">
           <table class="tablo tablo-kart">
             <thead><tr><th>Madde</th><th>Sonuç</th><th>Gerekçe</th></tr></thead>
@@ -57,7 +56,7 @@
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
     {% endif %}
   </div>
 {% endblock %}

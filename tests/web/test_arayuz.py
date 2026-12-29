@@ -203,7 +203,7 @@ def test_evrak_numarasi_liste_ve_ayrintida_gorunur(
     ogrenci_sayfasi = client.get(reverse("basvuru_ayrinti", args=[ek1_basvurusu.pk]))
     assert no in ogrenci_sayfasi.content.decode()
     # İncelemedeki başvuru: 7 adımdan 1'i tamam, şu an 2. adım (W-19 masası).
-    assert "<b>Adım 2 / 7</b>" in ogrenci_sayfasi.content.decode()
+    assert "7 adımdan 1 tamam" in ogrenci_sayfasi.content.decode()
 
 
 @pytest.mark.parametrize(
@@ -370,7 +370,7 @@ def test_ogrenci_ayrintisinda_ve_listede_yol_cizgisi(
     # W-27: adımlar masada her zaman görünen dikey liste (ayrı pencere yok).
     yol = re.search(r'<ol class="om-adimlar.*?</ol>', sayfa, re.S).group(0)
     assert yol.count('class="om-adim bitti"') == 1
-    simdiki = r'om-adim simdi" aria-current="step">.*?Komisyon incelemesi.*?Şu an'
+    simdiki = r'om-adim simdi" aria-current="step">.*?Komisyon incelemesi.*?om-adim-not'
     assert re.search(simdiki, yol, re.S)
     liste = client.get(reverse("basvurularim")).content.decode()
     assert 'class="om-adimlar' in liste and 'id="om-baslik"' in liste

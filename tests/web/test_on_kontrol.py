@@ -143,7 +143,7 @@ def test_gonderim_sonuc_etiketler_ve_sistem_gecmisi(
     assert is_.durum == DenetimIsi.Durum.BEKLIYOR
     ayrinti = reverse("basvuru_ayrinti", args=[basvuru.pk])
     once = client.get(ayrinti).content.decode()
-    assert "Ön kontrol sürüyor" in once
+    assert "ön kontrolde." in once
     assert 'http-equiv="refresh" content="5"' in once
 
     _kuyrugu_isle()

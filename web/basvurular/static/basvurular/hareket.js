@@ -1,4 +1,4 @@
-// Hareket: açılış sıralaması, akan rakamlar, satır → başlık geçişi, "Uygun" tiki.
+// Hareket: açılış sıralaması, akan rakamlar, satır → başlık geçişi.
 // JS yoksa ya da hareket azaltılmışsa sayfa doğrudan son durumda görünür (sunucu HTML'i son durumu taşır).
 (function () {
   var kok = document.documentElement;
@@ -25,16 +25,8 @@
     });
   }
 
-  // Kontrol listesinde "Uygun" seçeneğine çizilerek beliren tik eklenir.
-  function tikler() {
-    document.querySelectorAll('.madde label:has(input[value="UYGUN"])').forEach(function (etiket) {
-      etiket.insertAdjacentHTML("beforeend", '<svg class="tik" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>');
-    });
-  }
-
   document.addEventListener("DOMContentLoaded", function () {
     if (kok.classList.contains("acilis")) sayilar();
-    tikler();
   });
 
   // Satır → başlık: view-transition-name sayfada tekil olmalı; yalnız gidilen/gelinen satıra verilir.

@@ -1,12 +1,11 @@
-{% load arayuz %}{# Öğrenci ekranı: solda dev başlık, tek iş ve sarı düğme; ortada masadaki dosya; sağda 7 adım. Dosya yalnız görsel; her iş metin ve düğmeyle yapılır. #}
-{% with eylem=masa.eylem ilerleme=masa.ilerleme sonraki=masa.ilerleme.biten|add:1 %}
-<section class="masa om{% if masa.sorun %} om-sorun{% endif %}" aria-labelledby="om-baslik">
+{% load arayuz %}{# Öğrenci ekranı: dev başlık, (varsa) komisyonun notu, tek mavi düğme ve tek satır ilerleme; yanda küçük 3B dosya. Dosya yalnız görsel; her iş metin ve düğmeyle yapılır. #}
+{% with eylem=masa.eylem ilerleme=masa.ilerleme %}
+<section class="masa om{% if masa.sorun %} om-sorun{% endif %}" aria-labelledby="om-baslik" data-adim="{{ masa.adim }}">
   <div class="om-sahne" aria-hidden="true">
     <div class="masa-statik{% if not masa.sahne.kagitlar %} masa-statik-bos{% endif %}"></div>
     <canvas class="masa-sahne" id="om-sahne" hidden></canvas>
   </div>
   <div class="om-metin">
-    <p class="om-durum"><b>Adım {{ masa.adim }} / {{ masa.toplam }}</b><span>{{ masa.durum }}</span></p>
     <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
     <h1 id="om-baslik" tabindex="-1"{% if masa.baslik|length > 20 %} class="uzun"{% endif %}>{{ masa.baslik|vurgula:masa.vurgu }}</h1>
     {% if masa.aciklama %}<p class="om-aciklama">{{ masa.aciklama }}</p>{% endif %}
@@ -15,6 +14,7 @@
       <div class="om-not">
         <p class="om-not-kim">{{ masa.not_kim }}</p>
         {{ masa.not_metni|linebreaks }}
+        {% if masa.not_maddeler %}<p class="om-not-maddeler">Uygun değil: {{ masa.not_maddeler|join:", " }}</p>{% endif %}
       </div>
     {% endif %}
     {% if masa.defter_notlari %}
@@ -35,7 +35,6 @@
       <div class="om-eylem">
         {% if eylem.tur == "baglanti" %}
           <a class="om-dugme" href="{{ eylem.adres }}">{{ eylem.etiket }}<svg class="i"><use href="#i-arrow"/></svg></a>
-          {% if eylem.ipucu %}<p class="om-ipucu">{{ eylem.ipucu }}</p>{% endif %}
         {% elif eylem.tur == "gonder" %}
           <form method="post" action="{% url 'basvuru_gonder' basvuru.pk %}" class="om-gonder">
             {% csrf_token %}
@@ -48,7 +47,8 @@
             {% csrf_token %}
             <input type="hidden" name="tur" value="{{ eylem.belge_turu }}">
             <div class="om-hata" role="alert"{% if not yukleme_hatalari %} hidden{% endif %}><svg class="i"><use href="#i-uyari"/></svg><span>{% for hata in yukleme_hatalari %}{{ hata }} {% endfor %}</span></div>
-            <button type="button" class="om-dugme om-sec"><svg class="i"><use href="#i-out"/></svg>{{ eylem.etiket }}</button>
+            <button type="button" class="om-dugme om-sec" title="{{ eylem.ipucu }}" aria-describedby="om-ipucu"><svg class="i"><use href="#i-out"/></svg>{{ eylem.etiket }}</button>
+            <span class="gizli-metin" id="om-ipucu">{{ eylem.ipucu }}</span>
             <label class="om-girdi-etiket" for="om-dosya">{{ eylem.belge_adi }} dosyası ({{ eylem.tur_adi }})</label>
             <input type="file" id="om-dosya" class="om-dosya" name="dosya" accept="{{ eylem.uzanti }}{% if eylem.uzanti == '.pdf' %},application/pdf{% endif %}" required>
             <div class="om-secilen" hidden>
@@ -61,29 +61,31 @@
               <button type="button" class="om-ikincil om-vazgec">Vazgeç</button>
             </div>
             <div class="om-cubuk" hidden><i></i></div>
-            <p class="om-ipucu">{{ eylem.ipucu }}</p>
           </form>
         {% endif %}
-        {% for ikinci in eylem.ikinci %}<p class="om-ikinci"><a href="{{ ikinci.adres }}">{{ ikinci.etiket }}</a></p>{% endfor %}
+        {% if eylem.ikinci %}<p class="om-ikinci">{% for ikinci in eylem.ikinci %}<a href="{{ ikinci.adres }}">{{ ikinci.etiket }}</a>{% endfor %}</p>{% endif %}
       </div>
     {% endif %}
 
-    {% if masa.sayilar %}
-      <ul class="masa-rakamlar om-rakamlar">
-        {% for sayi in masa.sayilar %}<li><b>{{ sayi.deger }}</b><span>{{ sayi.etiket }}</span></li>{% endfor %}
-      </ul>
-    {% endif %}
+    {# İlerleme: tek satır 7 parçalı çubuk; adım listesi isteyene açılır. #}
+    <details class="om-ilerleme{% if ilerleme.sorun %} om-adimlar-sorun{% endif %}">
+      <summary>
+        <span class="om-parcalar" aria-hidden="true">{% for adim in ilerleme.liste %}<i class="{{ adim.hal }}"></i>{% endfor %}</span>
+        <span>Adım {{ masa.adim }} / {{ masa.toplam }} · {{ masa.adim_adi }}</span>
+      </summary>
+      <ol class="om-adimlar" aria-label="Başvuru adımları, {{ ilerleme.toplam }} adımdan {{ ilerleme.biten }} tamam">
+        {% for adim in ilerleme.liste %}
+          <li class="om-adim {{ adim.hal }}"{% if adim.hal == "simdi" %} aria-current="step"{% endif %}>
+            <b aria-hidden="true">{% if adim.hal == "bitti" %}<svg class="i"><use href="#i-check"/></svg>{% else %}{{ forloop.counter }}{% endif %}</b>
+            <span><span class="gizli-metin">{% if adim.hal == "bitti" %}Tamamlandı: {% elif adim.hal == "simdi" %}Şu anki adım: {% else %}Sıradaki: {% endif %}</span>{{ adim.ad }}</span>
+            {% if adim.tarih %}<small>{{ adim.tarih }}</small>{% endif %}
+            {% if adim.hal == "simdi" %}<span class="om-adim-not">{{ adim.aciklama }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    </details>
+    {% if masa.tarih_satiri %}<p class="om-tarih">{{ masa.tarih_satiri }}</p>{% endif %}
   </div>
-  <ol class="om-adimlar{% if ilerleme.sorun %} om-adimlar-sorun{% endif %}" aria-label="Başvuru adımları, {{ ilerleme.toplam }} adımdan {{ ilerleme.biten }} tamam">
-    {% for adim in ilerleme.liste %}
-      <li class="om-adim {{ adim.hal }}"{% if adim.hal == "simdi" %} aria-current="step"{% endif %}>
-        <b aria-hidden="true">{% if adim.hal == "bitti" %}<svg class="i"><use href="#i-check"/></svg>{% else %}{{ forloop.counter }}{% endif %}</b>
-        <span><span class="gizli-metin">{% if adim.hal == "bitti" %}Tamamlandı: {% elif adim.hal == "simdi" %}Şu anki adım: {% else %}Sıradaki: {% endif %}</span>{{ adim.ad }}</span>
-        {% if adim.hal == "simdi" %}<small>Şu an</small>{% elif adim.tarih %}<small>{{ adim.tarih }}</small>{% endif %}
-        {% if adim.hal == "simdi" or forloop.counter0 == sonraki %}<span class="om-adim-not">{{ adim.aciklama }}</span>{% endif %}
-      </li>
-    {% endfor %}
-  </ol>
 </section>
 {{ masa.sahne|json_script:"om-veri" }}
 {% endwith %}
