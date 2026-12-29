@@ -19,6 +19,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from .belgeler import XLSX_ICERIK_TURU, belge_islemi, belge_kaydet
+from .defter import ogrenci_bulgulari
 from .denetim import maddeleri_kaydet
 from .forms import (
     BasvuruFormu,
@@ -162,6 +163,7 @@ def basvurularim(request: HttpRequest) -> HttpResponse:
             "yeni_basvuru": True,
             "basvuru": ilk,
             "masa": masa,
+            "defter_bulgulari": ogrenci_bulgulari(ilk) if ilk else None,
             "digerleri": basvurular[1:] if ilk else (),
             "belgeler": ilk.belgeler.filter(etkin=True) if ilk else (),
             "gonderim_formu": GonderimFormu(),
@@ -345,6 +347,7 @@ def _ayrintiyi_goster(
             ),
             "belge_formu": diger_belge_formu or BelgeFormu(model_akisi=basvuru.model_akisi),
             "masa": masa,
+            "defter_bulgulari": ogrenci_bulgulari(basvuru) if sahibi else None,
             "yukleme_hatalari": yukleme_hatalari,
             "gonderim_formu": gonderim_formu if gonderim_formu is not None else GonderimFormu(),
             "itiraz_hatalari": itiraz_formu.errors if itiraz_formu is not None else None,

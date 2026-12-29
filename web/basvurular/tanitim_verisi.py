@@ -118,6 +118,47 @@ def _sayfalar(baslik: str, adet: int = 1, imza: Image.Image | None = None) -> by
     return cikti.getvalue()
 
 
+def _metin_pdf(sayfalar: list[list[str]]) -> bytes:
+    """Metin katmanı olan küçük PDF (Helvetica, cp1252); yeni bağımlılık gerektirmez."""
+    nesneler = [
+        b"<</Type/Catalog/Pages 2 0 R>>",
+        b"",
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+    ]
+    for satirlar in sayfalar:
+        akis = b"BT /F 12 Tf 16 TL 60 780 Td " + b"".join(
+            b"(%s) Tj T* " % s.encode("cp1252") for s in satirlar  # parantezsiz metin
+        ) + b"ET"
+        nesneler.append(
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 3 0 R>>>>"
+            b"/Contents %d 0 R>>" % (len(nesneler) + 2)
+        )
+        nesneler.append(b"<</Length %d>>stream\n%s\nendstream" % (len(akis), akis))
+    cocuklar = b" ".join(b"%d 0 R" % no for no in range(4, len(nesneler), 2))
+    nesneler[1] = b"<</Type/Pages/Kids[%s]/Count %d>>" % (cocuklar, len(sayfalar))
+    pdf, yerler = bytearray(b"%PDF-1.4\n"), []
+    for no, nesne in enumerate(nesneler, start=1):
+        yerler.append(len(pdf))
+        pdf += b"%d 0 obj%s endobj\n" % (no, nesne)
+    xref, adet = len(pdf), len(nesneler) + 1
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % adet
+    pdf += b"".join(b"%010d 00000 n \n" % yer for yer in yerler)
+    pdf += b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (adet, xref)
+    return bytes(pdf)
+
+
+def _bulgulu_defter(basvuru: Basvuru) -> bytes:
+    """Ön kontrol örneği: bir iş gününün sayfası ve vlog bağlantısı eksik."""
+    gunler = is_gunleri(basvuru.baslangic_tarihi, basvuru.bitis_tarihi, False)
+    del gunler[len(gunler) // 2]
+    kapak = [
+        "SENTETIK STAJ DEFTERI", basvuru.ogrenci.get_full_name(), basvuru.ogrenci.ogrenci_no
+    ]
+    return _metin_pdf([kapak] + [
+        [f"{gun:%d.%m.%Y}", f"Sentetik staj notu {no}"] for no, gun in enumerate(gunler, start=1)
+    ])
+
+
 def _imzali_ek1(alan: Ek1Alanlari, varyant: Varyant, rastgele: Random) -> bytes:
     docx = BytesIO()
     _docx_doldur(alan, varyant, rastgele).save(docx)
@@ -200,12 +241,17 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
 
     _yukle(ogrenci, basvuru, Belge.Tur.EK1_IMZALI, _imzali_ek1(alan, varyant, rastgele))
     _gonder(views.basvuru_gonder, ogrenci, basvuru, {"aydinlatma_okundu": "on"})
-    _ilerlet(basvuru.pk, ogrenci, hedef, komisyon)
+    _ilerlet(
+        basvuru.pk, ogrenci, hedef, komisyon,
+        bulgulu=hedef == D.DEFTER_YUKLENDI and sira == HEDEFLER.index(hedef) + 1,
+    )
     # Uydurma adreslere (ve komisyona) tanıtım e-postası gönderilmesin.
     Bildirim.objects.filter(basvuru=basvuru).update(durum=Bildirim.Durum.IPTAL)
 
 
-def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanici) -> None:
+def _ilerlet(
+    basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanici, *, bulgulu: bool
+) -> None:
     def guncel() -> Basvuru:
         return Basvuru.objects.get(pk=basvuru_id)
 
@@ -261,7 +307,9 @@ def _ilerlet(basvuru_id: int, ogrenci: Kullanici, hedef: str, komisyon: Kullanic
         kayit.baslangic, kayit.bitis = ilk, son
         kayit.save(update_fields=["baslangic", "bitis"])
         return
-    _yukle(ogrenci, guncel(), Belge.Tur.DEFTER, _sayfalar("STAJ DEFTERI", 3))
+    basvuru = guncel()
+    defter = _bulgulu_defter(basvuru) if bulgulu else _sayfalar("STAJ DEFTERI", 3)
+    _yukle(ogrenci, basvuru, Belge.Tur.DEFTER, defter)
     if hedef == D.DEFTER_YUKLENDI:
         return
     gec("defteri_onayla")

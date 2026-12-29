@@ -29,6 +29,14 @@
       {% endif %}
     </form>
   {% endif %}
+  {% if bulgular is not None %}
+    <section class="panel">
+      <h2>Otomatik kontrol</h2>
+      {% url 'belge_indir' belge.pk as pdf_adresi %}
+      {% include "basvurular/_defter_bulgulari.html" with adres=pdf_adresi %}
+      <p class="ipucu">Gözle bakın: imza ve kaşe, QR kodu, vlog süresi.</p>
+    </section>
+  {% endif %}
   {% if belge %}
     {% url 'belge_indir' belge.pk as pdf_adresi %}
     {% if not sayfalar %}<p role="alert" class="uyari uyari-hata">Defterin sayfaları açılamadı.</p>{% endif %}
