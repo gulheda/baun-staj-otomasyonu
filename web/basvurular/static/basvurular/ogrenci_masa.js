@@ -121,8 +121,7 @@
   function sahneyiKur() {
     var canvas = document.getElementById("om-sahne");
     var veriEl = document.getElementById("om-veri");
-    // Telefonda dosya gizli (CSS): sahne hiç kurulmaz.
-    if (!canvas || !veriEl || AZ_HAREKET || !window.MasaSahne || matchMedia("(max-width: 760px)").matches) return null;
+    if (!canvas || !veriEl || AZ_HAREKET || !window.MasaSahne) return null;
     var S = window.MasaSahne(canvas);
     if (!S) return null;
     var THREE = S.THREE, camera = S.camera, dosya = S.dosya, VERI = JSON.parse(veriEl.textContent);
@@ -176,21 +175,13 @@
       dosya.add(hayalet);
     }
 
+    // Ölçü komisyon ana masasıyla aynı (ana_masa.js): değişirse ikisi birlikte değişmeli.
     S.boyutla(function (W, H) {
-      if (W < 760) { // telefon: dosya üstte, metin altta
-        dosya.position.set(0.25, 0, 0.55);
-        camera.zoom = Math.min(1.2, camera.aspect * 1.2);
-        camera.setViewOffset(W, H, W * 0.03, -H * 0.06, W, H);
-      } else if (W < 1240) { // orta genişlik: dosya sağda
-        dosya.position.set(0.2, 0, 0.9);
-        camera.zoom = 0.62 * Math.max(0.7, Math.min(0.9, W / 1320));
-        camera.setViewOffset(W, H, -W * 0.3, -H * 0.02, W, H);
-      } else { // metin solda, dosya sağda
-        dosya.position.set(0.2, 0, 0.9);
-        // Dosya küçük ve sağda: içerikle yarışmasın.
-        camera.zoom = 0.58 * Math.min(1.15, W / 1440);
-        camera.setViewOffset(W, H, -W * 0.28, -H * 0.03, W, H);
-      }
+      var dar = W < 720, yigin = matchMedia("(max-width: 900px)").matches;
+      var zoom = dar ? Math.min(1, W / (yigin ? 860 : H) * 1.15) : Math.max(0.78, Math.min(1, W / 1320));
+      // Dar ekranda sahne kutusu kısa: komisyonun 860px'lik sahnesindeki piksel ölçüsü korunur.
+      camera.zoom = yigin ? zoom * 860 / H : zoom;
+      camera.setViewOffset(W, H, dar ? W * 0.02 : -W * 0.24, yigin ? -H * 0.035 : -H * 0.02, W, H);
     });
 
     var baslangic = null, girisBitti = false, gecis = null;

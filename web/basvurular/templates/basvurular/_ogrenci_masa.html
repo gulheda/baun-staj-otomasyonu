@@ -1,4 +1,4 @@
-{% load arayuz %}{# Öğrenci ekranı: dev başlık, (varsa) komisyonun notu, tek mavi düğme ve tek satır ilerleme; yanda küçük 3B dosya. Dosya yalnız görsel; her iş metin ve düğmeyle yapılır. #}
+{% load arayuz %}{# Öğrenci ekranı: dev başlık, (varsa) komisyonun notu, tek mavi düğme ve tek satır ilerleme; yanda komisyon masasıyla aynı ölçüde 3B dosya. Dosya yalnız görsel; her iş metin ve düğmeyle yapılır. #}
 {% with eylem=masa.eylem ilerleme=masa.ilerleme %}
 <section class="masa om{% if masa.sorun %} om-sorun{% endif %}" aria-labelledby="om-baslik" data-adim="{{ masa.adim }}">
   <div class="om-sahne" aria-hidden="true">
