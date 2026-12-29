@@ -29,6 +29,25 @@
     if (kok.classList.contains("acilis")) sayilar();
   });
 
+  // Satırın tamamı tıklanır. Örtü (th a::after) tr'yi konum kabı saymayan tarayıcıda
+  // (eski Safari) işlemezse tıklama hücreye düşer; o zaman satırın bağlantısı açılır.
+  document.addEventListener("click", function (e) {
+    var satir = e.target.closest && e.target.closest(".tablo-tikla tbody tr");
+    if (!satir || e.defaultPrevented || e.target.closest("a, button, input, select, textarea, label")) return;
+    if (String(getSelection()).length) return;  // metin seçen gezinmesin
+    var baglanti = satir.querySelector("a.evrak");
+    if (!baglanti) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) open(baglanti.href, "_blank", "noopener");
+    else baglanti.click();
+  });
+  // Orta tık: yeni sekme (yalnız örtü çalışmadığında hücreye düşer).
+  document.addEventListener("auxclick", function (e) {
+    var satir = e.button === 1 && e.target.closest && e.target.closest(".tablo-tikla tbody tr");
+    if (!satir || e.target.closest("a, button, input, select, textarea, label")) return;
+    var baglanti = satir.querySelector("a.evrak");
+    if (baglanti) { e.preventDefault(); open(baglanti.href, "_blank", "noopener"); }
+  });
+
   // Satır → başlık: view-transition-name sayfada tekil olmalı; yalnız gidilen/gelinen satıra verilir.
   var tiklanan = null;
   document.addEventListener("click", function (e) { tiklanan = e.target.closest && e.target.closest(".tablo-tikla tbody tr"); }, true);

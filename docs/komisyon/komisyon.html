@@ -57,7 +57,7 @@
                 
                   <li><a href="komisyon-buro.html"><svg class="i"><use href="#i-sheet"/></svg>Büro gönderimi</a></li>
                   <li><a href="komisyon-aktar.html"><svg class="i"><use href="#i-out"/></svg>Aktarım</a></li>
-                  <li><a href="#" data-kapali title="Tanıtımda kapalı"><svg class="i"><use href="#i-bell"/></svg>Bildirim tercihi</a></li>
+                  
                 
               
             </ul>
@@ -74,7 +74,7 @@
                   <span class="kim-rol">Komisyon</span>
                 </p>
                 <ul>
-                  <li><a href="#" data-kapali title="Tanıtımda kapalı">Soru sor</a></li>
+                  <li><a href="soru.html">Soru sor</a></li>
                   <li><a href="aydinlatma.html">Aydınlatma metni</a></li>
                 </ul>
                 <a class="yan-dugme" href="../index.html"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</a>
@@ -142,7 +142,9 @@
     
   </nav>
 
-  <section class="kart takvim" aria-labelledby="takvim-baslik">
+  
+
+<section class="kart takvim" aria-labelledby="takvim-baslik">
   <div class="kart-baslik">
     <h2 id="takvim-baslik">Staj takvimi</h2>
     <span class="ikincil">Aralık 2026 – Ocak 2027 · 5 başvuru</span>
@@ -258,47 +260,48 @@
 </section>
 
 
+
   <section class="kart tablo-karti">
     <div class="kart-baslik">
       <h2>Tüm başvurular</h2>
       <span class="ikincil">6 gösteriliyor</span>
     </div>
-    <form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="get" class="suzgec">
+    <form data-tanitim-suzgec onsubmit="return false" method="get" class="suzgec">
       
-        <div class="alan suzgec-durum"><label for="id_durum">Durum:</label><select disabled name="durum" id="id_durum">
-  <option value="">Tümü</option>
+        <div class="alan suzgec-durum"><label for="id_durum">Durum:</label><select name="durum" id="id_durum">
+  <option value="" data-href="komisyon-durum.html">Tümü</option>
 
-  <option value="TASLAK">Taslak</option>
+  <option value="TASLAK" data-href="komisyon-durum-TASLAK.html">Taslak</option>
 
-  <option value="ON_KONTROLDE">Ön kontrolde</option>
+  <option value="ON_KONTROLDE" data-href="komisyon-durum-ON_KONTROLDE.html">Ön kontrolde</option>
 
-  <option value="DUZELTME_BEKLIYOR">Düzeltme bekliyor</option>
+  <option value="DUZELTME_BEKLIYOR" data-href="komisyon-durum-DUZELTME_BEKLIYOR.html">Düzeltme bekliyor</option>
 
-  <option value="INCELEMEDE" selected>İncelemede</option>
+  <option value="INCELEMEDE" data-href="komisyon-durum-INCELEMEDE.html" selected>İncelemede</option>
 
-  <option value="ONAYLANDI">Onaylandı</option>
+  <option value="ONAYLANDI" data-href="komisyon-durum-ONAYLANDI.html">Onaylandı</option>
 
-  <option value="BUROYA_GONDERILDI">Büroya gönderildi</option>
+  <option value="BUROYA_GONDERILDI" data-href="komisyon-durum-BUROYA_GONDERILDI.html">Büroya gönderildi</option>
 
-  <option value="KABUL_BELGESI_YUKLENDI">Kabul belgesi yüklendi</option>
+  <option value="KABUL_BELGESI_YUKLENDI" data-href="komisyon-durum-KABUL_BELGESI_YUKLENDI.html">Kabul belgesi yüklendi</option>
 
-  <option value="STAJDA">Stajda</option>
+  <option value="STAJDA" data-href="komisyon-durum-STAJDA.html">Stajda</option>
 
-  <option value="DEFTER_YUKLENDI">Defter yüklendi</option>
+  <option value="DEFTER_YUKLENDI" data-href="komisyon-durum-DEFTER_YUKLENDI.html">Defter yüklendi</option>
 
-  <option value="DEFTER_DUZELTME">Defter düzeltme bekliyor</option>
+  <option value="DEFTER_DUZELTME" data-href="komisyon-durum-DEFTER_DUZELTME.html">Defter düzeltme bekliyor</option>
 
-  <option value="SICIL_YUKLENDI">Defter onaylandı, sicil fişi bekleniyor</option>
+  <option value="SICIL_YUKLENDI" data-href="komisyon-durum-SICIL_YUKLENDI.html">Defter onaylandı, sicil fişi bekleniyor</option>
 
-  <option value="TAMAMLANDI">Tamamlandı</option>
+  <option value="TAMAMLANDI" data-href="komisyon-durum-TAMAMLANDI.html">Tamamlandı</option>
 
-  <option value="AKTARILDI">Aktarıldı</option>
+  <option value="AKTARILDI" data-href="komisyon-durum-AKTARILDI.html">Aktarıldı</option>
 
 </select></div>
       
-        <div class="alan suzgec-arama"><label for="id_arama">Öğrenci adı veya numarası:</label><input disabled type="text" name="arama" id="id_arama"></div>
+        <div class="alan suzgec-arama"><label for="id_arama">Öğrenci adı veya numarası:</label><input type="text" name="arama" id="id_arama"></div>
       
-        <div class="alan suzgec-staj_turu"><label for="id_staj_turu">Staj türü:</label><select disabled name="staj_turu" id="id_staj_turu">
+        <div class="alan suzgec-staj_turu"><label for="id_staj_turu">Staj türü:</label><select name="staj_turu" id="id_staj_turu">
   <option value="" selected>Tümü</option>
 
   <option value="ZORUNLU_1">Yaz stajı 1</option>
@@ -309,16 +312,16 @@
 
 </select></div>
       
-        <div class="alan suzgec-gonderim_tarihi"><label for="id_gonderim_tarihi">Gönderim tarihi:</label><input disabled type="date" name="gonderim_tarihi" id="id_gonderim_tarihi"></div>
+        <div class="alan suzgec-gonderim_tarihi"><label for="id_gonderim_tarihi">Gönderim tarihi:</label><input type="date" name="gonderim_tarihi" id="id_gonderim_tarihi"></div>
       
-        <div class="alan suzgec-siralama"><label for="id_siralama">Sıralama:</label><select disabled name="siralama" id="id_siralama">
+        <div class="alan suzgec-siralama"><label for="id_siralama">Sıralama:</label><select name="siralama" id="id_siralama">
   <option value="yeni">En yeni gönderim</option>
 
   <option value="eski">En eski gönderim</option>
 
 </select></div>
       
-      <button disabled type="submit" class="dugme">Süz</button>
+      <button hidden type="submit" class="dugme">Süz</button>
     </form>
     <table class="tablo tablo-kart tablo-tikla">
       <thead>
@@ -341,7 +344,7 @@
             <td data-etiket="Firma">Varsayım Robotik</td>
             <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
             <td data-etiket="Durum"><span class="durum" data-durum="INCELEMEDE">İncelemede</span></td>
-            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 11:51</td>
+            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 14:40</td>
           </tr>
         
           <tr>
@@ -351,7 +354,7 @@
             <td data-etiket="Firma">Taslak Sistem Atölyesi</td>
             <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
             <td data-etiket="Durum"><span class="durum" data-durum="INCELEMEDE">İncelemede</span></td>
-            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 11:51</td>
+            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 14:40</td>
           </tr>
         
           <tr>
@@ -361,7 +364,7 @@
             <td data-etiket="Firma">Sınama Bilişim</td>
             <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
             <td data-etiket="Durum"><span class="durum" data-durum="INCELEMEDE">İncelemede</span></td>
-            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 11:51</td>
+            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 14:40</td>
           </tr>
         
           <tr>
@@ -371,7 +374,7 @@
             <td data-etiket="Firma">Kurgu Teknoloji</td>
             <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
             <td data-etiket="Durum"><span class="durum" data-durum="INCELEMEDE">İncelemede</span></td>
-            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 11:51</td>
+            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 14:40</td>
           </tr>
         
           <tr>
@@ -381,7 +384,7 @@
             <td data-etiket="Firma">Deneme Veri</td>
             <td data-etiket="Staj tarihleri" class="sayi">01.02 – 22.03.2027</td>
             <td data-etiket="Durum"><span class="durum" data-durum="INCELEMEDE">İncelemede</span></td>
-            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 11:51</td>
+            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 14:40</td>
           </tr>
         
           <tr>
@@ -391,7 +394,7 @@
             <td data-etiket="Firma">Örnek Yazılım</td>
             <td data-etiket="Staj tarihleri" class="sayi">03.08 – 28.08.2026</td>
             <td data-etiket="Durum"><span class="durum" data-durum="INCELEMEDE">İncelemede</span></td>
-            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 11:51</td>
+            <td data-etiket="Gönderim" class="sayi sag">29.12.2026 14:40</td>
           </tr>
         
       </tbody>
