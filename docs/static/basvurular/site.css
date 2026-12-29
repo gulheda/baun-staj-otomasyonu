@@ -406,6 +406,7 @@ p.karar { margin-bottom: 4px; }
 .not-listesi { display: flex; flex-direction: column; gap: 12px; }
 .not-listesi li { display: flex; flex-direction: column; gap: 4px; }
 .not-listesi p { margin: 0; }
+.bulgu-listesi { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .paket-listesi li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .paket-listesi li:last-child { border-bottom: 0; }
 .karar-listesi, .bilgi-listesi { margin: 0; }
@@ -570,6 +571,8 @@ span.ikon { color: var(--t4); }
 .om-ikinci { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 15px; }
 .om-ikinci a { display: inline-flex; align-items: center; min-height: 40px; color: var(--t2); text-underline-offset: 4px; }
 .om-ikinci a:hover { color: var(--t1); }
+.om-ek2 { align-items: center; }
+.om-ek2 span { color: var(--t1); font-weight: 600; }
 .om-hata { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--neg) 11%, transparent); color: var(--t1); font-size: 15px; line-height: 1.45; }
 .om-hata svg.i { width: 18px; height: 18px; margin-top: 1px; color: var(--neg); }
 p.om-hata { margin-top: 16px; }
@@ -613,6 +616,8 @@ p.om-hata { margin-top: 16px; }
 .om-adimlar-sorun .om-parcalar i.simdi { box-shadow: inset -8px 0 0 var(--neg); }
 .om-ilerleme .om-adimlar { margin-top: 16px; }
 .om-tarih { margin-top: 14px; color: var(--t3); font-size: 15px; }
+.om-kontrol { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: var(--card); max-width: 520px; max-height: 260px; overflow: auto; }
+.om-kontrol > p:first-child { color: var(--t2); font-size: 13px; margin-bottom: 8px; }
 .om-not-maddeler { margin-top: 8px; color: var(--t2) !important; font-size: 14px !important; }
 /* Yedi adım: tamamlananlar beyaz daireli, geçerli adım mavi ve büyük, kalanlar silik */
 .om-adimlar { position: relative; z-index: 1; display: grid; gap: 6px; }
