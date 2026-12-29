@@ -60,6 +60,7 @@ _DONEM_SIRALARI = (2, 7)
 _EK2_SIRALARI = (2, 7)
 # Uydurma ama algoritmaya uyan değerler (VKN, SGK 26 hane, TR IBAN mod-97).
 _EK2_VERISI = {
+    "dogum_tarihi": "2004-05-17",
     "vergi_no": "8612345677",  # 2-5 ile başlayan 10 hane telefon sanılıp maskelenir
     "vergi_dairesi": "Karesi",
     "sgk_sicil_no": "2.6201.01.01.0123456.034.10-99.000",

@@ -11,6 +11,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils import formats, timezone
 
+from .ek2 import ek2_eksigi
 from .forms import _DOSYA_KURALLARI
 from .komisyon import _ust_kagit
 from .models import EK2_ENGELLER, Basvuru, Belge, DenetimIsi, HocaKontrolu
@@ -110,21 +111,29 @@ def _gonder(etiket: str) -> dict[str, object]:
     return {"tur": "gonder", "etiket": etiket}
 
 
-def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzeltme_ani) -> dict:
-    """Taslak ve düzeltme durumunda öğrencinin EK-1 ile ilgili sıradaki işi."""
+def _ek1_isi(
+    basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzeltme_ani,
+    yalniz_ek2: bool = False,
+) -> dict:
+    """Taslak ve düzeltme durumunda öğrencinin EK-1 (ve K-35: EK-2) ile ilgili sıradaki işi.
+
+    yalniz_ek2: komisyon yalnız EK-2 satırlarını uygun bulmadı; imzalı EK-1 yeniden istenmez.
+    """
     duzeltme = basvuru.durum == D.DUZELTME_BEKLIYOR
     if basvuru.model_akisi:
         ek1ler = [belgeler.get(t) for t in (Belge.Tur.EK1_PDF, Belge.Tur.EK1_EXCEL)]
         hazir = all(ek1ler) and (
             not duzeltme
             or any(b.yukleme_zamani > duzeltme_ani for b in ek1ler if duzeltme_ani)
-        )
+        ) and not (EK2_ENGELLER and ek2_eksigi(basvuru, belgeler))
         if hazir:
             return {
                 "baslik": "Başvurunu yeniden gönder" if duzeltme else "Başvurunu gönder",
                 "eylem": _gonder("Yeniden gönder" if duzeltme else "Başvuruyu gönder"),
             }
         yer = "Düzeltilmiş EK-1 PDF ve Excel" if duzeltme else "EK-1 PDF ve EK-1 Excel"
+        if basvuru.ek2_gerekli:
+            yer += " ile imzalı EK-2"
         return {
             "baslik": "EK-1 dosyalarını yükle",
             "aciklama": f"{yer} dosyalarını yükle.",
@@ -163,9 +172,9 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
             "hayalet": "EK-1",
         }
     imzali_hazir = imzali and (
-        not duzeltme or (duzeltme_ani and imzali.yukleme_zamani > duzeltme_ani)
+        not duzeltme or yalniz_ek2 or (duzeltme_ani and imzali.yukleme_zamani > duzeltme_ani)
     )
-    if imzali_hazir and EK2_ENGELLER and _ek2_eksik(basvuru, belgeler):
+    if imzali_hazir and EK2_ENGELLER and ek2_eksigi(basvuru, belgeler):
         return _ek2_isi(basvuru, belgeler)
     if imzali_hazir:
         return {
@@ -197,14 +206,29 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
     }
 
 
-def _ek2_eksik(basvuru: Basvuru, belgeler: dict) -> bool:
-    return basvuru.ek2_gerekli and Belge.Tur.EK2_PDF not in belgeler
-
-
 def _ek2_isi(basvuru: Basvuru, belgeler: dict) -> dict:
     """K-35: imzalı EK-1'den sonra, gönderimden önce EK-2 doldurulur ve imzalı yüklenir."""
     form_adresi = reverse("ek2_formu", args=[basvuru.pk])
     uretilen = belgeler.get(Belge.Tur.EK2_URETILEN)
+    uretim = (
+        DenetimIsi.objects.filter(basvuru=basvuru, tur=DenetimIsi.Tur.EK2_URETIM)
+        .order_by("-pk")
+        .first()
+    )
+    if uretim and uretim.durum in (DenetimIsi.Durum.BEKLIYOR, DenetimIsi.Durum.CALISIYOR):
+        return {
+            "baslik": "EK-2 hazırlanıyor",
+            "aciklama": "Hazır olunca sayfa kendiliğinden yenilenir.",
+            "yenile": True,
+            "hayalet": "EK-2",
+        }
+    if uretim and uretim.durum == DenetimIsi.Durum.HATA and not uretilen:
+        return {
+            "baslik": "EK-2 oluşturulamadı",
+            "aciklama": "Formu açıp yeniden dene.",
+            "eylem": _baglanti("EK-2 formunu aç", form_adresi),
+            "hayalet": "EK-2",
+        }
     if not uretilen:
         return {
             "baslik": "Sırada EK-2 var",
@@ -291,7 +315,12 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
                 ]
             else:
                 masa["aciklama"] = "Düzeltilecek yerler e-postanda ve kontrol sonuçlarında."
-        is_ = _ek1_isi(basvuru, belgeler, uretim, duzeltme_ani)
+        reddedilen = {
+            alan for alan in getattr(hoca_kontrolu, "maddeler", ())
+            if getattr(hoca_kontrolu, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
+        }
+        yalniz_ek2 = bool(reddedilen) and reddedilen <= set(HocaKontrolu.EK2_MADDELERI)
+        is_ = _ek1_isi(basvuru, belgeler, uretim, duzeltme_ani, yalniz_ek2)
         if durum == D.DUZELTME_BEKLIYOR:
             # Başlık "düzeltme istedi" kalır; eylem varsa açıklamanın yerini not alır.
             is_.pop("baslik", None)
@@ -353,7 +382,7 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
             baglantilar.append(_baglanti("EK-2 formu", reverse("ek2_formu", args=[basvuru.pk])))
         if ek2 := belgeler.get(Belge.Tur.EK2_URETILEN):
             baglantilar.append(_baglanti("EK-2'yi indir", reverse("belge_indir", args=[ek2.pk])))
-        eksik = _ek2_eksik(basvuru, belgeler)
+        eksik = ek2_eksigi(basvuru, belgeler)
         masa["ek2"] = {"etiket": "EK-2 eksik" if eksik else "EK-2 yüklendi",
                        "baglantilar": baglantilar}
 

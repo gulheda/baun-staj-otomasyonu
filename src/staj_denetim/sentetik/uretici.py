@@ -447,6 +447,7 @@ _EK2_SABLON = _KOK / "sablonlar" / "KDYS.FR.0298.docx"
 EK2_HUCRELERI = {
     (0, 1): "ad_soyad",
     (0, 2): "tc_kimlik",
+    (0, 3): "dogum_tarihi",
     (0, 4): "ogrenci_no",
     (0, 5): "bolum",
     (0, 6): "iletisim",
@@ -466,7 +467,7 @@ EK2_HUCRELERI = {
 
 
 def ek2_docx_uret(degerler: dict[str, str]) -> bytes:
-    """KDYS.FR.0298'i doldurur; doğum tarihi, imza, kaşe ve tarih kutuları boş kalır."""
+    """KDYS.FR.0298'i doldurur; imza, kaşe ve tarih kutuları boş kalır."""
     belge = Document(_EK2_SABLON)
     belge.core_properties.author = ""
     belge.core_properties.last_modified_by = ""

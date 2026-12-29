@@ -10,7 +10,13 @@ from django.forms.boundfield import BoundWidget
 from django.utils import timezone
 from pypdfium2 import PdfiumError
 
-from staj_denetim.ek2 import iban_hatasi, sgk_sicil_hatasi, sgk_sicil_temizle, vergi_no_hatasi
+from staj_denetim.ek2 import (
+    ek2_gerekli,
+    iban_hatasi,
+    sgk_sicil_hatasi,
+    sgk_sicil_temizle,
+    vergi_no_hatasi,
+)
 from staj_denetim.kurallar.tarihler import GUN_ADLARI, sure_eksikleri
 from staj_denetim.sonuc import Karar, KuralSonucu
 
@@ -72,6 +78,15 @@ class BasvuruFormu(forms.ModelForm):
         fields = ("staj_turu",)
 
 
+def _secim(etiket: str) -> forms.ChoiceField:
+    return forms.ChoiceField(
+        label=etiket,
+        choices=(("E", "Evet"), ("H", "Hayır")),
+        required=False,
+        widget=forms.RadioSelect,
+    )
+
+
 class ModelBasvuruFormu(forms.ModelForm):
     staj_turu = forms.ChoiceField(label="Staj türü", choices=_MODEL_AKISI_STAJ_TURLERI)
     firma_adi = forms.CharField(label="Firma adı", max_length=255)
@@ -84,23 +99,34 @@ class ModelBasvuruFormu(forms.ModelForm):
         widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
 
+    # Eski PDF akışında EK-1 web formu yok: EK-2 kararı (K-35) burada sorulur, başvuruda saklanır.
+    ucret = _secim("Ücret alıyor musunuz?")
+    kamu_kurumu = _secim("Kamu kurumu mu?")
+
     class Meta:
         model = Basvuru
         fields = ("staj_turu", "firma_adi", "baslangic_tarihi", "bitis_tarihi")
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        if self.instance.ek2_gerekli:
+            self.initial |= {"ucret": "E", "kamu_kurumu": "H"}
+
+    def clean(self) -> dict[str, object]:
+        alanlar = super().clean()
+        if alanlar.get("ucret") == "E" and not alanlar.get("kamu_kurumu"):
+            self.add_error("kamu_kurumu", "Ücretli stajda bunu yanıtlayın.")
+        return alanlar
+
+    def save(self, commit: bool = True) -> Basvuru:
+        veri = self.cleaned_data
+        self.instance.ek2_gerekli = ek2_gerekli(veri.get("kamu_kurumu", ""), veri.get("ucret", ""))
+        return super().save(commit)
 
 
 def _muhendislik_alanlari() -> list[tuple[str, str]]:
     kaynak = files("staj_denetim").joinpath("veri", "kabul_muhendislik_alanlari.yaml")
     return [(ad, ad) for ad in yaml.safe_load(kaynak.read_text(encoding="utf-8"))]
-
-
-def _secim(etiket: str) -> forms.ChoiceField:
-    return forms.ChoiceField(
-        label=etiket,
-        choices=(("E", "Evet"), ("H", "Hayır")),
-        required=False,
-        widget=forms.RadioSelect,
-    )
 
 
 class Ek1GirisFormu(forms.ModelForm):
@@ -213,15 +239,20 @@ class Ek2GirisFormu(forms.ModelForm):
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
     )
     iban = forms.CharField(label="IBAN", max_length=40)
+    field_order = ("dogum_tarihi", "vergi_no")
 
     class Meta:
         model = Ek2Formu
         exclude = ("basvuru",)
         labels = {
-            "vergi_dairesi": "Vergi dairesi", "firma_adresi": "Adres", "banka": "Banka",
-            "sube": "Şube", "aylik_ucret": "Aylık ücret (TL)",
+            "dogum_tarihi": "Doğum tarihi", "vergi_dairesi": "Vergi dairesi",
+            "firma_adresi": "Adres", "banka": "Banka", "sube": "Şube",
+            "aylik_ucret": "Aylık ücret (TL)",
         }
-        widgets = {"aylik_ucret": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.01"})}
+        widgets = {
+            "aylik_ucret": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.01"}),
+            "dogum_tarihi": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        }
 
     def clean_vergi_no(self) -> str:
         no = re.sub(r"\s", "", self.cleaned_data["vergi_no"])

@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -7,6 +9,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.forms import model_to_dict
@@ -23,6 +26,7 @@ from staj_denetim.ek2 import ek2_gerekli
 from .belgeler import XLSX_ICERIK_TURU, belge_islemi, belge_kaydet
 from .defter import ogrenci_bulgulari
 from .denetim import maddeleri_kaydet
+from .ek2 import ek2_eksigi
 from .forms import (
     BasvuruFormu,
     BelgeFormu,
@@ -212,6 +216,10 @@ def basvuru_duzenle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 
 # EK-1 formunda olup kâğıda basılmayan soru: değişmesi EK-1'i geçersiz kılmaz.
 _EK2_SORULARI = {"kamu_kurumu"}
+_EK2_EKSIK_METNI = {
+    "EK-2 formu": "EK-2 formunu doldurup EK-2'yi oluşturun.",
+    "İmzalı EK-2": "İmzalı EK-2'yi PDF olarak yükleyin.",
+}
 _EK1_URETIMI = (DenetimIsi.Tur.EK1_URETIM, Belge.Tur.EK1_URETILEN)
 _EK2_URETIMI = (DenetimIsi.Tur.EK2_URETIM, Belge.Tur.EK2_URETILEN)
 
@@ -309,6 +317,7 @@ def ek1_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 
 @login_required
 @never_cache
+@sensitive_post_parameters("vergi_no", "iban")
 @require_http_methods(["GET", "HEAD", "POST"])
 def ek2_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     yaz = request.method == "POST"
@@ -452,10 +461,32 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 and not basvuru.belgeler.filter(tur=Belge.Tur.EK1_URETILEN, etkin=True).exists()
             ):
                 form.add_error(None, f"Önce güncel {basvuru.form_adi} formunu oluşturun.")
+            elif belge.tur == Belge.Tur.EK2_PDF and (hata := _ek2_yukleme_hatasi(
+                basvuru, form.cleaned_data["dosya"]
+            )):
+                form.add_error(None, hata)
             else:
                 belge_kaydet(belge, form.cleaned_data["dosya"])
                 return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, belge_formu=form, durum_kodu=400)
+
+
+def _ek2_yukleme_hatasi(basvuru: Basvuru, dosya: UploadedFile) -> str | None:
+    """İmzalı EK-2 yalnız sistemin güncel EK-2'sinden gelir; düşürülen nüsha geri yüklenemez."""
+    if not basvuru.model_akisi and not (
+        basvuru.ek2_gerekli
+        and hasattr(basvuru, "ek2_formu")
+        and basvuru.belgeler.filter(tur=Belge.Tur.EK2_URETILEN, etkin=True).exists()
+    ):
+        return "Önce EK-2 formunu doldurup EK-2'yi oluşturun."
+    ozet = sha256()
+    for parca in dosya.chunks():
+        ozet.update(parca)
+    dosya.seek(0)
+    eski = basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=False, sha256=ozet.hexdigest())
+    if eski.exists():
+        return "Bu EK-2 nüshası geçersiz sayıldı; yeni imzalı nüshayı yükleyin."
+    return None
 
 
 def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
@@ -528,8 +559,8 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     )
             if Belge.Tur.EK1_IMZALI not in belgeler:
                 form.add_error(None, f"İmzalı {basvuru.form_adi} nüshasını PDF olarak yükleyin.")
-            if EK2_ENGELLER and basvuru.ek2_gerekli and Belge.Tur.EK2_PDF not in belgeler:
-                form.add_error(None, "İmzalı EK-2'yi PDF olarak yükleyin.")
+        if EK2_ENGELLER and (eksik := ek2_eksigi(basvuru, belgeler)):
+            form.add_error(None, _EK2_EKSIK_METNI[eksik])
         if not form.errors:
             if basvuru.durum == Basvuru.Durum.TASLAK:
                 basvuru.gonder(request.user)

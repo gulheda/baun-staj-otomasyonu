@@ -1,20 +1,25 @@
+from importlib import import_module
 from io import BytesIO
 
 import pytest
 from basvurular import komisyon as komisyon_modulu
 from basvurular import models, ogrenci_masa, views
+from basvurular.management.commands.statik_tanitim import gizle
 from basvurular.models import Basvuru, Belge, DenetimIsi, Ek2Formu, Kullanici
+from django.apps import apps
 from django.core.management import call_command
+from django.db import connection
 from django.test import Client
 from django.urls import reverse
 from docx import Document
-from test_basvuru_belgeleri import PDF, _yukle
+from test_basvuru_belgeleri import BILGILER, EXCEL, PDF, _yukle
 from test_ek1_formu import _GIRDI, _ONAY, _imzali_yukle
 from test_ek1_formu import basvuru as basvuru  # noqa: F401  (fikstür)
 
 pytestmark = pytest.mark.django_db
 _KATKI = {"ucret": "E", "kamu_kurumu": "H"}  # K-35: ücretli ve kamu dışı
 _EK2 = {
+    "dogum_tarihi": "2004-05-17",
     "vergi_no": "472 001 2345",
     "vergi_dairesi": "Karesi",
     "sgk_sicil_no": "2.6201.01.01.0123456.034.10-99.000",
@@ -136,7 +141,7 @@ def test_ek2_uretimi_masa_ve_komisyon(
     _imzali_yukle(client, basvuru)
     assert "Sırada" in client.get(ayrinti).content.decode()
     yanit = client.post(gonder, _ONAY)
-    assert yanit.status_code == 400 and "İmzalı EK-2" in yanit.content.decode()
+    assert yanit.status_code == 400 and "EK-2 formunu doldurup" in yanit.content.decode()
 
     assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2).status_code == 302
     kayit = Ek2Formu.objects.get()
@@ -149,6 +154,7 @@ def test_ek2_uretimi_masa_ve_komisyon(
         h.text for t in Document(BytesIO(yakalanan[-1])).tables for r in t.rows for h in r.cells
     }
     assert {"TR24 0012 3000 0000 0000 0045 67", "4720012345", ": Ayşe Yılmaz"} <= hucreler
+    assert ": 17.05.2004" in hucreler
     assert "9.000,50 TL (aylık)" in hucreler and "03.08.2026 - 28.08.2026" in hucreler
     masa = client.get(ayrinti).content.decode()
     assert "imzalat ve yükle" in masa and 'value="EK2_PDF"' in masa
@@ -221,3 +227,176 @@ def test_ek1_degisince_ek2_yeniden_olusturulur(client: Client, basvuru: Basvuru)
     yeni = set(basvuru.belgeler.filter(tur__startswith="EK2", etkin=True))
     assert len(yeni) == 1 and not yeni & eski
     assert yeni.pop().tur == Belge.Tur.EK2_URETILEN
+
+
+def _ek2_hazir(client: Client, basvuru: Basvuru) -> None:
+    """EK-1 (ücretli) oluşturulur ve imzalanır; EK-2 formu kaydedilip EK-2 oluşturulur."""
+    _ek1_kaydet(client, basvuru, _KATKI)
+    _imzali_yukle(client, basvuru)
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+
+
+def test_imzali_ek2_yalniz_olusturulmus_ek2_varken_yuklenir(
+    client: Client, basvuru: Basvuru
+) -> None:
+    _ek1_kaydet(client, basvuru, _KATKI)
+    _imzali_yukle(client, basvuru)
+    yanit = _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF)
+    assert yanit.status_code == 400 and "Önce EK-2 formunu" in yanit.content.decode()
+    gonder = client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY)
+    assert gonder.status_code == 400 and "EK-2 formunu doldurup" in gonder.content.decode()
+    assert not basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF).exists()
+    # Form kaydedildi ama EK-2 henüz oluşturulmadı (iş kuyrukta): yine reddedilir.
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2).status_code == 302
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 400
+    call_command("denetim_iscisi", "--bir-kez")
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
+
+
+def test_dusurulen_ek2_nushasi_yeniden_yuklenemez(client: Client, basvuru: Basvuru) -> None:
+    _ek2_hazir(client, basvuru)
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
+    # Firma bilgisi değişince oluşturulan ve imzalı EK-2 düşer.
+    yeni = _EK2 | {"banka": "Başka Banka"}
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), yeni).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+    yanit = _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF)
+    assert yanit.status_code == 400 and "geçersiz sayıldı" in yanit.content.decode()
+    yeni_nusha = PDF + b"\n%yeni"
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", yeni_nusha).status_code == 302
+
+
+def test_gonderimde_ek2_formu_gecerli_olmali(client: Client, basvuru: Basvuru) -> None:
+    _ek2_hazir(client, basvuru)
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
+    # Veritabanında bozulmuş (ör. eski sürümden kalan) IBAN: gönderim durur.
+    Ek2Formu.objects.update(iban="TR250012300000000000004567")
+    yanit = client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY)
+    assert yanit.status_code == 400 and "EK-2 formunu doldurup" in yanit.content.decode()
+
+
+def test_masa_ek2_uretimini_izler(client: Client, basvuru: Basvuru) -> None:
+    _ek1_kaydet(client, basvuru, _KATKI)
+    _imzali_yukle(client, basvuru)
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2).status_code == 302
+    ayrinti = reverse("basvuru_ayrinti", args=[basvuru.pk])
+    masa = client.get(ayrinti).content.decode()
+    assert "EK-2 <em>hazırlanıyor</em>" in masa
+    DenetimIsi.objects.filter(tur=DenetimIsi.Tur.EK2_URETIM).update(
+        durum=DenetimIsi.Durum.HATA
+    )
+    masa = client.get(ayrinti).content.decode()
+    assert "EK-2 <em>oluşturulamadı</em>" in masa and "EK-2 formunu aç" in masa
+    # Yeniden dene: form yeniden gönderilince hatalı iş iptal olur, yenisi kurulur.
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2).status_code == 302
+    assert DenetimIsi.objects.filter(
+        tur=DenetimIsi.Tur.EK2_URETIM, durum=DenetimIsi.Durum.BEKLIYOR
+    ).exists()
+
+
+def test_ek2_duzeltmesi_masada_ek2_ister(
+    client: Client, basvuru: Basvuru, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    _ek2_hazir(client, basvuru)
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
+    assert client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY).status_code == 302
+    client.force_login(komisyon)
+    adres = reverse("komisyon_basvuru_ayrinti", args=[basvuru.pk])
+    surum = client.get(adres).context["form"]["surum"].value()
+    veri = _UYGUN | {"ek2_kase": "UYGUN_DEGIL", "ek2_imza": "UYGUN", "surum": surum}
+    veri |= {"islem": "duzeltme_iste", "duzeltme_notu": "EK-2 kaşesi eksik, yeniden yükleyin."}
+    assert client.post(adres, veri).status_code == 302
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.DUZELTME_BEKLIYOR
+    assert not basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=True).exists()
+
+    client.force_login(ogrenci)
+    masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    # İmzalı EK-1 reddedilmedi: masa doğrudan imzalı EK-2'yi ister.
+    assert 'value="EK2_PDF"' in masa and 'name="tur" value="EK1_IMZALI"' not in masa
+    gonder = reverse("basvuru_gonder", args=[basvuru.pk])
+    assert client.post(gonder, _ONAY).status_code == 400
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 400
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF + b"\n%2").status_code == 302
+    assert client.post(gonder, _ONAY).status_code == 302
+
+
+def test_ek2_formu_yetkileri(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, django_user_model
+) -> None:
+    _ek1_kaydet(client, basvuru, _KATKI)
+    adres = reverse("ek2_formu", args=[basvuru.pk])
+    assert client.get(adres).status_code == 200
+    baska = django_user_model.objects.create_user(
+        "baska@ornek.test", ogrenci_no="202313709046", first_name="Başka", last_name="Öğrenci"
+    )
+    client.force_login(baska)
+    assert client.get(adres).status_code == 404
+    assert client.post(adres, _EK2).status_code == 404
+    client.force_login(komisyon)
+    assert client.get(adres).status_code == 403
+    client.force_login(basvuru.ogrenci)
+    _komisyona_gonder_ek2li(client, basvuru)
+    assert client.post(adres, _EK2 | {"banka": "X"}).status_code == 403
+    assert Ek2Formu.objects.get().banka == "Örnek Bankası"
+
+
+def _komisyona_gonder_ek2li(client: Client, basvuru: Basvuru) -> None:
+    _imzali_yukle(client, basvuru)
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
+    assert client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY).status_code == 302
+
+
+def test_tc_vergi_no_sifreli_ve_statikte_maskeli(client: Client, basvuru: Basvuru) -> None:
+    _ek1_kaydet(client, basvuru, _KATKI)
+    tc = "10000000146"
+    assert client.post(reverse("ek2_formu", args=[basvuru.pk]), _EK2 | {"vergi_no": tc}).url
+    assert Ek2Formu.objects.get().vergi_no == tc
+    with connection.cursor() as imlec:
+        imlec.execute("SELECT vergi_no FROM basvurular_ek2formu")
+        assert imlec.fetchone()[0] != tc
+    sayfa = client.get(reverse("ek2_formu", args=[basvuru.pk])).content.decode()
+    assert tc in sayfa and tc not in gizle(sayfa)
+    assert "IBAN" in client.get(reverse("aydinlatma_metni")).content.decode()
+
+
+def test_eski_pdf_akisinda_ek2_gerekliligi(
+    client: Client, ogrenci: Kullanici, settings, tmp_path
+) -> None:
+    settings.ON_KONTROL_MODEL, settings.MEDIA_ROOT = True, tmp_path
+    client.force_login(ogrenci)
+    assert client.post(reverse("basvuru_yeni"), BILGILER | {"ucret": "E"}).status_code == 200
+    assert client.post(
+        reverse("basvuru_yeni"), BILGILER | {"ucret": "E", "kamu_kurumu": "H"}
+    ).status_code == 302
+    basvuru = Basvuru.objects.get(ogrenci=ogrenci)
+    assert basvuru.ek2_gerekli and basvuru.model_akisi
+    assert client.get(reverse("ek2_formu", args=[basvuru.pk])).status_code == 404
+    duzenle = client.get(reverse("basvuru_duzenle", args=[basvuru.pk]))
+    assert duzenle.context["form"].initial["ucret"] == "E"
+    assert _yukle(client, basvuru, Belge.Tur.EK1_PDF, "a.pdf", PDF).status_code == 302
+    assert _yukle(client, basvuru, Belge.Tur.EK1_EXCEL, "a.xlsx", EXCEL).status_code == 302
+    gonder = reverse("basvuru_gonder", args=[basvuru.pk])
+    yanit = client.post(gonder, _ONAY)
+    assert yanit.status_code == 400 and "İmzalı EK-2" in yanit.content.decode()
+    assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
+    assert client.post(gonder, _ONAY).status_code == 302
+
+
+def test_gocu_ucretli_eski_basvurulari_isaretler(client: Client, basvuru: Basvuru) -> None:
+    _ek1_kaydet(client, basvuru, {"ucret": "E", "kamu_kurumu": "E"})
+    basvuru.ek1_formu.__class__.objects.update(kamu_kurumu="")  # K-35 öncesi kayıt
+    Basvuru.objects.update(ek2_gerekli=False)
+    goc = import_module("basvurular.migrations.0015_ek2_formu")
+    goc.ek2_geri_doldur(apps, None)
+    basvuru.refresh_from_db()
+    assert basvuru.ek2_gerekli and basvuru.ek1_formu.kamu_kurumu == "H"
+    # Ücretsiz başvuruya dokunulmaz.
+    basvuru.ek1_formu.__class__.objects.update(ucret="H", kamu_kurumu="")
+    Basvuru.objects.update(ek2_gerekli=False)
+    goc.ek2_geri_doldur(apps, None)
+    basvuru.refresh_from_db()
+    assert not basvuru.ek2_gerekli

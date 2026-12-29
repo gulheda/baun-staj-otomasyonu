@@ -702,7 +702,9 @@ class Ek2Formu(models.Model):
     """EK-2'nin yalnız firmaya ve ödemeye ait alanları; öğrenci ve tarihler EK-1'den gelir."""
 
     basvuru = models.OneToOneField(Basvuru, on_delete=models.PROTECT, related_name="ek2_formu")
-    vergi_no = models.CharField("vergi numarası", max_length=11)
+    # 11 haneli girişte firma sahibinin T.C. kimlik numarasıdır: şifreli saklanır.
+    vergi_no = SifreliKimlikAlani("vergi numarası", max_length=11)
+    dogum_tarihi = models.DateField("öğrencinin doğum tarihi")
     vergi_dairesi = models.CharField("vergi dairesi", max_length=128)
     sgk_sicil_no = models.CharField("SGK işyeri sicil numarası", max_length=26)
     firma_adresi = models.CharField("firma adresi", max_length=255)

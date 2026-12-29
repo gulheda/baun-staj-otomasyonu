@@ -13,7 +13,8 @@
       {% csrf_token %}
       {{ form.non_field_errors }}
       {% for alan in form %}
-        {% if forloop.first %}<fieldset class="form-bolum"><legend>Firma</legend><div class="alan-izgara">
+        {% if forloop.first %}<fieldset class="form-bolum"><legend>Öğrenci</legend><div class="alan-izgara">
+        {% elif alan.name == "vergi_no" %}</div></fieldset><fieldset class="form-bolum"><legend>Firma</legend><div class="alan-izgara">
         {% elif alan.name == "banka" %}</div></fieldset><fieldset class="form-bolum"><legend>Ödeme</legend><div class="alan-izgara">{% endif %}
         {% include "basvurular/_alan.html" %}
         {% if forloop.last %}</div></fieldset>{% endif %}

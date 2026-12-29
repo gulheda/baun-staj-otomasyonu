@@ -82,7 +82,7 @@ def test_docx_sablon_basligi_ve_iban() -> None:
         assert satirlar[0] == "KDYS.FR.0298" and "Doldurmayınız" not in satirlar
     # İmza, kaşe ve tarih kutuları şablondaki gibi boş kalır.
     assert belge.tables[1].cell(12, 3).text.startswith("Firma Kaşe İmza Tarih")
-    assert belge.tables[0].cell(3, 1).text == ":"
+    assert belge.tables[0].cell(3, 1).text == ": <dogum_tarihi>"
 
 
 def test_pdf_metin_katmani_baslik_ve_iban_tasir() -> None:
