@@ -163,6 +163,7 @@ def basvurularim(request: HttpRequest) -> HttpResponse:
             "basvuru": ilk,
             "masa": masa,
             "digerleri": basvurular[1:] if ilk else (),
+            "belgeler": ilk.belgeler.filter(etkin=True) if ilk else (),
             "gonderim_formu": GonderimFormu(),
         },
     )

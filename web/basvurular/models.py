@@ -895,6 +895,12 @@ class HocaKontrolu(models.Model):
         "ayni_nusha": None,
     }
     DONEM_MADDELERI = {"ders_gunleri": None}
+    # Ekranda görünen kısa ad; uzun kural metni alanın etiketinde.
+    KISA_ADLAR = {
+        "firma_kasesi": "Kaşe", "yetkili_imzasi": "Yetkili imzası", "onay_tarihi": "Onay tarihi",
+        "ogrenci_imzasi": "Öğrenci imzası", "ayni_nusha": "Form aynı",
+        "ders_gunleri": "Ders günleri",
+    }
 
     basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT, related_name="hoca_kontrolleri")
     inceleme = models.ForeignKey("HistoricalBasvuru", on_delete=models.PROTECT)

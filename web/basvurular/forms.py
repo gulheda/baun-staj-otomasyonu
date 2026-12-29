@@ -116,18 +116,33 @@ class Ek1GirisFormu(forms.ModelForm):
         coerce=int,
         required=False,
         widget=forms.CheckboxSelectMultiple,
-        help_text="Haftada en az 3 gün işaretleyin. Yalnız işaretli günler staj günü sayılır.",
+        help_text="En az 3 gün; yalnız işaretli günler sayılır.",
+    )
+    # Ekrandaki gruplar: öğrenci, staj yeri, tarihler, yetkili.
+    field_order = (
+        "ogrenci_no", "ad_soyad", "tc_kimlik", "uyruk", "eposta", "telefon",
+        "firma_adi", "faaliyet_alani", "firma_telefonu", "firma_epostasi", "calisan_sayisi",
+        "muhendis_sayisi", "muhendis_alanlari", "yurt_disi", "ucret",
+        "baslangic", "bitis", "staj_gunleri", "cumartesi", "ders_yok_beyani",
     )
 
     class Meta:
         model = Ek1Formu
         exclude = ("basvuru",)
+        labels = {
+            "ogrenci_no": "Öğrenci no", "ad_soyad": "Ad soyad", "tc_kimlik": "T.C. kimlik no",
+            "eposta": "E-posta", "telefon": "Telefon", "firma_adi": "Firma adı",
+            "faaliyet_alani": "Faaliyet alanı", "firma_telefonu": "Telefon",
+            "firma_epostasi": "E-posta", "calisan_sayisi": "Çalışan", "muhendis_sayisi": "Mühendis",
+            "baslangic": "Başlangıç", "bitis": "Bitiş", "yetkili_ad_soyad": "Ad soyad",
+            "yetkili_unvan": "Unvan", "yetkili_eposta": "E-posta", "yetkili_telefon": "Telefon",
+        }
         widgets = {
             "tc_kimlik": forms.TextInput(attrs={"autocomplete": "off"}),
             "baslangic": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "bitis": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         }
-        help_texts = {"uyruk": "99 ile başlayan kimlik numaralarında zorunludur."}
+        help_texts = {"uyruk": "99 ile başlayan kimlik numarasında zorunlu."}
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)
@@ -346,6 +361,7 @@ class KomisyonFiltreFormu(forms.Form):
 
 
 class HocaKontrolFormu(forms.ModelForm):
+    KISA_ADLAR = HocaKontrolu.KISA_ADLAR
     surum = forms.CharField(widget=forms.HiddenInput)
     duzeltme_notu = forms.CharField(
         label="Düzeltme notu",
@@ -399,6 +415,9 @@ class HocaKontrolFormu(forms.ModelForm):
         else:
             for alan in (*self.maddeler, "not_metni"):
                 del self.fields[alan]
+
+    def satirlar(self) -> list[tuple[object, str]]:
+        return [(self[a], self.KISA_ADLAR[a]) for a in self.maddeler if a in self.fields]
 
     def clean(self) -> dict[str, object]:
         alanlar = super().clean()

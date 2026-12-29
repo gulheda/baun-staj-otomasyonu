@@ -70,7 +70,6 @@
       <h1><span class="vt-ad">{{ ad }}</span></h1>
       <p class="ogr-firma">{% if firma %}{{ firma }} · {% endif %}<span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
       <h2>Hoca kontrol listesi</h2>
-      <p class="ipucu">İmza, kaşe ve onay tarihine taranmış nüshadan siz bakarsınız; sistem bu maddelere karar vermez.</p>
       {% if eksik_belgeler %}
         <p role="alert" class="uyari uyari-hata">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
       {% endif %}
@@ -79,13 +78,36 @@
           {% csrf_token %}
           {{ form.non_field_errors }}
           {% for gizli in form.hidden_fields %}{{ gizli.errors }}{{ gizli }}{% endfor %}
-          <div class="maddeler">
-            {% for alan in form.visible_fields %}
-              <div {% if alan.name == "not_metni" or alan.name == "duzeltme_notu" %}class="madde-not"{% else %}class="madde" id="madde-{{ alan.name }}"{% endif %}>
-              {% include "basvurular/_alan.html" %}
-              </div>
-            {% endfor %}
-          </div>
+          {% if form.satirlar %}
+            <div class="kontrol-ust">
+              <p class="ipucu">Bunlara yalnız siz bakarsınız.</p>
+              <button type="button" class="hepsi-uygun" data-hepsi-uygun hidden><svg class="i"><use href="#i-check"/></svg>Hepsi uygun</button>
+            </div>
+            <ul class="maddeler">
+              {% for alan, kisa in form.satirlar %}
+                <li class="madde{% if alan.errors %} hatali{% endif %}" id="madde-{{ alan.name }}">
+                  <fieldset class="madde-satir">
+                    <legend>{{ kisa }}<span class="gizli-metin">: {{ alan.label }}</span></legend>
+                    <details class="madde-bilgi"><summary title="{{ alan.label }}" aria-label="{{ kisa }}: ayrıntı">?</summary><p>{{ alan.label }}.{% if alan.help_text %} {{ alan.help_text }}{% endif %}</p></details>
+                    <span class="madde-secim">
+                      {% for secenek in alan %}
+                        {% if secenek.data.value %}
+                          <label class="secim{% if secenek.data.value == "UYGUN" %} secim-evet{% else %} secim-hayir{% endif %}" title="{{ secenek.choice_label }}">{{ secenek.tag }}<svg class="i" aria-hidden="true"><use href="#i-{% if secenek.data.value == "UYGUN" %}check{% else %}x{% endif %}"/></svg><span class="gizli-metin">{{ secenek.choice_label }}</span></label>
+                        {% else %}
+                          {# Varsayılan "Seçilmedi": görünmez; seçili düğmeye yeniden tıklamak buna döner. #}
+                          <label class="gizli-metin">{{ secenek.tag }}{{ secenek.choice_label }}</label>
+                        {% endif %}
+                      {% endfor %}
+                    </span>
+                  </fieldset>
+                  {{ alan.errors }}
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% for alan in form.visible_fields %}
+            {% if alan.name == "not_metni" or alan.name == "duzeltme_notu" %}<div class="madde-not">{% include "basvurular/_alan.html" %}</div>{% endif %}
+          {% endfor %}
           <div class="eylemler">
             {# DOM sırası önemli: Enter'daki örtük gönderim ilk düğmeyi (Kaydet) kullanır. #}
             {% if not eksik_belgeler %}

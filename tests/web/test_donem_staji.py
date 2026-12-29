@@ -56,7 +56,7 @@ def _adres(basvuru: Basvuru) -> str:
 
 def test_formda_staj_gunleri_ve_beyan(client: Client, donem: Basvuru) -> None:
     sayfa = client.get(_adres(donem)).content.decode()
-    assert "EK-1A zorunlu staj kabul formu (dönem içi)" in sayfa
+    assert "<h1>EK-1A formu</h1>" in sayfa
     assert sayfa.count('name="staj_gunleri"') == 6
     assert "Cumartesi" in sayfa and 'name="ders_yok_beyani"' in sayfa
 
@@ -175,7 +175,9 @@ def test_ayrinti_ve_hoca_notu(client: Client, donem: Basvuru) -> None:
     assert "İmzalı EK-1A nüshasını PDF olarak yükleyin." in yanit.content.decode()
 
     # Hocanın notu kullanıcı metnidir: "EK-1" geçse de değiştirilmez.
-    kontrol = Mock(duzeltme_notu="EK-1'i yeniden imzalatın.", olusturma=donem.olusturma)
+    kontrol = Mock(
+        duzeltme_notu="EK-1'i yeniden imzalatın.", olusturma=donem.olusturma, maddeler={}
+    )
     Basvuru.objects.filter(pk=donem.pk).update(durum=Basvuru.Durum.DUZELTME_BEKLIYOR)
     donem.refresh_from_db()
     masa = ogrenci_masasi(donem, kontrol)

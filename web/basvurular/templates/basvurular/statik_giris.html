@@ -3,24 +3,22 @@
 {% block govde_sinifi %}giris-sayfasi vitrin{% endblock %}
 {% block icerik %}
   <header class="v-baslik">
-    <p class="v-etiket">Tanıtım sürümü · sentetik veri, işlemler kapalı</p>
-    <h1>Staj başvurusu, <em>kâğıt yığını</em> olmadan.</h1>
-    <p class="v-aciklama">Bir görünüm seçin ve ekranları gezin. Kişiler ve belgeler uydurmadır ({{ tarih }}).</p>
+    <h1>Staj otomasyonu</h1>
+    <p class="v-aciklama">Bir görünüm seçin.</p>
   </header>
   <div class="v-kartlar">
     <section class="v-kart" aria-labelledby="v-komisyon">
       <h2 id="v-komisyon">Komisyon</h2>
-      <p class="v-ozet">Ana masa, inceleme, büro gönderimi ve aktarım.</p>
       <a class="v-dugme" href="{{ komisyon_adresi }}">Komisyon olarak gez <span aria-hidden="true">→</span></a>
     </section>
     <section class="v-kart" aria-labelledby="v-ogrenci">
       <h2 id="v-ogrenci">Öğrenci</h2>
-      <p class="v-ozet">Her biri stajın farklı bir aşamasında.</p>
       <ul class="v-liste">
         {% for ogrenci in ogrenciler %}
           <li><a href="{{ ogrenci.adres }}"><b>{{ ogrenci.ad }}</b><span class="durum" data-durum="{{ ogrenci.durum_kodu }}">{{ ogrenci.durum }}</span></a></li>
         {% endfor %}
       </ul>
+      <a class="v-ikincil" href="{{ yeni_adresi }}">+ Yeni başvuru yap</a>
     </section>
   </div>
 {% endblock %}

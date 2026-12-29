@@ -114,7 +114,7 @@ def test_form_kontrolu_ve_uretim_isi(client: Client, basvuru: Basvuru, settings)
     is_ = DenetimIsi.objects.get()
     assert is_.tur == DenetimIsi.Tur.EK1_URETIM and is_.durum == DenetimIsi.Durum.BEKLIYOR
     ayrinti = reverse("basvuru_ayrinti", args=[basvuru.pk])
-    assert "EK-1 hazırlanıyor" in client.get(ayrinti).content.decode()
+    assert "Hazır olunca sayfa kendiliğinden yenilenir" in client.get(ayrinti).content.decode()
     call_command("denetim_iscisi", "--bir-kez")
     is_.refresh_from_db()
     assert is_.durum == DenetimIsi.Durum.BITTI

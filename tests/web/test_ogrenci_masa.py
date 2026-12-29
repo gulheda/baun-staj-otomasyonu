@@ -78,7 +78,8 @@ def test_her_durumda_dogru_adim_baslik_ve_eylem(
     assert (masa["eylem"] or {}).get("belge_turu") == belge_turu
     client.force_login(ogrenci)
     sayfa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
-    assert f"<b>Adım {adim} / 7</b>" in sayfa
+    assert f'data-adim="{adim}"' in _om(sayfa)
+    assert _om(sayfa).count('class="om-adim bitti"') == masa["ilerleme"]["biten"]
     assert durum not in re.search(r'<section class="masa om.*?</section>', sayfa, re.S).group(0)
     # Öğrencinin işi yoksa birincil düğme yok.
     assert ('class="om-dugme' in sayfa) == bool(eylem)
@@ -117,11 +118,12 @@ def test_duzeltme_notu_tam_gorunur_ve_yapiskan_not(
     veri = json.loads(re.search(r'id="om-veri" type="application/json">(.*?)<', sayfa).group(1))
     assert veri["yapiskan"] is True
     # İmzalı nüsha düzeltmeden önce yüklendi: yeni imzalı nüsha istenir.
-    assert 'value="EK1_IMZALI"' in om and "Formdaki bilgileri düzelt" in om
-    # Form değişince yeni EK-1 hazırlanır: indirme bağlantısı ve adımlar masada görünür.
+    assert 'value="EK1_IMZALI"' in om and "Formu düzelt" in om
+    # Sunucunun kabul ettiği gönderim yolu (W-30 öncesindeki panel) arayüzde kalır.
+    assert f'action="{reverse("basvuru_gonder", args=[basvuru.pk])}"' in sayfa
+    # İndirme bağlantısı masada görünür.
     uretilen = basvuru.belgeler.get(tur=URETILEN)
     assert f'href="{reverse("belge_indir", args=[uretilen.pk])}">EK-1&#x27;i indir' in om
-    assert "yeni EK-1&#x27;i indir, yazdır, imzalat, tara ve yükle" in om
 
 
 def test_duzeltmede_yeni_imzali_nusha_sonraki_kayitlarla_unutulmaz(
@@ -205,8 +207,9 @@ def test_ogrenci_yalniz_kendi_dosyasini_gorur(client: Client, ogrenci: Kullanici
     assert yanit.status_code == 404 and not basvuru.belgeler.exists()
     liste = client.get(reverse("basvurularim")).content.decode()
     assert basvuru.evrak_no not in liste and "Defteri yükle" in liste
-    # Başvurusu olan öğrenci ikinci başvuruyu sayfa gövdesinden de açabilir.
-    assert f'class="om-tum" href="{reverse("basvuru_yeni")}"' in liste
+    # İkinci başvuru üst menüden açılır; başkasının dosyasına bağlantı yok.
+    assert f'href="{reverse("basvuru_yeni")}"' in liste
+    assert f'href="{reverse("basvuru_ayrinti", args=[basvuru.pk])}"' not in liste
 
 
 def test_kagitlarda_kimlik_telefon_ve_universite_yok(client: Client, ogrenci: Kullanici) -> None:
@@ -254,17 +257,16 @@ def test_baslikta_vurgu_ve_kacis() -> None:
     assert vurgula("Önce EK-1", "EK-1") == 'Önce <em><span class="bitisik">EK-1</span></em>'
 
 
-def test_buyuk_rakamlar_kayitli_tarihlerden(ogrenci: Kullanici, monkeypatch) -> None:
+def test_tarih_satiri_kayitli_tarihlerden(ogrenci: Kullanici, monkeypatch) -> None:
     from basvurular import ogrenci_masa
 
     basvuru = _basvuru(ogrenci, D.KABUL_BELGESI_YUKLENDI)  # 03.08–28.08.2026
     for bugun, beklenen in (
-        (date(2026, 7, 24), [("Başlangıç", "3 Ağu"), ("Gün kaldı", 10), ("İş günü", 20)]),
-        (date(2026, 8, 18), [("Başlangıç", "3 Ağu"), ("Bitişe gün", 10), ("İş günü", 20)]),
-        (date(2026, 9, 1), [("Başlangıç", "3 Ağu"), ("İş günü", 20)]),
+        (date(2026, 7, 24), "Başlangıç 3 Ağustos · 10 gün kaldı"),
+        (date(2026, 8, 18), "Bitiş 28 Ağustos · 10 gün kaldı"),
+        (date(2026, 9, 1), ""),
     ):
         monkeypatch.setattr(ogrenci_masa.timezone, "localdate", lambda b=bugun: b)
-        sayilar = ogrenci_masa._sayilar(basvuru)
-        assert [(s["etiket"], s["deger"]) for s in sayilar] == beklenen
+        assert ogrenci_masa._tarih_satiri(basvuru) == beklenen
     basvuru.baslangic_tarihi = None
-    assert ogrenci_masa._sayilar(basvuru) == []
+    assert ogrenci_masa._tarih_satiri(basvuru) == ""
