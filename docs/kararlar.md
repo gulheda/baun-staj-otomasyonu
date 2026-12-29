@@ -81,6 +81,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
 
+**K-A22 EK-2 zamanlaması.** EK-2 gerektiğinde (kamu dışı, ücretli, katkı isteniyor) akış ne zaman durmalı: (a) hiç durmasın, yalnız uyarı; (b) hoca onayından önce; (c) staj başlangıcından önce. W-33 şimdilik (a) ile yapıldı, tek sabitle değişir.
+
 **K-A17 (kapandı 26.12.2026).** Boş EK-1A fakülte sitesinden alındı (staj-evraklari; bölüm sayfası KDYS.FR.0297 diyor, indirilen dosyanın başlık kutusu KDYS.FR.0398 — bkz. K-33): EK-1 ile aynı alanlar + "Dönem içi stajlarda staj günlerini işaretleyiniz" (Pzt–Cmt) bölümü; başlıkta "(Dönem İçi)".
 
 
