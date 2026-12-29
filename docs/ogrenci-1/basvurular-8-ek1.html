@@ -51,7 +51,7 @@
             <ul>
               
                 <li><a href="basvurularim.html"><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
-                <li><a href="#" data-kapali title="Tanıtımda kapalı"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
+                <li><a href="../ogrenci-yeni/basvuru.html"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
               
             </ul>
           </nav>
@@ -85,22 +85,21 @@
   <div class="form-sayfa">
     <header class="form-baslik">
       
-        <h1>EK-1A zorunlu staj kabul formu (dönem içi)</h1>
-        <p class="ikincil">Staj süresi 20 staj günüdür. Haftada en az 3 gün seçersiniz; yalnız işaretlediğiniz günler sayılır. Ders veya sınavınız olan günlerde staj yapılmaz.</p>
+        <h1>EK-1A formu</h1>
+        <p class="ikincil">20 staj günü; haftada en az 3 gün.</p>
       
-      <p class="ikincil">Bilgileri değiştirirseniz belgeyi yeniden imzalatıp yüklemeniz gerekir.</p>
-      <p class="ipucu">Kontrol et, eksik ya da kurala uymayan alanları gösterir.</p>
+      <p class="ikincil">Formu değiştirirsen EK-1A'yı yeniden imzalatıp yüklemen gerekir.</p>
     </header>
     
     <form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="post" novalidate class="form ek1-form">
       
       
       
-        <section class="form-bolum"><h2>Öğrenci bilgileri</h2><div class="alan-izgara">
+        <fieldset class="form-bolum"><legend>Öğrenci</legend><div class="alan-izgara">
         
         <div class="alan">
   
-    <label for="id_ogrenci_no">Öğrenci numarası:</label><input disabled type="text" name="ogrenci_no" value="202313709907" maxlength="32" id="id_ogrenci_no">
+    <label for="id_ogrenci_no">Öğrenci no:</label><input disabled type="text" name="ogrenci_no" value="202313709907" maxlength="32" id="id_ogrenci_no">
   
   
   
@@ -124,7 +123,7 @@
         
         <div class="alan">
   
-    <label for="id_tc_kimlik">T.C. kimlik numarası:</label><input disabled type="text" name="tc_kimlik" value="259••••••60" autocomplete="off" maxlength="32" id="id_tc_kimlik">
+    <label for="id_tc_kimlik">T.C. kimlik no:</label><input disabled type="text" name="tc_kimlik" value="259••••••60" autocomplete="off" maxlength="32" id="id_tc_kimlik">
   
   
   
@@ -138,7 +137,7 @@
   
     <label for="id_uyruk">Uyruk:</label><input disabled type="text" name="uyruk" value="T.C." maxlength="64" aria-describedby="id_uyruk_helptext" id="id_uyruk">
   
-  <small class="ipucu" id="id_uyruk_helptext">99 ile başlayan kimlik numaralarında zorunludur.</small>
+  <small class="ipucu" id="id_uyruk_helptext">99 ile başlayan kimlik numarasında zorunlu.</small>
   
   
 </div>
@@ -160,7 +159,7 @@
         
         <div class="alan">
   
-    <label for="id_telefon">Cep telefonu:</label><input disabled type="text" name="telefon" value="0532 ••• •• 08" maxlength="32" id="id_telefon">
+    <label for="id_telefon">Telefon:</label><input disabled type="text" name="telefon" value="0532 ••• •• 08" maxlength="32" id="id_telefon">
   
   
   
@@ -169,7 +168,7 @@
 
         
       
-        </div></section><section class="form-bolum"><h2>Firma bilgileri</h2><div class="alan-izgara">
+        </div></fieldset><fieldset class="form-bolum"><legend>Staj yeri</legend><div class="alan-izgara">
         
         <div class="alan">
   
@@ -197,7 +196,7 @@
         
         <div class="alan">
   
-    <label for="id_firma_telefonu">Firma telefonu:</label><input disabled type="text" name="firma_telefonu" value="0216 ••• •• 06" maxlength="128" id="id_firma_telefonu">
+    <label for="id_firma_telefonu">Telefon:</label><input disabled type="text" name="firma_telefonu" value="0216 ••• •• 06" maxlength="128" id="id_firma_telefonu">
   
   
   
@@ -209,7 +208,7 @@
         
         <div class="alan">
   
-    <label for="id_firma_epostasi">Firma e-postası:</label><input disabled type="text" name="firma_epostasi" value="firma@example.test" maxlength="254" id="id_firma_epostasi">
+    <label for="id_firma_epostasi">E-posta:</label><input disabled type="text" name="firma_epostasi" value="firma@example.test" maxlength="254" id="id_firma_epostasi">
   
   
   
@@ -221,7 +220,7 @@
         
         <div class="alan zorunlu">
   
-    <label for="id_calisan_sayisi">Çalışan sayısı:</label><input disabled type="number" name="calisan_sayisi" value="35" min="0" required id="id_calisan_sayisi">
+    <label for="id_calisan_sayisi">Çalışan:</label><input disabled type="number" name="calisan_sayisi" value="35" min="0" required id="id_calisan_sayisi">
   
   
   
@@ -233,7 +232,7 @@
         
         <div class="alan zorunlu">
   
-    <label for="id_muhendis_sayisi">Mühendis sayısı:</label><input disabled type="number" name="muhendis_sayisi" value="2" min="0" required id="id_muhendis_sayisi">
+    <label for="id_muhendis_sayisi">Mühendis:</label><input disabled type="number" name="muhendis_sayisi" value="2" min="0" required id="id_muhendis_sayisi">
   
   
   
@@ -265,7 +264,6 @@
 
         
       
-        </div></section><section class="form-bolum"><h2>Staj bilgileri</h2><div class="alan-izgara">
         
         <div class="alan">
   
@@ -277,53 +275,6 @@
 
 </div><div>
     <label for="id_yurt_disi_1"><input disabled type="radio" name="yurt_disi" value="H" id="id_yurt_disi_1" checked>
- Hayır</label>
-
-</div>
-</div>
-  
-  
-  
-  </fieldset>
-</div>
-
-        
-      
-        
-        <div class="alan">
-  
-    <label for="id_baslangic">Staj başlangıç tarihi:</label><input disabled type="date" name="baslangic" value="2027-02-01" id="id_baslangic">
-  
-  
-  
-  
-</div>
-
-        
-      
-        
-        <div class="alan">
-  
-    <label for="id_bitis">Staj bitiş tarihi:</label><input disabled type="date" name="bitis" value="2027-03-22" id="id_bitis">
-  
-  
-  
-  
-</div>
-
-        
-      
-        
-        <div class="alan">
-  
-    <fieldset>
-      <legend>Cumartesi çalışılıyor mu?</legend>
-      <div id="id_cumartesi"><div>
-    <label for="id_cumartesi_0"><input disabled type="radio" name="cumartesi" value="E" id="id_cumartesi_0">
- Evet</label>
-
-</div><div>
-    <label for="id_cumartesi_1"><input disabled type="radio" name="cumartesi" value="H" id="id_cumartesi_1" checked>
  Hayır</label>
 
 </div>
@@ -355,6 +306,31 @@
   
   
   </fieldset>
+</div>
+
+        
+      
+        </div></fieldset><fieldset class="form-bolum"><legend>Tarihler</legend><div class="alan-izgara">
+        
+        <div class="alan">
+  
+    <label for="id_baslangic">Başlangıç:</label><input disabled type="date" name="baslangic" value="2027-02-01" id="id_baslangic">
+  
+  
+  
+  
+</div>
+
+        
+      
+        
+        <div class="alan">
+  
+    <label for="id_bitis">Bitiş:</label><input disabled type="date" name="bitis" value="2027-03-22" id="id_bitis">
+  
+  
+  
+  
 </div>
 
         
@@ -391,7 +367,30 @@
 </div>
 </div>
   
-  <small class="ipucu" id="id_staj_gunleri_helptext">Haftada en az 3 gün işaretleyin. Yalnız işaretli günler staj günü sayılır.</small>
+  <small class="ipucu" id="id_staj_gunleri_helptext">En az 3 gün; yalnız işaretli günler sayılır.</small>
+  
+  </fieldset>
+</div>
+
+        
+      
+        
+        <div class="alan">
+  
+    <fieldset>
+      <legend>Cumartesi çalışılıyor mu?</legend>
+      <div id="id_cumartesi"><div>
+    <label for="id_cumartesi_0"><input disabled type="radio" name="cumartesi" value="E" id="id_cumartesi_0">
+ Evet</label>
+
+</div><div>
+    <label for="id_cumartesi_1"><input disabled type="radio" name="cumartesi" value="H" id="id_cumartesi_1" checked>
+ Hayır</label>
+
+</div>
+</div>
+  
+  
   
   </fieldset>
 </div>
@@ -410,10 +409,10 @@
 
         
       
-        </div></section><section class="form-bolum"><h2>İşveren veya yetkili</h2><div class="alan-izgara">
+        </div></fieldset><fieldset class="form-bolum"><legend>Yetkili</legend><div class="alan-izgara">
         <div class="alan">
   
-    <label for="id_yetkili_ad_soyad">Yetkilinin adı soyadı:</label><input disabled type="text" name="yetkili_ad_soyad" value="Ayşe Yılmaz" maxlength="128" id="id_yetkili_ad_soyad">
+    <label for="id_yetkili_ad_soyad">Ad soyad:</label><input disabled type="text" name="yetkili_ad_soyad" value="Ayşe Yılmaz" maxlength="128" id="id_yetkili_ad_soyad">
   
   
   
@@ -425,7 +424,7 @@
         
         <div class="alan">
   
-    <label for="id_yetkili_unvan">Yetkilinin unvanı:</label><input disabled type="text" name="yetkili_unvan" value="Proje Sorumlusu" maxlength="128" id="id_yetkili_unvan">
+    <label for="id_yetkili_unvan">Unvan:</label><input disabled type="text" name="yetkili_unvan" value="Proje Sorumlusu" maxlength="128" id="id_yetkili_unvan">
   
   
   
@@ -437,7 +436,7 @@
         
         <div class="alan">
   
-    <label for="id_yetkili_eposta">Yetkilinin e-postası:</label><input disabled type="text" name="yetkili_eposta" value="yetkili@example.test" maxlength="254" id="id_yetkili_eposta">
+    <label for="id_yetkili_eposta">E-posta:</label><input disabled type="text" name="yetkili_eposta" value="yetkili@example.test" maxlength="254" id="id_yetkili_eposta">
   
   
   
@@ -449,17 +448,16 @@
         
         <div class="alan">
   
-    <label for="id_yetkili_telefon">Yetkilinin telefonu:</label><input disabled type="text" name="yetkili_telefon" value="0532 ••• •• 11" maxlength="128" id="id_yetkili_telefon">
+    <label for="id_yetkili_telefon">Telefon:</label><input disabled type="text" name="yetkili_telefon" value="0532 ••• •• 11" maxlength="128" id="id_yetkili_telefon">
   
   
   
   
 </div>
 
-        </div></section>
+        </div></fieldset>
       
       <div class="kaydet-cubugu">
-        <p class="ipucu">Kontrol, formu kaydeder ve kuralları denetler.</p>
         <div class="eylemler">
           <button disabled type="submit" name="islem" value="kontrol" class="dugme">Kontrol et</button>
           
@@ -469,8 +467,9 @@
       </div>
     </form>
     
-      <section class="bolum">
-        <h2>Kontrol sonuçları</h2>
+      
+      <details class="bolum om-detay">
+        <summary><h2>Kontrol sonuçları</h2></summary>
         <div class="tablo-cerceve">
           <table class="tablo tablo-kart">
             <thead><tr><th>Madde</th><th>Sonuç</th><th>Gerekçe</th></tr></thead>
@@ -629,7 +628,7 @@
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
     
   </div>
 

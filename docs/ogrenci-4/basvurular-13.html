@@ -51,7 +51,7 @@
             <ul>
               
                 <li><a href="basvurularim.html"><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
-                <li><a href="#" data-kapali title="Tanıtımda kapalı"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
+                <li><a href="../ogrenci-yeni/basvuru.html"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
               
             </ul>
           </nav>
@@ -84,16 +84,15 @@
         
   
 
-<section class="masa om" aria-labelledby="om-baslik">
+<section class="masa om" aria-labelledby="om-baslik" data-adim="5">
   <div class="om-sahne" aria-hidden="true">
     <div class="masa-statik"></div>
     <canvas class="masa-sahne" id="om-sahne" hidden></canvas>
   </div>
   <div class="om-metin">
-    <p class="om-durum"><b>Adım 5 / 7</b><span>Stajdasın</span></p>
     <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
     <h1 id="om-baslik" tabindex="-1">Stajın <em>sürüyor</em></h1>
-    <p class="om-aciklama">Staj bitince staj defterini PDF olarak buraya yükle. Staj bitiş tarihin 14 Ocak 2027.</p>
+    <p class="om-aciklama">Staj bitince defterini yükle.</p>
     
     
     
@@ -105,7 +104,8 @@
             
             <input disabled type="hidden" name="tur" value="DEFTER">
             <div class="om-hata" role="alert" hidden><svg class="i"><use href="#i-uyari"/></svg><span></span></div>
-            <button disabled type="button" class="om-dugme om-sec"><svg class="i"><use href="#i-out"/></svg>Defteri yükle</button>
+            <button disabled type="button" class="om-dugme om-sec" title="PDF · en çok 10 MB · en çok 200 sayfa" aria-describedby="om-ipucu"><svg class="i"><use href="#i-out"/></svg>Defteri yükle</button>
+            <span class="gizli-metin" id="om-ipucu">PDF · en çok 10 MB · en çok 200 sayfa</span>
             <label class="om-girdi-etiket" for="om-dosya">Staj defteri dosyası (PDF)</label>
             <input disabled type="file" id="om-dosya" class="om-dosya" name="dosya" accept=".pdf,application/pdf" required>
             <div class="om-secilen" hidden>
@@ -118,7 +118,6 @@
               <button disabled type="button" class="om-ikincil om-vazgec">Vazgeç</button>
             </div>
             <div class="om-cubuk" hidden><i></i></div>
-            <p class="om-ipucu">Yalnız PDF · en çok 10 MB · en çok 200 sayfa</p>
           </form>
         
         
@@ -126,98 +125,73 @@
     
 
     
-      <ul class="masa-rakamlar om-rakamlar">
-        <li><b>18 Ara</b><span>Başlangıç</span></li><li><b>17</b><span>Bitişe gün</span></li><li><b>19</b><span>İş günü</span></li>
-      </ul>
-    
+    <details class="om-ilerleme">
+      <summary>
+        <span class="om-parcalar" aria-hidden="true"><i class="bitti"></i><i class="bitti"></i><i class="bitti"></i><i class="bitti"></i><i class="simdi"></i><i class="sirada"></i><i class="sirada"></i></span>
+        <span>Adım 5 / 7 · Stajda</span>
+      </summary>
+      <ol class="om-adimlar" aria-label="Başvuru adımları, 7 adımdan 4 tamam">
+        
+          <li class="om-adim bitti">
+            <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+            <span><span class="gizli-metin">Tamamlandı: </span>EK-1 gönderildi</span>
+            <small>29 Aralık 2026</small>
+            
+          </li>
+        
+          <li class="om-adim bitti">
+            <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+            <span><span class="gizli-metin">Tamamlandı: </span>Komisyon incelemesi</span>
+            <small>29 Aralık 2026</small>
+            
+          </li>
+        
+          <li class="om-adim bitti">
+            <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+            <span><span class="gizli-metin">Tamamlandı: </span>Komisyon onayı</span>
+            <small>29 Aralık 2026</small>
+            
+          </li>
+        
+          <li class="om-adim bitti">
+            <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+            <span><span class="gizli-metin">Tamamlandı: </span>Büroya gönderim</span>
+            <small>29 Aralık 2026</small>
+            
+          </li>
+        
+          <li class="om-adim simdi" aria-current="step">
+            <b aria-hidden="true">5</b>
+            <span><span class="gizli-metin">Şu anki adım: </span>Stajda</span>
+            
+            <span class="om-adim-not">İşyerinden aldığın kabul belgesini yüklersin; stajın başlangıç tarihinde başlar.</span>
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">6</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Defter</span>
+            
+            
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">7</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
+            
+            
+          </li>
+        
+      </ol>
+    </details>
+    <p class="om-tarih">Bitiş 15 Ocak · 17 gün kaldı</p>
   </div>
-  <ol class="om-adimlar" aria-label="Başvuru adımları, 7 adımdan 4 tamam">
-    
-      <li class="om-adim bitti">
-        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
-        <span><span class="gizli-metin">Tamamlandı: </span>EK-1 gönderildi</span>
-        <small>28 Aralık 2026</small>
-        
-      </li>
-    
-      <li class="om-adim bitti">
-        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
-        <span><span class="gizli-metin">Tamamlandı: </span>Komisyon incelemesi</span>
-        <small>28 Aralık 2026</small>
-        
-      </li>
-    
-      <li class="om-adim bitti">
-        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
-        <span><span class="gizli-metin">Tamamlandı: </span>Komisyon onayı</span>
-        <small>28 Aralık 2026</small>
-        
-      </li>
-    
-      <li class="om-adim bitti">
-        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
-        <span><span class="gizli-metin">Tamamlandı: </span>Büroya gönderim</span>
-        <small>28 Aralık 2026</small>
-        
-      </li>
-    
-      <li class="om-adim simdi" aria-current="step">
-        <b aria-hidden="true">5</b>
-        <span><span class="gizli-metin">Şu anki adım: </span>Stajda</span>
-        <small>Şu an</small>
-        <span class="om-adim-not">İşyerinden aldığın kabul belgesini yüklersin; stajın başlangıç tarihinde başlar.</span>
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">6</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Defter</span>
-        
-        <span class="om-adim-not">Staj bitince defterini PDF olarak yüklersin, komisyon okur.</span>
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">7</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
-        
-        
-      </li>
-    
-  </ol>
 </section>
-<script id="om-veri" type="application/json">{"kagitlar": ["ek1", "imzali", "kabul"], "hayalet": "Staj defteri", "yapiskan": false, "yeni": "defter", "ek1": {"ad": "Derya Deneme", "no": "202313709912", "tur": "Yaz staj\u0131 2", "firma": "Varsay\u0131m Robotik", "alan": "Yaz\u0131l\u0131m geli\u015ftirme", "yetkili": "Deniz \u00d6rnek \u00b7 Proje Sorumlusu", "bas": "18.12.2026", "bit": "14.01.2027", "gun": "19", "cumartesi": "H", "ek": "EK-1", "gunler": ""}, "etiket": {"no": "2026/0013", "ad": "Derya Deneme"}}</script>
+<script id="om-veri" type="application/json">{"kagitlar": ["ek1", "imzali", "kabul"], "hayalet": "Staj defteri", "yapiskan": false, "yeni": "defter", "ek1": {"ad": "Derya Deneme", "no": "202313709912", "tur": "Yaz staj\u0131 2", "firma": "Varsay\u0131m Robotik", "alan": "Yaz\u0131l\u0131m geli\u015ftirme", "yetkili": "Deniz \u00d6rnek \u00b7 Proje Sorumlusu", "bas": "19.12.2026", "bit": "15.01.2027", "gun": "19", "cumartesi": "H", "ek": "EK-1", "gunler": ""}, "etiket": {"no": "2026/0013", "ad": "Derya Deneme"}}</script>
 
 <div class="icerik om-ayrinti">
   
-  <div class="sayfa-baslik">
-    <div>
-      <span class="evrak-no">2026/0013</span>
-      <h2 class="om-ayrinti-baslik">Dosyanın içi · Başvuru 13 (Yaz stajı 2)</h2>
-    </div>
-  </div>
-
-  <section class="kart ilerleme" aria-label="Başvuru bilgileri">
     
-    <dl class="ozet ozet-ogrenci">
-      <div class="ozet-oge ozet-durum">
-        <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="STAJDA">Stajda</span></dd>
-      </div>
-      <div class="ozet-oge">
-        <dt>Staj başlangıç tarihi</dt><dd class="ozet-deger sayi">18.12.2026</dd>
-      </div>
-      <div class="ozet-oge">
-        <dt>Staj bitiş tarihi</dt><dd class="ozet-deger sayi">14.01.2027</dd>
-      </div>
-      <div class="ozet-oge">
-        <dt>Firma adı</dt><dd class="ozet-deger">Varsayım Robotik</dd>
-      </div>
-      
-        <div class="ozet-oge">
-          <dt>Aydınlatma metninin okunma zamanı</dt>
-          <dd class="ozet-deger sayi">28.12.2026 20:03</dd>
-        </div>
-      
-    </dl>
-  </section>
+  
 
   
   
@@ -227,11 +201,11 @@
       
 
       
-        <section class="panel">
-          <h2>Hoca kararları</h2>
+        <details class="panel om-detay">
+          <summary><h2>Hoca kararları</h2></summary>
           <p class="ikincil">
   Örnek Komisyon
-  · 28.12.2026 20:03
+  · 29.12.2026 11:51
 </p>
 <dl class="karar-listesi">
   
@@ -249,7 +223,8 @@
 
 
 
-        </section>
+          
+        </details>
       
       
 
@@ -260,8 +235,8 @@
     </div>
 
     <div class="kolon">
-      <section class="panel">
-        <h2>Belgeler</h2>
+      <details class="panel om-detay">
+        <summary><h2>Belgeler</h2></summary>
         <ul class="belge-listesi">
           
             <li>
@@ -298,14 +273,14 @@
             </li>
           
         </ul>
-      </section>
+      </details>
     </div>
   </div>
 
   
   
-    <section class="bolum">
-      <h2>EK-1 denetim sonucu</h2>
+    <details class="bolum om-detay">
+      <summary><h2>EK-1 denetim sonucu</h2></summary>
       <div class="tablo-cerceve">
         <table class="tablo tablo-kart">
           <thead>
@@ -604,7 +579,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   
   </div>
 

@@ -66,6 +66,31 @@
       kontrol.addEventListener("change", guncelle);
       guncelle();
     }
+    // Kontrol listesi: seçili ✓/✗'ye yeniden tıklamak "Seçilmedi"ye döner; "Hepsi uygun" hepsini ✓ yapar.
+    if (kontrol) {
+      var secili = {};
+      kontrol.querySelectorAll(".madde input:checked").forEach(function (r) { secili[r.name] = r.value; });
+      kontrol.addEventListener("click", function (e) {
+        var r = e.target;
+        if (!r.matches('.madde input[type="radio"]') || !r.value) return;
+        if (secili[r.name] === r.value) {
+          kontrol.querySelector('.madde input[name="' + r.name + '"][value=""]').checked = true;
+          secili[r.name] = "";
+          kontrol.dispatchEvent(new Event("change"));
+        } else secili[r.name] = r.value;
+      });
+      kontrol.addEventListener("change", function (e) {
+        if (e.target.matches && e.target.matches(".madde input")) secili[e.target.name] = e.target.value;
+      });
+      var hepsi = document.querySelector("[data-hepsi-uygun]");
+      if (hepsi) {
+        hepsi.hidden = false;
+        hepsi.addEventListener("click", function () {
+          kontrol.querySelectorAll('.madde input[value="UYGUN"]').forEach(function (r) { r.checked = true; secili[r.name] = r.value; });
+          kontrol.dispatchEvent(new Event("change"));
+        });
+      }
+    }
 
     // Belge sekmeleri: bağlantı çerçevede kendiliğinden açılır (JS'siz de); burada yalnız seçili hali güncellenir.
     var sekmeler = document.querySelectorAll(".belge-sekme");

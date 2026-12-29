@@ -51,7 +51,7 @@
             <ul>
               
                 <li><a href="basvurularim.html"><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
-                <li><a href="#" data-kapali title="Tanıtımda kapalı"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
+                <li><a href="../ogrenci-yeni/basvuru.html"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
               
             </ul>
           </nav>
@@ -84,23 +84,21 @@
         
   
 
-<section class="masa om om-sorun" aria-labelledby="om-baslik">
+<section class="masa om om-sorun" aria-labelledby="om-baslik" data-adim="2">
   <div class="om-sahne" aria-hidden="true">
     <div class="masa-statik"></div>
     <canvas class="masa-sahne" id="om-sahne" hidden></canvas>
   </div>
   <div class="om-metin">
-    <p class="om-durum"><b>Adım 2 / 7</b><span>Komisyon düzeltme istedi</span></p>
     <p class="om-basari" id="om-basari" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span></span></p>
     <h1 id="om-baslik" tabindex="-1" class="uzun">Komisyon bir <em>düzeltme</em> istedi</h1>
     
     
     
       <div class="om-not">
-        <p class="om-not-kim">Komisyonun notu · 28 Aralık 2026</p>
+        <p class="om-not-kim">Komisyonun notu</p>
         <p>Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin.</p>
-
-<p>Uygun bulunmayan kontroller:<br>• 19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan ıslak isim kaşesi), ıslak, yapıştırılmamış</p>
+        <p class="om-not-maddeler">Uygun değil: Kaşe</p>
       </div>
     
     
@@ -112,7 +110,8 @@
             
             <input disabled type="hidden" name="tur" value="EK1_IMZALI">
             <div class="om-hata" role="alert" hidden><svg class="i"><use href="#i-uyari"/></svg><span></span></div>
-            <button disabled type="button" class="om-dugme om-sec"><svg class="i"><use href="#i-out"/></svg>Yeni imzalı nüshayı yükle</button>
+            <button disabled type="button" class="om-dugme om-sec" title="PDF · en çok 10 MB" aria-describedby="om-ipucu"><svg class="i"><use href="#i-out"/></svg>Yeni imzalı nüshayı yükle</button>
+            <span class="gizli-metin" id="om-ipucu">PDF · en çok 10 MB</span>
             <label class="om-girdi-etiket" for="om-dosya">İmzalı EK-1A PDF dosyası (PDF)</label>
             <input disabled type="file" id="om-dosya" class="om-dosya" name="dosya" accept=".pdf,application/pdf" required>
             <div class="om-secilen" hidden>
@@ -125,106 +124,88 @@
               <button disabled type="button" class="om-ikincil om-vazgec">Vazgeç</button>
             </div>
             <div class="om-cubuk" hidden><i></i></div>
-            <p class="om-ipucu">Yalnız PDF · en çok 10 MB. Formu değiştirirsen EK-1A yeniden hazırlanır: yeni EK-1A&#x27;yı indir, yazdır, imzalat, tara ve yükle.</p>
           </form>
         
-        <p class="om-ikinci"><a href="../dosyalar/belgeler-13-indir.pdf">EK-1A&#x27;yı indir</a></p><p class="om-ikinci"><a href="basvurular-8-ek1.html">Formdaki bilgileri düzelt</a></p>
+        <p class="om-ikinci"><a href="../dosyalar/belgeler-13-indir.pdf">EK-1A&#x27;yı indir</a><a href="basvurular-8-ek1.html">Formu düzelt</a></p>
       </div>
     
 
     
-      <ul class="masa-rakamlar om-rakamlar">
-        <li><b>1 Şub</b><span>Başlangıç</span></li><li><b>35</b><span>Gün kaldı</span></li><li><b>20</b><span>Staj günü</span></li>
-      </ul>
-    
+    <details class="om-ilerleme om-adimlar-sorun">
+      <summary>
+        <span class="om-parcalar" aria-hidden="true"><i class="bitti"></i><i class="simdi"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i><i class="sirada"></i></span>
+        <span>Adım 2 / 7 · Komisyon incelemesi</span>
+      </summary>
+      <ol class="om-adimlar" aria-label="Başvuru adımları, 7 adımdan 1 tamam">
+        
+          <li class="om-adim bitti">
+            <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
+            <span><span class="gizli-metin">Tamamlandı: </span>EK-1A gönderildi</span>
+            <small>29 Aralık 2026</small>
+            
+          </li>
+        
+          <li class="om-adim simdi" aria-current="step">
+            <b aria-hidden="true">2</b>
+            <span><span class="gizli-metin">Şu anki adım: </span>Komisyon incelemesi</span>
+            
+            <span class="om-adim-not">Komisyon EK-1A&#x27;nı inceler; gerekirse düzeltme ister.</span>
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">3</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Komisyon onayı</span>
+            
+            
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">4</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Büroya gönderim</span>
+            
+            
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">5</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Stajda</span>
+            
+            
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">6</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Defter</span>
+            
+            
+          </li>
+        
+          <li class="om-adim sirada">
+            <b aria-hidden="true">7</b>
+            <span><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
+            
+            
+          </li>
+        
+      </ol>
+    </details>
+    <p class="om-tarih">Başlangıç 1 Şubat · 34 gün kaldı</p>
   </div>
-  <ol class="om-adimlar om-adimlar-sorun" aria-label="Başvuru adımları, 7 adımdan 1 tamam">
-    
-      <li class="om-adim bitti">
-        <b aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></b>
-        <span><span class="gizli-metin">Tamamlandı: </span>EK-1A gönderildi</span>
-        <small>28 Aralık 2026</small>
-        
-      </li>
-    
-      <li class="om-adim simdi" aria-current="step">
-        <b aria-hidden="true">2</b>
-        <span><span class="gizli-metin">Şu anki adım: </span>Komisyon incelemesi</span>
-        <small>Şu an</small>
-        <span class="om-adim-not">Komisyon EK-1A&#x27;nı inceler; gerekirse düzeltme ister.</span>
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">3</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Komisyon onayı</span>
-        
-        <span class="om-adim-not">Komisyon başvurunu onaylar.</span>
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">4</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Büroya gönderim</span>
-        
-        
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">5</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Stajda</span>
-        
-        
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">6</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Defter</span>
-        
-        
-      </li>
-    
-      <li class="om-adim sirada">
-        <b aria-hidden="true">7</b>
-        <span><span class="gizli-metin">Sıradaki: </span>Tamamlandı</span>
-        
-        
-      </li>
-    
-  </ol>
 </section>
 <script id="om-veri" type="application/json">{"kagitlar": ["ek1", "imzali"], "hayalet": "\u0130mzal\u0131 EK-1A", "yapiskan": true, "yeni": "imzali", "ek1": {"ad": "Toprak \u00d6rnek", "no": "202313709907", "tur": "D\u00f6nem staj\u0131", "firma": "\u00d6rnek Yaz\u0131l\u0131m", "alan": "Yaz\u0131l\u0131m geli\u015ftirme", "yetkili": "Ay\u015fe Y\u0131lmaz \u00b7 Proje Sorumlusu", "bas": "01.02.2027", "bit": "22.03.2027", "gun": "20", "cumartesi": "H", "ek": "EK-1A", "gunler": "Pzt \u00b7 \u00c7ar \u00b7 Cum"}, "etiket": {"no": "2026/0008", "ad": "Toprak \u00d6rnek"}}</script>
 
 <div class="icerik om-ayrinti">
   
-  <div class="sayfa-baslik">
-    <div>
-      <span class="evrak-no">2026/0008</span>
-      <h2 class="om-ayrinti-baslik">Dosyanın içi · Başvuru 8 (Dönem stajı)</h2>
-    </div>
-  </div>
-
-  <section class="kart ilerleme" aria-label="Başvuru bilgileri">
     
-    <dl class="ozet ozet-ogrenci">
-      <div class="ozet-oge ozet-durum">
-        <dt>Durum</dt><dd class="ozet-deger"><span class="durum" data-durum="DUZELTME_BEKLIYOR">Düzeltme bekliyor</span></dd>
-      </div>
-      <div class="ozet-oge">
-        <dt>Staj başlangıç tarihi</dt><dd class="ozet-deger sayi">01.02.2027</dd>
-      </div>
-      <div class="ozet-oge">
-        <dt>Staj bitiş tarihi</dt><dd class="ozet-deger sayi">22.03.2027</dd>
-      </div>
-      <div class="ozet-oge">
-        <dt>Firma adı</dt><dd class="ozet-deger">Örnek Yazılım</dd>
-      </div>
-      
-        <div class="ozet-oge">
-          <dt>Aydınlatma metninin okunma zamanı</dt>
-          <dd class="ozet-deger sayi">28.12.2026 20:03</dd>
-        </div>
-      
-    </dl>
-  </section>
+      <details class="panel om-detay">
+        <summary><h2>Düzenle</h2></summary>
+        <p class="om-alt">
+          <a href="basvurular-8-ek1.html">EK-1A formunu aç</a>
+          <a href="#" data-kapali title="Tanıtımda kapalı">Staj türünü düzenle</a>
+        </p>
+      </details>
+    
+  
 
   
   
@@ -232,21 +213,13 @@
   <div class="iki-kolon">
     <div class="kolon">
       
-        <section class="panel">
-          <h2>Diğer işlemler</h2>
-          <p class="baglanti-satiri">
-            <a class="dugme" href="basvurular-8-ek1.html">EK-1A formunu aç</a>
-            <a class="dugme" href="#" data-kapali title="Tanıtımda kapalı">Staj türünü düzenle</a>
-          </p>
-        </section>
-      
 
       
-        <section class="panel">
-          <h2>Hoca kararları</h2>
+        <details class="panel om-detay">
+          <summary><h2>Hoca kararları</h2></summary>
           <p class="ikincil">
   Örnek Komisyon
-  · 28.12.2026 20:03
+  · 29.12.2026 11:51
 </p>
 <dl class="karar-listesi">
   
@@ -271,14 +244,15 @@
 <p>Uygun bulunmayan kontroller:<br>• 19. Kaşe var (firma kaşesi ya da yetkilinin adını ve unvanını taşıyan ıslak isim kaşesi), ıslak, yapıştırılmamış</p>
 
 
-        </section>
+          
+        </details>
       
       
 
 
       
-        <section class="panel" id="belge-yukle">
-          <h2>Başka belge yükle</h2>
+        <details class="panel om-detay" id="belge-yukle">
+          <summary><h2>Başka belge yükle</h2></summary>
           <form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="post" enctype="multipart/form-data" class="form">
             
             
@@ -315,12 +289,13 @@
             
             <div class="eylemler"><button disabled type="submit" class="dugme">Belge yükle</button></div>
           </form>
-        </section>
+        </details>
       
 
       
-        <section class="panel">
-          <h2>Başvuruyu gönder</h2>
+        
+        <details class="panel om-detay" id="basvuru-gonder">
+          <summary><h2>Başvuruyu gönder</h2></summary>
           <p><a href="aydinlatma.html" target="_blank" rel="noopener">Aydınlatma metni</a></p>
           <form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="post" class="form">
             
@@ -340,13 +315,13 @@
 
             <div class="eylemler"><button disabled type="submit" class="dugme dugme-birincil">Gönder</button></div>
           </form>
-        </section>
+        </details>
       
     </div>
 
     <div class="kolon">
-      <section class="panel">
-        <h2>Belgeler</h2>
+      <details class="panel om-detay">
+        <summary><h2>Belgeler</h2></summary>
         <ul class="belge-listesi">
           
             <li>
@@ -372,14 +347,14 @@
             </li>
           
         </ul>
-      </section>
+      </details>
     </div>
   </div>
 
   
   
-    <section class="bolum">
-      <h2>EK-1A denetim sonucu</h2>
+    <details class="bolum om-detay">
+      <summary><h2>EK-1A denetim sonucu</h2></summary>
       <div class="tablo-cerceve">
         <table class="tablo tablo-kart">
           <thead>
@@ -674,7 +649,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   
   </div>
 

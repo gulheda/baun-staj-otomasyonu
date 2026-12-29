@@ -121,7 +121,8 @@
   function sahneyiKur() {
     var canvas = document.getElementById("om-sahne");
     var veriEl = document.getElementById("om-veri");
-    if (!canvas || !veriEl || AZ_HAREKET || !window.MasaSahne) return null;
+    // Telefonda dosya gizli (CSS): sahne hiç kurulmaz.
+    if (!canvas || !veriEl || AZ_HAREKET || !window.MasaSahne || matchMedia("(max-width: 760px)").matches) return null;
     var S = window.MasaSahne(canvas);
     if (!S) return null;
     var THREE = S.THREE, camera = S.camera, dosya = S.dosya, VERI = JSON.parse(veriEl.textContent);
@@ -143,12 +144,12 @@
     // Düzeltme: en üst kâğıtta yapışkan not.
     if (VERI.yapiskan && n) {
       var t = S.tuval(320, 320), x = t[1], p = S.kalem(x);
-      x.fillStyle = "#ffd23f"; x.fillRect(0, 0, 320, 320); S.gurultu(x, 320, 320, 8);
+      x.fillStyle = "#bcd4ff"; x.fillRect(0, 0, 320, 320); S.gurultu(x, 320, 320, 8);
       x.fillStyle = "rgba(0,0,0,.06)"; x.fillRect(0, 0, 320, 44);
       var yaz = function () {
-        x.fillStyle = "#ffd23f"; x.fillRect(0, 50, 320, 270);
-        p.yazi("Düzeltme", 28, 124, 46, 600, "#2a0716");
-        p.yazi("istendi", 28, 186, 38, 400, "#4a1228");
+        x.fillStyle = "#bcd4ff"; x.fillRect(0, 50, 320, 270);
+        p.yazi("Düzeltme", 28, 124, 46, 600, "#0a1630");
+        p.yazi("istendi", 28, 186, 38, 400, "#24407f");
         m.map.needsUpdate = true;
       };
       var m = new THREE.MeshStandardMaterial({ map: S.doku(t[0]), roughness: 0.9 });
@@ -180,14 +181,15 @@
         dosya.position.set(0.25, 0, 0.55);
         camera.zoom = Math.min(1.2, camera.aspect * 1.2);
         camera.setViewOffset(W, H, W * 0.03, -H * 0.06, W, H);
-      } else if (W < 1240) { // adımlar metnin altında: dosya sağda
+      } else if (W < 1240) { // orta genişlik: dosya sağda
         dosya.position.set(0.2, 0, 0.9);
-        camera.zoom = Math.max(0.7, Math.min(0.9, W / 1320));
-        camera.setViewOffset(W, H, -W * 0.25, -H * 0.02, W, H);
-      } else { // metin solda, dosya ortada, adımlar sağda
+        camera.zoom = 0.62 * Math.max(0.7, Math.min(0.9, W / 1320));
+        camera.setViewOffset(W, H, -W * 0.3, -H * 0.02, W, H);
+      } else { // metin solda, dosya sağda
         dosya.position.set(0.2, 0, 0.9);
-        camera.zoom = 0.78 * Math.min(1.15, W / 1440);
-        camera.setViewOffset(W, H, -W * 0.085, -H * 0.03, W, H);
+        // Dosya küçük ve sağda: içerikle yarışmasın.
+        camera.zoom = 0.58 * Math.min(1.15, W / 1440);
+        camera.setViewOffset(W, H, -W * 0.28, -H * 0.03, W, H);
       }
     });
 
