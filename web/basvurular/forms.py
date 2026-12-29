@@ -1,3 +1,4 @@
+import re
 from importlib.resources import files
 from pathlib import Path
 
@@ -9,12 +10,13 @@ from django.forms.boundfield import BoundWidget
 from django.utils import timezone
 from pypdfium2 import PdfiumError
 
+from staj_denetim.ek2 import iban_hatasi, sgk_sicil_hatasi, sgk_sicil_temizle, vergi_no_hatasi
 from staj_denetim.kurallar.tarihler import GUN_ADLARI, sure_eksikleri
 from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
-from .models import Basvuru, Belge, Ek1Formu, GonderimPaketi, HocaKontrolu
+from .models import Basvuru, Belge, Ek1Formu, Ek2Formu, GonderimPaketi, HocaKontrolu
 
 _PDF = (".pdf", b"%PDF-", 10)
 _DOSYA_KURALLARI = {
@@ -110,6 +112,7 @@ class Ek1GirisFormu(forms.ModelForm):
     yurt_disi = _secim("Yurt dışı stajı mı?")
     cumartesi = _secim("Cumartesi çalışılıyor mu?")
     ucret = _secim("Ücret alıyor musunuz?")
+    kamu_kurumu = _secim("Kamu kurumu mu?")
     staj_gunleri = forms.TypedMultipleChoiceField(
         label="Staj günleri",
         choices=list(enumerate(GUN_ADLARI)),
@@ -122,7 +125,7 @@ class Ek1GirisFormu(forms.ModelForm):
     field_order = (
         "ogrenci_no", "ad_soyad", "tc_kimlik", "uyruk", "eposta", "telefon",
         "firma_adi", "faaliyet_alani", "firma_telefonu", "firma_epostasi", "calisan_sayisi",
-        "muhendis_sayisi", "muhendis_alanlari", "yurt_disi", "ucret",
+        "muhendis_sayisi", "muhendis_alanlari", "yurt_disi", "ucret", "kamu_kurumu",
         "baslangic", "bitis", "staj_gunleri", "cumartesi", "ders_yok_beyani",
     )
 
@@ -167,6 +170,9 @@ class Ek1GirisFormu(forms.ModelForm):
                 "cumartesi",
                 "Staj günlerinde Cumartesi işaretliyse Evet, işaretli değilse Hayır seçin.",
             )
+        # EK-2 kararı için (K-35): ücretli stajda kamu kurumu sorusu yanıtlanmalı.
+        if alanlar.get("ucret") == "E" and not alanlar.get("kamu_kurumu"):
+            self.add_error("kamu_kurumu", "Ücretli stajda bunu yanıtlayın.")
         return alanlar
 
     def clean_staj_gunleri(self) -> list[int]:
@@ -195,6 +201,45 @@ class Ek1GirisFormu(forms.ModelForm):
             if eksikler := sure_eksikleri(gun, baslangic, donem_staji=True):
                 self.add_error("baslangic", f"Madde 21 — {' '.join(eksikler)}")
         return maddeler
+
+
+class Ek2GirisFormu(forms.ModelForm):
+    # Boşluk ve ayraçlı yazım kabul edilir; temizlendikten sonra uzunluk denetlenir.
+    vergi_no = forms.CharField(
+        label="Vergi no", max_length=20, widget=forms.TextInput(attrs={"inputmode": "numeric"})
+    )
+    sgk_sicil_no = forms.CharField(
+        label="SGK işyeri sicil no", max_length=40,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+    )
+    iban = forms.CharField(label="IBAN", max_length=40)
+
+    class Meta:
+        model = Ek2Formu
+        exclude = ("basvuru",)
+        labels = {
+            "vergi_dairesi": "Vergi dairesi", "firma_adresi": "Adres", "banka": "Banka",
+            "sube": "Şube", "aylik_ucret": "Aylık ücret (TL)",
+        }
+        widgets = {"aylik_ucret": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.01"})}
+
+    def clean_vergi_no(self) -> str:
+        no = re.sub(r"\s", "", self.cleaned_data["vergi_no"])
+        if hata := vergi_no_hatasi(no):
+            raise forms.ValidationError(hata)
+        return no
+
+    def clean_sgk_sicil_no(self) -> str:
+        no = sgk_sicil_temizle(self.cleaned_data["sgk_sicil_no"])
+        if hata := sgk_sicil_hatasi(no):
+            raise forms.ValidationError(hata)
+        return no
+
+    def clean_iban(self) -> str:
+        iban = re.sub(r"\s", "", self.cleaned_data["iban"]).upper()
+        if hata := iban_hatasi(iban):
+            raise forms.ValidationError(hata)
+        return iban
 
 
 class BelgeFormu(forms.Form):
@@ -372,10 +417,15 @@ class HocaKontrolFormu(forms.ModelForm):
 
     class Meta:
         model = HocaKontrolu
-        fields = (*HocaKontrolu.MADDELER, *HocaKontrolu.DONEM_MADDELERI, "not_metni")
+        fields = (
+            *HocaKontrolu.MADDELER, *HocaKontrolu.DONEM_MADDELERI, *HocaKontrolu.EK2_MADDELERI,
+            "not_metni",
+        )
         widgets = {
             alan: forms.RadioSelect
-            for alan in (*HocaKontrolu.MADDELER, *HocaKontrolu.DONEM_MADDELERI)
+            for alan in (
+                *HocaKontrolu.MADDELER, *HocaKontrolu.DONEM_MADDELERI, *HocaKontrolu.EK2_MADDELERI
+            )
         } | {
             "not_metni": forms.Textarea(attrs={"rows": 2}),
         }
@@ -396,15 +446,22 @@ class HocaKontrolFormu(forms.ModelForm):
         islem: str = "",
         belgeler_tam: bool = True,
         donem: bool = False,
+        ek2: bool = False,
         **kwargs: object,
     ) -> None:
         super().__init__(*args, **kwargs)
         self.islem = islem
-        self.maddeler = [*HocaKontrolu.MADDELER, *(HocaKontrolu.DONEM_MADDELERI if donem else ())]
-        if not donem:
-            for alan in HocaKontrolu.DONEM_MADDELERI:
+        self.maddeler = [
+            *HocaKontrolu.MADDELER,
+            *(HocaKontrolu.DONEM_MADDELERI if donem else ()),
+            *(HocaKontrolu.EK2_MADDELERI if ek2 else ()),
+        ]
+        # EK2_ENGELLER kapalıyken EK-2 satırları işaretlenebilir ama onayı engellemez.
+        self.istege_bagli = set(self.maddeler) - set(HocaKontrolu.onay_icin(self.maddeler))
+        for alan in (*HocaKontrolu.DONEM_MADDELERI, *HocaKontrolu.EK2_MADDELERI):
+            if alan not in self.maddeler:
                 del self.fields[alan]
-        else:
+        if donem:
             self.fields["onay_tarihi"].help_text += (
                 " Dönem stajında başvuru, stajın başlayacağı aydan bir önceki ayın 10'una kadar "
                 "(10 dahil) yapılmış olmalı."
@@ -423,9 +480,10 @@ class HocaKontrolFormu(forms.ModelForm):
         alanlar = super().clean()
         if self.islem == "duzeltme_iste" and len(alanlar.get("duzeltme_notu", "")) < 10:
             self.add_error("duzeltme_notu", "Düzeltme notu en az 10 karakter olmalı.")
+        zorunlu = HocaKontrolu.onay_icin(self.maddeler)
         if self.islem == "onayla" and any(
-            alanlar.get(alan) != HocaKontrolu.Secim.UYGUN for alan in self.maddeler
+            alanlar.get(alan) != HocaKontrolu.Secim.UYGUN for alan in zorunlu
         ):
-            sayi = "altı" if len(self.maddeler) == 6 else "beş"
+            sayi = {5: "beş", 6: "altı", 7: "yedi", 8: "sekiz"}[len(zorunlu)]
             self.add_error(None, f"Onaylamak için {sayi} kontrolün de uygun olması gerekir.")
         return alanlar

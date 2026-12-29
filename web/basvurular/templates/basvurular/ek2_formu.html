@@ -1,0 +1,28 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}EK-2 formu · {{ basvuru }}{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>{% endblock %}
+{% block icerik %}
+  <div class="form-sayfa">
+    <header class="form-baslik">
+      <h1>EK-2 formu</h1>
+      <p class="ikincil">Öğrenci bilgileri ve tarihler {% if basvuru.donem_staji %}EK-1A'dan{% else %}EK-1'den{% endif %} alınır.</p>
+      {% if uretilen %}<p class="ikincil"><a href="{% url 'belge_indir' uretilen.pk %}">EK-2'yi indir</a></p>{% endif %}
+    </header>
+    {% if form.errors %}<p role="alert" class="uyari uyari-hata">İşaretli alanları düzeltin.</p>{% endif %}
+    <form method="post" novalidate class="form ek1-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for alan in form %}
+        {% if forloop.first %}<fieldset class="form-bolum"><legend>Firma</legend><div class="alan-izgara">
+        {% elif alan.name == "banka" %}</div></fieldset><fieldset class="form-bolum"><legend>Ödeme</legend><div class="alan-izgara">{% endif %}
+        {% include "basvurular/_alan.html" %}
+        {% if forloop.last %}</div></fieldset>{% endif %}
+      {% endfor %}
+      <div class="kaydet-cubugu">
+        <div class="eylemler">
+          <button type="submit" class="dugme dugme-birincil">EK-2'yi oluştur</button>
+        </div>
+      </div>
+    </form>
+  </div>
+{% endblock %}

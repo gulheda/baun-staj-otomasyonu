@@ -13,7 +13,7 @@ from django.utils import formats, timezone
 
 from .forms import _DOSYA_KURALLARI
 from .komisyon import _ust_kagit
-from .models import Basvuru, Belge, DenetimIsi, HocaKontrolu
+from .models import EK2_ENGELLER, Basvuru, Belge, DenetimIsi, HocaKontrolu
 from .templatetags.arayuz import _TAMAMLANAN, adimlar
 
 D = Basvuru.Durum
@@ -38,6 +38,8 @@ _VURGU = {
     "EK-1'ini imzalat ve yükle": "imzalat ve yükle",
     "Sırada kabul belgen var": "kabul belgen",
     "Sırada staj defterin var": "staj defterin",
+    "Sırada EK-2 var": "EK-2",
+    "EK-2'yi imzalat ve yükle": "imzalat ve yükle",
 }
 
 # Yüklenen belge masada hangi kâğıt olur (alttan üste sıra).
@@ -160,7 +162,12 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
             ),
             "hayalet": "EK-1",
         }
-    if imzali and (not duzeltme or (duzeltme_ani and imzali.yukleme_zamani > duzeltme_ani)):
+    imzali_hazir = imzali and (
+        not duzeltme or (duzeltme_ani and imzali.yukleme_zamani > duzeltme_ani)
+    )
+    if imzali_hazir and EK2_ENGELLER and _ek2_eksik(basvuru, belgeler):
+        return _ek2_isi(basvuru, belgeler)
+    if imzali_hazir:
         return {
             "baslik": "Başvurunu yeniden gönder" if duzeltme else "Başvurunu gönder",
             "aciklama": "Aydınlatma metnini okuduğunu işaretle ve gönder.",
@@ -187,6 +194,34 @@ def _ek1_isi(basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzelt
         "docx": docx,
         "eylem": eylem,
         "hayalet": "İmzalı EK-1",
+    }
+
+
+def _ek2_eksik(basvuru: Basvuru, belgeler: dict) -> bool:
+    return basvuru.ek2_gerekli and Belge.Tur.EK2_PDF not in belgeler
+
+
+def _ek2_isi(basvuru: Basvuru, belgeler: dict) -> dict:
+    """K-35: imzalı EK-1'den sonra, gönderimden önce EK-2 doldurulur ve imzalı yüklenir."""
+    form_adresi = reverse("ek2_formu", args=[basvuru.pk])
+    uretilen = belgeler.get(Belge.Tur.EK2_URETILEN)
+    if not uretilen:
+        return {
+            "baslik": "Sırada EK-2 var",
+            "aciklama": "Ücretli stajda EK-2 zorunlu. Firma ve banka bilgilerini yaz.",
+            "eylem": _baglanti("EK-2 formunu doldur", form_adresi),
+            "hayalet": "EK-2",
+        }
+    eylem = _yukle(basvuru, Belge.Tur.EK2_PDF, "İmzalı EK-2'yi yükle", "İmzalı EK-2'n alındı.")
+    eylem["ikinci"] = [
+        _baglanti("EK-2'yi indir", reverse("belge_indir", args=[uretilen.pk])),
+        _baglanti("EK-2 formu", form_adresi),
+    ]
+    return {
+        "baslik": "EK-2'yi imzalat ve yükle",
+        "aciklama": "İndir, imzala, işyerine imzalat ve kaşelet.",
+        "eylem": eylem,
+        "hayalet": "İmzalı EK-2",
     }
 
 
@@ -309,6 +344,18 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     elif durum in (D.TAMAMLANDI, D.AKTARILDI):
         masa["baslik"] = "Stajın tamamlandı"
         masa["aciklama"] = ""
+
+    # Masanın asıl işi zaten EK-2 ise ayrıca satır gösterilmez.
+    if basvuru.ek2_gerekli and masa["hayalet"] not in ("EK-2", "İmzalı EK-2"):
+        # Tek satır: EK-2 durumu ve varsa bağlantılar.
+        baglantilar = []
+        if basvuru.ogrenci_duzenleyebilir and not basvuru.model_akisi:
+            baglantilar.append(_baglanti("EK-2 formu", reverse("ek2_formu", args=[basvuru.pk])))
+        if ek2 := belgeler.get(Belge.Tur.EK2_URETILEN):
+            baglantilar.append(_baglanti("EK-2'yi indir", reverse("belge_indir", args=[ek2.pk])))
+        eksik = _ek2_eksik(basvuru, belgeler)
+        masa["ek2"] = {"etiket": "EK-2 eksik" if eksik else "EK-2 yüklendi",
+                       "baglantilar": baglantilar}
 
     if masa["baslik"] == _BEKLE:
         masa["baslik"] = _SIRA.get(durum, _BEKLE)

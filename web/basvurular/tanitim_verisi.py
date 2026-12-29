@@ -56,6 +56,19 @@ _FIRMALAR = (
 )
 # Dönem stajı (EK-1A) örnekleri: biri komisyonda, biri düzeltmede.
 _DONEM_SIRALARI = (2, 7)
+# EK-2 gereken (kamu dışı, ücretli) örnekler: biri komisyonda, biri düzeltmede.
+_EK2_SIRALARI = (2, 7)
+# Uydurma ama algoritmaya uyan değerler (VKN, SGK 26 hane, TR IBAN mod-97).
+_EK2_VERISI = {
+    "vergi_no": "8612345677",  # 2-5 ile başlayan 10 hane telefon sanılıp maskelenir
+    "vergi_dairesi": "Karesi",
+    "sgk_sicil_no": "2.6201.01.01.0123456.034.10-99.000",
+    "firma_adresi": "Örnek Mah. Deneme Sok. No: 1 Karesi / Balıkesir",
+    "banka": "Örnek Bankası",
+    "sube": "Merkez",
+    "iban": "TR24 0012 3000 0000 0000 0045 67",
+    "aylik_ucret": "9000",
+}
 
 
 def _donem_tarihleri(gunler: tuple[int, ...]) -> tuple[date, date] | None:
@@ -118,6 +131,17 @@ def _sayfalar(baslik: str, adet: int = 1, imza: Image.Image | None = None) -> by
     return cikti.getvalue()
 
 
+def _isi_yurut(basvuru: Basvuru, tur: str) -> None:
+    # İşçinin yaptığını burada yap; işlem henüz kaydedilmediği için işçi bu işi göremez.
+    is_ = DenetimIsi.objects.get(basvuru=basvuru, tur=tur)
+    is_.durum, is_.deneme_sayisi, is_.alinma_zamani = DenetimIsi.Durum.CALISIYOR, 1, timezone.now()
+    is_.save()
+    isi_yurut(is_)
+    if is_.durum != DenetimIsi.Durum.BITTI:
+        is_.refresh_from_db()
+        raise CommandError(f"{is_.get_tur_display()} yapılamadı: {is_.hata_metni}")
+
+
 def _imzali_ek1(alan: Ek1Alanlari, varyant: Varyant, rastgele: Random) -> bytes:
     docx = BytesIO()
     _docx_doldur(alan, varyant, rastgele).save(docx)
@@ -152,6 +176,7 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
 
     alan, _ = _alanlari_uret(varyant, rastgele)
     firma = _FIRMALAR[(sira - 1) % len(_FIRMALAR)]
+    ek2 = sira in _EK2_SIRALARI
     alan = alan.model_copy(
         update={
             "ad_soyad": f"{ad} {soyad}",
@@ -162,6 +187,7 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
             "bitis": f"{son:%d.%m.%Y}",
             # Sistemin ürettiği formdaki yazımla aynı olsun ("aynı nüsha" kontrolü).
             "muhendis_sayisi_alani": "2 (Bilgisayar)",
+            "ucret": "E" if ek2 else alan.ucret,
             "yetkili_kasesi": KaseOkumasi(
                 var=True, metin=f"{firma}\n{alan.yetkili_ad_soyad}\n{alan.yetkili_unvan}"
             ),
@@ -186,19 +212,21 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
             "bitis": son.isoformat(),
             "islem": "olustur",
         }
-        | ({"staj_gunleri": varyant.staj_gunleri, "ders_yok_beyani": "on"} if donem else {}),
+        | ({"staj_gunleri": varyant.staj_gunleri, "ders_yok_beyani": "on"} if donem else {})
+        | ({"kamu_kurumu": "H"} if ek2 else {}),
     )
-
-    # İşçinin yaptığını burada yap; işlem henüz kaydedilmediği için işçi bu işi göremez.
-    is_ = DenetimIsi.objects.get(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
-    is_.durum, is_.deneme_sayisi, is_.alinma_zamani = DenetimIsi.Durum.CALISIYOR, 1, timezone.now()
-    is_.save()
-    isi_yurut(is_)
-    if is_.durum != DenetimIsi.Durum.BITTI:
-        is_.refresh_from_db()
-        raise CommandError(f"EK-1 üretilemedi: {is_.hata_metni}")
-
+    _isi_yurut(basvuru, DenetimIsi.Tur.EK1_URETIM)
     _yukle(ogrenci, basvuru, Belge.Tur.EK1_IMZALI, _imzali_ek1(alan, varyant, rastgele))
+    if ek2:
+        _gonder(views.ek2_formu, ogrenci, basvuru, _EK2_VERISI)
+        _isi_yurut(basvuru, DenetimIsi.Tur.EK2_URETIM)
+        uretilen = basvuru.belgeler.get(tur=Belge.Tur.EK2_URETILEN, etkin=True)
+        # Dönüştürücü yoksa üretilen DOCX'in yerine imzalı bir yer tutucu yüklenir.
+        with uretilen.dosya.open("rb") as dosya:
+            imzali = dosya.read()
+        if not uretilen.ozgun_ad.endswith(".pdf"):
+            imzali = _sayfalar("EK-2", 2, imza_goruntusu(rastgele))
+        _yukle(ogrenci, basvuru, Belge.Tur.EK2_PDF, imzali)
     _gonder(views.basvuru_gonder, ogrenci, basvuru, {"aydinlatma_okundu": "on"})
     _ilerlet(basvuru.pk, ogrenci, hedef, komisyon)
     # Uydurma adreslere (ve komisyona) tanıtım e-postası gönderilmesin.

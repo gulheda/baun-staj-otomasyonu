@@ -12,12 +12,24 @@ from pydantic import field_validator
 from staj_denetim.ayarlar import Ayarlar, GuvenlikHatasi, model_adresini_dogrula
 from staj_denetim.hat import belge_denetle
 from staj_denetim.model_istemcisi import ModelIstemcisi, OpenAIUyumluIstemci
-from staj_denetim.sentetik.uretici import ek1_docx_uret
+from staj_denetim.sentetik.uretici import ek1_docx_uret, ek2_docx_uret
 from staj_denetim.sonuc import BelgeDenetimSonucu, Karar, KuralSonucu
 
 from .belgeler import belge_islemi, belge_kaydet, pdf_donustur
 from .ek1 import ek1_alanlari, staj_gunleri
-from .models import Basvuru, Belge, DenetimIsi, DenetimSonucu, Ek1Formu, MaddeSonucu, OtomatikIslem
+from .ek2 import ek2_degerleri
+from .models import (
+    Basvuru,
+    Belge,
+    DenetimIsi,
+    DenetimSonucu,
+    Ek1Formu,
+    Ek2Formu,
+    MaddeSonucu,
+    OtomatikIslem,
+)
+
+_URETIM_ISLERI = (DenetimIsi.Tur.EK1_URETIM, DenetimIsi.Tur.EK2_URETIM)
 
 _DENEME_SINIRI = 3
 
@@ -78,7 +90,7 @@ def bekleyen_isi_al() -> DenetimIsi | None:
         durum=DenetimIsi.Durum.BEKLIYOR, deneme_sayisi__lt=_DENEME_SINIRI
     )
     if not settings.ON_KONTROL_MODEL:
-        bekleyenler = bekleyenler.filter(tur=DenetimIsi.Tur.EK1_URETIM)
+        bekleyenler = bekleyenler.filter(tur__in=_URETIM_ISLERI)
     while (is_id := bekleyenler.order_by("pk").values_list("pk", flat=True).first()) is not None:
         with transaction.atomic():
             # Koşullu UPDATE işi PostgreSQL ve SQLite'ta tek bir işçiye verir.
@@ -139,13 +151,17 @@ def _sonucu_kaydet(is_: DenetimIsi, denetim: BelgeDenetimSonucu) -> None:
     basvuru.save(update_fields=["durum"])
 
 
-def _ek1_uret(is_: DenetimIsi) -> None:
-    form = Ek1Formu.objects.get(basvuru_id=is_.basvuru_id)
-    docx = ek1_docx_uret(ek1_alanlari(form), staj_gunleri(form))
+def _form_uret(is_: DenetimIsi) -> None:
+    if is_.tur == DenetimIsi.Tur.EK2_URETIM:
+        ek2 = Ek2Formu.objects.select_related("basvuru__ek1_formu").get(basvuru_id=is_.basvuru_id)
+        docx, ad, tur = ek2_docx_uret(ek2_degerleri(ek2)), "EK-2", Belge.Tur.EK2_URETILEN
+    else:
+        form = Ek1Formu.objects.get(basvuru_id=is_.basvuru_id)
+        docx = ek1_docx_uret(ek1_alanlari(form), staj_gunleri(form))
+        ad, tur = form.basvuru.form_adi, Belge.Tur.EK1_URETILEN
     pdf = pdf_donustur(docx)
-    ad = form.basvuru.form_adi
     dosya = ContentFile(pdf or docx, name=f"{ad}.pdf" if pdf else f"{ad}.docx")
-    belge = Belge(tur=Belge.Tur.EK1_URETILEN)
+    belge = Belge(tur=tur)
     with belge_islemi(belge):
         basvuru = Basvuru.objects.select_for_update().get(pk=is_.basvuru_id)
         # Dönüşüm sırasında form değiştiyse eski deneme artık etkin değildir.
@@ -166,8 +182,8 @@ def _ek1_uret(is_: DenetimIsi) -> None:
 
 def isi_yurut(is_: DenetimIsi) -> None:
     try:
-        if is_.tur == DenetimIsi.Tur.EK1_URETIM:
-            _ek1_uret(is_)
+        if is_.tur in _URETIM_ISLERI:
+            _form_uret(is_)
             return
         # Eski kuyruk kaydı veya yanlış belge bağlantısı taramayı modele taşımamalı.
         if (

@@ -57,11 +57,12 @@
       });
     });
 
-    // Onayla düğmesi yalnız beş madde de "Uygun" seçiliyken açılır (sunucu da aynı kuralı denetler).
+    // Onayla düğmesi yalnız zorunlu maddelerin hepsi "Uygun" seçiliyken açılır (sunucu da aynı kuralı denetler).
     var kontrol = document.getElementById("hoca-kontrolu"), onay = document.getElementById("onayla");
     if (kontrol && onay) {
       var guncelle = function () {
-        onay.disabled = kontrol.querySelectorAll('input[value="UYGUN"]:checked').length !== kontrol.querySelectorAll('input[value="UYGUN"]').length;
+        var zorunlu = '.madde:not([data-istege-bagli]) input[value="UYGUN"]';
+        onay.disabled = kontrol.querySelectorAll(zorunlu + ":checked").length !== kontrol.querySelectorAll(zorunlu).length;
       };
       kontrol.addEventListener("change", guncelle);
       guncelle();

@@ -18,6 +18,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from staj_denetim.ek2 import ek2_gerekli
+
 from .belgeler import XLSX_ICERIK_TURU, belge_islemi, belge_kaydet
 from .denetim import maddeleri_kaydet
 from .forms import (
@@ -25,6 +27,7 @@ from .forms import (
     BelgeFormu,
     DefterYuklemeFormu,
     Ek1GirisFormu,
+    Ek2GirisFormu,
     GonderimFormu,
     ItirazFormu,
     KabulBelgesiFormu,
@@ -32,11 +35,13 @@ from .forms import (
     TanitimGirisFormu,
 )
 from .models import (
+    EK2_ENGELLER,
     Basvuru,
     Belge,
     BelgeErisimKaydi,
     DenetimIsi,
     Ek1Formu,
+    Ek2Formu,
     GonderimPaketi,
     Itiraz,
     Kullanici,
@@ -203,23 +208,41 @@ def basvuru_duzenle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     return render(request, "basvurular/basvuru_formu.html", {"form": form, "basvuru": basvuru})
 
 
-def _uretim_iste(basvuru: Basvuru) -> None:
-    isler = DenetimIsi.objects.filter(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
-    if basvuru.belgeler.filter(tur=Belge.Tur.EK1_URETILEN, etkin=True).exists():
+# EK-1 formunda olup kâğıda basılmayan soru: değişmesi EK-1'i geçersiz kılmaz.
+_EK2_SORULARI = {"kamu_kurumu"}
+_EK1_URETIMI = (DenetimIsi.Tur.EK1_URETIM, Belge.Tur.EK1_URETILEN)
+_EK2_URETIMI = (DenetimIsi.Tur.EK2_URETIM, Belge.Tur.EK2_URETILEN)
+
+
+def _uretim_iste(basvuru: Basvuru, uretim: tuple[str, str] = _EK1_URETIMI) -> None:
+    tur, belge_turu = uretim
+    isler = DenetimIsi.objects.filter(basvuru=basvuru, tur=tur)
+    if basvuru.belgeler.filter(tur=belge_turu, etkin=True).exists():
         return
     if isler.filter(durum__in=[DenetimIsi.Durum.BEKLIYOR, DenetimIsi.Durum.CALISIYOR]).exists():
         return
     isler.filter(durum=DenetimIsi.Durum.HATA).update(durum=DenetimIsi.Durum.IPTAL)
-    DenetimIsi.objects.create(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM)
+    DenetimIsi.objects.create(basvuru=basvuru, tur=tur)
+
+
+def _belgeleri_dusur(basvuru: Basvuru, isler: list[str], turler: list[str]) -> None:
+    """Form değişince bekleyen üretimi iptal et, eski oluşturulan ve imzalı nüshayı düşür."""
+    DenetimIsi.objects.filter(basvuru=basvuru, tur__in=isler).exclude(
+        durum=DenetimIsi.Durum.BITTI
+    ).update(durum=DenetimIsi.Durum.IPTAL, alinma_zamani=None, guncelleme=timezone.now())
+    basvuru.belgeler.filter(tur__in=turler, etkin=True).update(etkin=False)
 
 
 def _form_degisti(basvuru: Basvuru, kayit: Ek1Formu) -> None:
-    DenetimIsi.objects.filter(basvuru=basvuru, tur=DenetimIsi.Tur.EK1_URETIM).exclude(
-        durum=DenetimIsi.Durum.BITTI
-    ).update(durum=DenetimIsi.Durum.IPTAL, alinma_zamani=None, guncelleme=timezone.now())
-    basvuru.belgeler.filter(
-        tur__in=[Belge.Tur.EK1_URETILEN, Belge.Tur.EK1_IMZALI], etkin=True
-    ).update(etkin=False)
+    # EK-2 öğrenci bilgilerini ve tarihleri EK-1'den alır: o da yeniden oluşturulur.
+    _belgeleri_dusur(
+        basvuru,
+        [DenetimIsi.Tur.EK1_URETIM, DenetimIsi.Tur.EK2_URETIM],
+        [
+            Belge.Tur.EK1_URETILEN, Belge.Tur.EK1_IMZALI,
+            Belge.Tur.EK2_URETILEN, Belge.Tur.EK2_PDF,
+        ],
+    )
     basvuru.firma_adi = kayit.firma_adi
     basvuru.baslangic_tarihi = kayit.baslangic
     basvuru.bitis_tarihi = kayit.bitis
@@ -251,15 +274,20 @@ def ek1_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             )
         form = Ek1GirisFormu(request.POST if yaz else None, instance=kayit)
         if yaz and form.is_valid():
-            degisti = not kayit.pk or form.has_changed()
-            if degisti:
+            degisti = not kayit.pk or bool(set(form.changed_data) - _EK2_SORULARI)
+            if not kayit.pk or form.has_changed():
                 form.save()
+                basvuru.ek2_gerekli = ek2_gerekli(kayit.kamu_kurumu, kayit.ucret)
+                basvuru.save(update_fields=["ek2_gerekli", "guncelleme"])
+            if degisti:
                 _form_degisti(basvuru, kayit)
             kaydedildi = True
             maddeler = form.denetle()
             duzeltme = basvuru.durum == Basvuru.Durum.DUZELTME_BEKLIYOR and degisti
             if not form.errors and (duzeltme or request.POST.get("islem") == "olustur"):
                 _uretim_iste(basvuru)
+                if basvuru.ek2_gerekli and hasattr(basvuru, "ek2_formu"):
+                    _uretim_iste(basvuru, _EK2_URETIMI)
                 return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
         elif not yaz and kayit.pk:
             form = Ek1GirisFormu(model_to_dict(kayit), instance=kayit)
@@ -274,6 +302,35 @@ def ek1_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             "maddeler": maddeler,
             "kaydedildi": kaydedildi,
         },
+    )
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def ek2_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    yaz = request.method == "POST"
+    with transaction.atomic():
+        basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=yaz)
+        if basvuru.model_akisi or not basvuru.ek2_gerekli:
+            raise Http404
+        kayit = getattr(basvuru, "ek2_formu", None) or Ek2Formu(basvuru=basvuru)
+        form = Ek2GirisFormu(request.POST if yaz else None, instance=kayit)
+        if yaz and form.is_valid():
+            if not kayit.pk or form.has_changed():
+                form.save()
+                _belgeleri_dusur(
+                    basvuru, [DenetimIsi.Tur.EK2_URETIM],
+                    [Belge.Tur.EK2_URETILEN, Belge.Tur.EK2_PDF],
+                )
+            _uretim_iste(basvuru, _EK2_URETIMI)
+            return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
+    uretilen = basvuru.belgeler.filter(tur=Belge.Tur.EK2_URETILEN, etkin=True).first()
+    return render(
+        request,
+        "basvurular/ek2_formu.html",
+        {"basvuru": basvuru, "form": form, "uretilen": uretilen},
+        status=400 if form.errors else 200,
     )
 
 
@@ -321,12 +378,14 @@ def _ayrintiyi_goster(
             Belge.Tur.KABUL_BELGESI: kabul_formu,
             Belge.Tur.DEFTER: defter_formu,
             Belge.Tur.EK1_IMZALI: belge_formu,
+            Belge.Tur.EK2_PDF: belge_formu,
         }[tur]
-        bu_form = tur != Belge.Tur.EK1_IMZALI or (yuklenen and yuklenen.data.get("tur") == tur)
+        genel = tur in (Belge.Tur.EK1_IMZALI, Belge.Tur.EK2_PDF)
+        bu_form = not genel or (yuklenen and yuklenen.data.get("tur") == tur)
         if yuklenen is not None and bu_form:
             # Hata, masadaki yükleme formunda gösterilir; alttaki genel form temiz kalır.
             yukleme_hatalari = [*yuklenen.non_field_errors(), *yuklenen.errors.get("dosya", [])]
-            if tur == Belge.Tur.EK1_IMZALI:
+            if genel:
                 diger_belge_formu = None
     return render(
         request,
@@ -466,6 +525,8 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     )
             if Belge.Tur.EK1_IMZALI not in belgeler:
                 form.add_error(None, f"İmzalı {basvuru.form_adi} nüshasını PDF olarak yükleyin.")
+            if EK2_ENGELLER and basvuru.ek2_gerekli and Belge.Tur.EK2_PDF not in belgeler:
+                form.add_error(None, "İmzalı EK-2'yi PDF olarak yükleyin.")
         if not form.errors:
             if basvuru.durum == Basvuru.Durum.TASLAK:
                 basvuru.gonder(request.user)

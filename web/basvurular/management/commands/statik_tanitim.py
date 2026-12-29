@@ -42,8 +42,8 @@ from ...models import Basvuru, Kullanici
 # Statik sürümde gezilen görünümler; diğer iç bağlantılar (çıkış, yönetim…) başa döner.
 SAYFALAR = {
     "anasayfa", "ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_basvuru_ayrinti",
-    "defter_incele", "basvurularim", "basvuru_ayrinti", "ek1_formu", "aydinlatma_metni",
-    "soru_sor", "basvuru_duzenle",
+    "defter_incele", "basvurularim", "basvuru_ayrinti", "ek1_formu", "ek2_formu",
+    "aydinlatma_metni", "soru_sor", "basvuru_duzenle",
 }
 DOSYALAR = {"belge_indir", "defter_sayfa", "buro_paket_indir", "aktar_paket_indir"}
 # Masada farklı aşamalar görünsün; dönem stajı (EK-1A) olan öne alınır.

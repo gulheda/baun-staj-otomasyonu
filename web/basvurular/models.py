@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from datetime import date
+from decimal import Decimal
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -29,6 +30,10 @@ from simple_history.signals import pre_create_historical_record
 
 from staj_denetim.sonuc import Karar
 from staj_denetim.sonuc import KararTuru as MotorKararTuru
+
+# K-35: EK-2 gereken başvuru imzalı EK-2 yüklenmeden gönderilemez ve onaylanamaz.
+# False yapılırsa akış durmaz, yalnız "EK-2 eksik" uyarısı kalır.
+EK2_ENGELLER = True
 
 
 class KullaniciYoneticisi(BaseUserManager):
@@ -204,6 +209,8 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     aydinlatma_okuma_zamani = models.DateTimeField(
         "aydınlatma metninin okunma zamanı", null=True, blank=True, editable=False
     )
+    # EK-1 formundaki ücret ve kamu kurumu yanıtlarından hesaplanır (W-33, K-35).
+    ek2_gerekli = models.BooleanField("EK-2 gerekli", default=False, editable=False)
     sicil_fisi_geldi_tarihi = models.DateTimeField(
         "sicil fişinin geldiği zaman", null=True, blank=True, editable=False
     )
@@ -665,6 +672,7 @@ class Ek1Formu(models.Model):
     bitis = models.DateField("staj bitiş tarihi", null=True, blank=True)
     cumartesi = models.CharField("cumartesi çalışma", max_length=5, blank=True)
     ucret = models.CharField("ücret alıyor musunuz?", max_length=5, blank=True)
+    kamu_kurumu = models.CharField("staj yeri kamu kurumu mu?", max_length=5, blank=True)
     # Yalnız dönem stajı (EK-1A, Madde 6-c): haftanın staj günleri, 0=Pazartesi … 5=Cumartesi.
     staj_gunleri = models.JSONField("staj günleri", default=list, blank=True)
     ders_yok_beyani = models.BooleanField(
@@ -690,6 +698,30 @@ class Ek1Formu(models.Model):
         return f"{numara[:3]}******{numara[-2:]}"
 
 
+class Ek2Formu(models.Model):
+    """EK-2'nin yalnız firmaya ve ödemeye ait alanları; öğrenci ve tarihler EK-1'den gelir."""
+
+    basvuru = models.OneToOneField(Basvuru, on_delete=models.PROTECT, related_name="ek2_formu")
+    vergi_no = models.CharField("vergi numarası", max_length=11)
+    vergi_dairesi = models.CharField("vergi dairesi", max_length=128)
+    sgk_sicil_no = models.CharField("SGK işyeri sicil numarası", max_length=26)
+    firma_adresi = models.CharField("firma adresi", max_length=255)
+    banka = models.CharField("banka", max_length=128)
+    sube = models.CharField("şube", max_length=128)
+    iban = models.CharField("IBAN", max_length=26)
+    aylik_ucret = models.DecimalField(
+        "aylık ücret (TL)", max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    class Meta:
+        verbose_name = "EK-2 formu"
+        verbose_name_plural = "EK-2 formları"
+
+    def __str__(self) -> str:
+        return f"EK-2 · Başvuru {self.basvuru_id}"
+
+
 def belge_yolu(belge: Belge, dosya_adi: str) -> str:
     return f"basvurular/{belge.basvuru_id}/{uuid4()}{Path(dosya_adi).suffix.lower()}"
 
@@ -701,6 +733,7 @@ class Belge(models.Model):
         EK1_PDF = "EK1_PDF", "EK-1 PDF"
         EK1_EXCEL = "EK1_EXCEL", "EK-1 Excel"
         EK2_PDF = "EK2_PDF", "EK-2 PDF"
+        EK2_URETILEN = "EK2_URETILEN", "Oluşturulan EK-2"
         KABUL_BELGESI = "KABUL_BELGESI", "Kabul belgesi"
         DEFTER = "DEFTER", "Staj defteri"
 
@@ -785,6 +818,7 @@ class DenetimIsi(models.Model):
     class Tur(models.TextChoices):
         MODEL = "MODEL", "Model ön kontrolü"
         EK1_URETIM = "EK1_URETIM", "EK-1 üretimi"
+        EK2_URETIM = "EK2_URETIM", "EK-2 üretimi"
 
     class Durum(models.TextChoices):
         BEKLIYOR = "BEKLIYOR", "Bekliyor"
@@ -895,11 +929,13 @@ class HocaKontrolu(models.Model):
         "ayni_nusha": None,
     }
     DONEM_MADDELERI = {"ders_gunleri": None}
+    # W-33: yalnız EK-2 gereken başvuruda; hoca imzalı EK-2'ye gözle bakar (K-22).
+    EK2_MADDELERI = {"ek2_kase": None, "ek2_imza": None}
     # Ekranda görünen kısa ad; uzun kural metni alanın etiketinde.
     KISA_ADLAR = {
         "firma_kasesi": "Kaşe", "yetkili_imzasi": "Yetkili imzası", "onay_tarihi": "Onay tarihi",
         "ogrenci_imzasi": "Öğrenci imzası", "ayni_nusha": "Form aynı",
-        "ders_gunleri": "Ders günleri",
+        "ders_gunleri": "Ders günleri", "ek2_kase": "EK-2 kaşe", "ek2_imza": "EK-2 imza",
     }
 
     basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT, related_name="hoca_kontrolleri")
@@ -930,6 +966,13 @@ class HocaKontrolu(models.Model):
         "İşaretli staj günleri öğrencinin ders/sınav günleriyle çakışmıyor",
         max_length=11, choices=Secim.choices, blank=True,
     )
+    ek2_kase = models.CharField(
+        "İmzalı EK-2'de firma kaşesi var", max_length=11, choices=Secim.choices, blank=True
+    )
+    ek2_imza = models.CharField(
+        "İmzalı EK-2'de öğrenci ve firma imzaları var",
+        max_length=11, choices=Secim.choices, blank=True,
+    )
     not_metni = models.TextField("Kontrol notu (isteğe bağlı)", blank=True)
     duzeltme_notu = models.TextField(blank=True)
     olusturma = models.DateTimeField(auto_now_add=True)
@@ -939,13 +982,23 @@ class HocaKontrolu(models.Model):
 
     @property
     def maddeler(self) -> dict[str, int | None]:
+        maddeler = self.MADDELER
         if self.basvuru.donem_staji:
-            return self.MADDELER | self.DONEM_MADDELERI
-        return self.MADDELER
+            maddeler = maddeler | self.DONEM_MADDELERI
+        if self.basvuru.ek2_gerekli:
+            maddeler = maddeler | self.EK2_MADDELERI
+        return maddeler
+
+    @classmethod
+    def onay_icin(cls, maddeler: Iterable[str]) -> list[str]:
+        """Onay için uygun olması gerekenler: EK-2 satırları yalnız EK2_ENGELLER açıkken."""
+        return [a for a in maddeler if EK2_ENGELLER or a not in cls.EK2_MADDELERI]
 
     @property
     def tumu_uygun(self) -> bool:
-        return all(getattr(self, alan) == self.Secim.UYGUN for alan in self.maddeler)
+        return all(
+            getattr(self, alan) == self.Secim.UYGUN for alan in self.onay_icin(self.maddeler)
+        )
 
     @property
     def kararlar(self) -> list[tuple[str, str]]:

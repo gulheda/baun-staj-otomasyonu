@@ -440,3 +440,48 @@ def uret(adet: int, tohum: int, cikti: Path, *, donem: bool = False) -> list[Pat
             (taslak / etiket_yolu.name).replace(etiket_yolu)
         belgeler.append(yol)
     return belgeler
+
+
+_EK2_SABLON = _KOK / "sablonlar" / "KDYS.FR.0298.docx"
+# (tablo, satır) → değer anahtarı; değer hücresi öğrenci tablosunda 1., firma tablosunda 2. sütun.
+EK2_HUCRELERI = {
+    (0, 1): "ad_soyad",
+    (0, 2): "tc_kimlik",
+    (0, 4): "ogrenci_no",
+    (0, 5): "bolum",
+    (0, 6): "iletisim",
+    (1, 0): "vergi_no",
+    (1, 1): "sgk_sicil_no",
+    (1, 2): "vergi_dairesi",
+    (1, 3): "firma_adi",
+    (1, 4): "calisan_sayisi",
+    (1, 5): "firma_telefonu",
+    (1, 6): "firma_adresi",
+    (1, 7): "banka_sube",
+    (1, 8): "iban",
+    (1, 9): "ucret",
+    (1, 10): "tarihler",
+    (1, 11): "gun_sayisi",
+}
+
+
+def ek2_docx_uret(degerler: dict[str, str]) -> bytes:
+    """KDYS.FR.0298'i doldurur; doğum tarihi, imza, kaşe ve tarih kutuları boş kalır."""
+    belge = Document(_EK2_SABLON)
+    belge.core_properties.author = ""
+    belge.core_properties.last_modified_by = ""
+    belge.core_properties.title = "EK-2"
+    for (tablo, satir), anahtar in EK2_HUCRELERI.items():
+        hucre = belge.tables[tablo].cell(satir, 1 if tablo == 0 else 2)
+        deger = degerler.get(anahtar, "")
+        _yaz(hucre.paragraphs[-1], f": {deger}" if tablo == 0 else deger)
+    # Şablonun ikinci sayfa başlığı "Doldurmayınız" der; ilk sayfanın kutusu esas alınır.
+    bolum = belge.sections[0]
+    ilk, ikinci = bolum.first_page_header.tables[0], bolum.header.tables[0]
+    for sira in range(5):
+        _yaz(ikinci.cell(sira, 4).paragraphs[0], ilk.cell(sira, 4).text.strip())
+    _yaz(ilk.cell(4, 4).paragraphs[0], "1/2")
+    _yaz(ikinci.cell(4, 4).paragraphs[0], "2/2")
+    cikti = BytesIO()
+    belge.save(cikti)
+    return cikti.getvalue()
