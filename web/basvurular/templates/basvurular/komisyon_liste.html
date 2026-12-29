@@ -58,7 +58,7 @@
             <td data-etiket="Staj türü">{{ basvuru.get_staj_turu_display }}</td>
             <td data-etiket="Firma">{{ basvuru.ek1_formu.firma_adi|default:basvuru.firma_adi|default:"—" }}</td>
             <td data-etiket="Staj tarihleri" class="sayi">{% with ilk=basvuru.ek1_formu.baslangic|default:basvuru.baslangic_tarihi son=basvuru.ek1_formu.bitis|default:basvuru.bitis_tarihi %}{% if ilk %}{{ ilk|date:"d.m" }} – {{ son|date:"d.m.Y" }}{% else %}—{% endif %}{% endwith %}</td>
-            <td data-etiket="Durum"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></td>
+            <td data-etiket="Durum"><span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span>{% if basvuru.durum == "DEFTER_YUKLENDI" and request.user.rol == "KOMISYON" %} <a class="satir-eylem" href="{% url 'defter_incele' basvuru.pk %}">Defteri incele</a>{% endif %}</td>
             <td data-etiket="Gönderim" class="sayi sag">{{ basvuru.gonderim_zamani|date:"d.m.Y H:i"|default:"—" }}</td>
           </tr>
         {% empty %}

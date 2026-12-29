@@ -22,9 +22,10 @@
       <a class="masa-dugme" href="{{ liste_adresi }}">Başvurular<svg class="i"><use href="#i-arrow"/></svg></a>
     {% endif %}
     <ul class="masa-rakamlar">
-      <li><b>{{ rakamlar.stajda }}</b><span>Stajda</span></li>
-      <li><b>{{ rakamlar.defter }}</b><span>Defter bekleniyor</span></li>
-      <li><b>{{ rakamlar.tamam }}</b><span>Tamamlandı</span></li>
+      <li><a href="{{ liste_adresi }}?durum=STAJDA"><b>{{ rakamlar.stajda }}</b><span>Stajda</span></a></li>
+      <li><a href="{{ liste_adresi }}?durum=STAJDA"><b>{{ rakamlar.defter }}</b><span>Defter bekleniyor</span></a></li>
+      <li><a href="{{ liste_adresi }}?durum={{ defter_durumu }}"><b>{{ defter_okunacak }}</b><span>Defter okunacak</span></a></li>
+      <li><a href="{{ liste_adresi }}?durum=TAMAMLANDI"><b>{{ rakamlar.tamam }}</b><span>Tamamlandı</span></a></li>
     </ul>
   </div>
   {{ ust_kagit|json_script:"masa-kagit" }}

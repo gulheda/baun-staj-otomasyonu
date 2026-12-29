@@ -162,7 +162,7 @@
 
   {{ itiraz_hatalari|default_if_none:"" }}
   {% if maddeler %}
-    <details class="bolum om-detay"{% if not masa or itiraz_edebilir %} open{% endif %}>
+    <details class="bolum om-detay{% if masa %} panel{% endif %}"{% if not masa or itiraz_edebilir %} open{% endif %}>
       <summary><h2>{% if hoca_kontrolu %}{{ basvuru.form_adi }} denetim sonucu{% else %}{{ basvuru.form_adi }} ön kontrol sonucu{% endif %}</h2></summary>
       <div class="tablo-cerceve">
         <table class="tablo tablo-kart">

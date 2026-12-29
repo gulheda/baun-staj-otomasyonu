@@ -66,7 +66,7 @@ def test_bekleyen_sayisi_ve_rakamlar_gercek_sorgulardan(
     sayfa = yanit.content.decode()
     assert '<em class="masa-sayi">3 başvuru</em><br>seni bekliyor.' in sayfa
     for sayi, etiket in ((3, "Stajda"), (2, "Defter bekleniyor"), (3, "Tamamlandı")):
-        assert f"<li><b>{sayi}</b><span>{etiket}</span></li>" in sayfa
+        assert f"<b>{sayi}</b><span>{etiket}</span></a></li>" in sayfa
     assert 'data-kagit="3"' in sayfa
 
 
@@ -217,6 +217,16 @@ def test_defter_satiri_ve_bos_masada_deftere_yonlendirme(
     assert yanit.context["bekleyen_sayisi"] == 1  # defterler N'ye girmez
     assert f'<a href="{defterler}">2 defter de okunmayı bekliyor.</a>' in sayfa
     assert 'id="masa-basla"' in sayfa and "masa-statik-bos" not in sayfa
+    # Sayaç defter listesini açar; listedeki her defter satırında doğrudan inceleme bağlantısı.
+    assert f'<a href="{defterler}"><b>2</b><span>Defter okunacak</span></a>' in sayfa
+    liste = client.get(defterler).content.decode()
+    assert liste.count('class="satir-eylem"') == 2
+    defter = Basvuru.objects.filter(durum=Basvuru.Durum.DEFTER_YUKLENDI).first()
+    assert f'href="{reverse("defter_incele", args=[defter.pk])}">Defteri incele</a>' in liste
+    # Defteri inceleyemeyen rol (yönetici) bağlantıyı görmez.
+    yonetici = Kullanici.objects.create_user("yonetici@ornek.test", rol=Kullanici.Rol.YONETICI)
+    client.force_login(yonetici)
+    assert "Defteri incele" not in client.get(defterler).content.decode()
 
 
 def test_karar_sonrasi_sirada_bekleyen_ve_yonetici_etiketi(

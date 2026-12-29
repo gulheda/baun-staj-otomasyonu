@@ -94,8 +94,9 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
     assert '<a href="komisyon-masa.html" aria-current="true">Komisyon' in inceleme
     assert re.search(r'<a href="\.\./ogrenci-1/[\w-]+\.html">Öğrenci', inceleme)
     assert '<a href="../index.html">Başa dön' in inceleme
-    # Dışa aktarılmayan sayfa başa dönmez, kapalı notu gösterir.
-    assert 'href="#" data-kapali title="Tanıtımda kapalı"' in inceleme
+    # Dışa aktarılmayan sayfanın menü ögesi hiç görünmez; soru sayfası dışa aktarılır.
+    assert "data-kapali" not in inceleme and "Bildirim tercihi" not in inceleme
+    assert 'href="soru.html"' in inceleme and (cikti / "komisyon/soru.html").is_file()
 
     # Öğrencinin EK-1A formu salt okunur: formdaki her denetim kapalı.
     ek1 = next(metin for ad, metin in sayfalar.items() if ad.endswith("-ek1.html"))
@@ -104,6 +105,12 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
         assert denetimler and all(" disabled" in d for d in denetimler)
     # Telefonlar (öğrenci, firma, yetkili) son iki hane dışında gizli.
     assert len(re.findall(r'value="0\d{3} ••• •• \d{2}"', ek1)) == 3
+
+    # Liste süzgeci statikte açık: durum seçenekleri o durumun sayfasına gider, "Süz" gizli.
+    liste = sayfalar["komisyon/komisyon.html"]
+    assert "data-tanitim-suzgec" in liste and '<button hidden type="submit"' in liste
+    assert '<option value="STAJDA" data-href="komisyon-durum-STAJDA.html"' in liste
+    assert (cikti / "komisyon/komisyon-durum-STAJDA.html").is_file()
 
     assert baglantilari_denetle(cikti) == []
     # Yayımlanan belgeler: PDF'te metin katmanı yok, DOCX'te T.C. maskeli.

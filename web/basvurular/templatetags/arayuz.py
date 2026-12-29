@@ -118,3 +118,30 @@ def vurgula(baslik: str, vurgu: str) -> str:
     )
     # Dev başlıkta "EK-1" tirede bölünmesin.
     return mark_safe(re.sub(r"EK-1[^\s<]*", r'<span class="bitisik">\g<0></span>', html))
+
+
+_DURUM_KODU = re.compile(r"\b(" + "|".join(sorted(D.values, key=len, reverse=True)) + r")\b")
+
+
+@register.filter
+def durum_adlari(metin: str) -> str:
+    """Geçmiş kaydındaki "STAJDA → DEFTER_YUKLENDI" gibi kodları okunur durum adına çevirir."""
+    return _DURUM_KODU.sub(lambda m: str(D(m[1]).label), metin)
+
+
+_KAYNAK = {"KURAL": "Kural", "MODEL": "Model", "MODEL_PDF": "Model · PDF", "HOCA": "Hoca"}
+
+
+@register.filter
+def karar_kaynagi(karar_turu: str) -> str:
+    return _KAYNAK.get(karar_turu, karar_turu)
+
+
+_KARAR = {
+    "DOGRU": "Uygun", "YANLIS": "Uygun değil", "BELIRSIZ": "Belirsiz", "KAPSAM_DISI": "Kapsam dışı",
+}
+
+
+@register.filter
+def karar_adi(karar: str) -> str:
+    return _KARAR.get(karar, karar)

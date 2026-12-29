@@ -1,3 +1,5 @@
+{# Süzülmüş listede o durumda tarihli başvuru yoksa takvim hiç gösterilmez. #}
+{% if not takvim.suzulu %}
 <section class="kart takvim" aria-labelledby="takvim-baslik">
   <div class="kart-baslik">
     <h2 id="takvim-baslik">Staj takvimi</h2>
@@ -47,3 +49,4 @@
     <p class="takvim-bos">Stajda ya da onaylanmış, staj tarihi yazılmış başvuru yok. Tarihler girildikçe burada çizelge olarak görünür.</p>
   {% endif %}
 </section>
+{% endif %}

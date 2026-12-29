@@ -457,3 +457,23 @@ def test_staj_takvimi_baslangica_gore_sirali_ve_yil_asan_eksen(
     client.force_login(komisyon)
     sayfa = client.get(reverse("komisyon")).content.decode()
     assert "Kasım 2026 – Mart 2027 · 2 başvuru" in sayfa
+
+
+@pytest.mark.django_db
+def test_staj_takvimi_secilen_durumla_suzulur(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    bugun = timezone.localdate()
+    stajda = _stajyer(ogrenci, Basvuru.Durum.STAJDA, bugun, bugun + timedelta(days=30))
+    incelemede = _stajyer(ogrenci, Basvuru.Durum.INCELEMEDE, bugun, bugun + timedelta(days=30))
+    client.force_login(komisyon)
+
+    def satirlar(**sorgu: str) -> list[Basvuru]:
+        takvim = client.get(reverse("komisyon"), sorgu).context["takvim"]
+        return [s["basvuru"] for s in takvim["satirlar"]]
+
+    assert satirlar() == [stajda]  # süzgeç seçilmeden genel takvim
+    assert satirlar(durum="INCELEMEDE") == [incelemede]
+    # Seçilen durumda tarihli başvuru yoksa takvim bölümü hiç çizilmez.
+    sayfa = client.get(reverse("komisyon"), {"durum": "TAMAMLANDI"}).content.decode()
+    assert 'class="kart takvim"' not in sayfa

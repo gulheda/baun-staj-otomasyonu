@@ -202,3 +202,12 @@ def test_ornek_veri_komutu_tekrar_calistirilabilir(client: Client) -> None:
     komisyon = Kullanici.objects.get(rol=Kullanici.Rol.KOMISYON)
     client.force_login(komisyon)
     assert client.get(reverse("admin:basvurular_itiraz_changelist")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_bulunamayan_sayfa_kendi_kabugunda(client: Client, ogrenci: Kullanici) -> None:
+    client.force_login(ogrenci)
+    yanit = client.get("/boyle-bir-sayfa-yok/")
+    sayfa = yanit.content.decode()
+    assert yanit.status_code == 404 and "Sayfa bulunamadı" in sayfa
+    assert f'href="{reverse("anasayfa")}">Ana sayfaya dön' in sayfa

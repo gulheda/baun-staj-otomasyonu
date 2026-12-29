@@ -171,7 +171,7 @@
         {% for kayit in gecmis %}
           <li>
             <span class="zaman sayi">{{ kayit.history_date|date:"d.m.Y H:i" }}</span>
-            <span class="ne">{% if kayit.history_change_reason %}{{ kayit.history_change_reason }}{% else %}Oluşturuldu ({{ kayit.get_durum_display }}){% endif %}</span>
+            <span class="ne">{% if kayit.history_change_reason %}{{ kayit.history_change_reason|durum_adlari }}{% else %}Oluşturuldu ({{ kayit.get_durum_display }}){% endif %}</span>
             <span class="kim">{{ kayit.history_user.get_full_name|default:kayit.islem_yapan_eposta|default:"Sistem" }}</span>
           </li>
         {% endfor %}
@@ -206,7 +206,7 @@
             {% for madde in maddeler %}
               <tr>
                 <th scope="row">{{ madde.madde }}. {{ madde.baslik }}</th>
-                <td data-etiket="Karar"><span class="karar" data-karar="{{ madde.karar }}">{{ madde.get_karar_display }}</span> <span class="ikincil">· {{ madde.get_karar_turu_display }}</span></td>
+                <td data-etiket="Karar"><span class="karar" data-karar="{{ madde.karar }}">{{ madde.karar|karar_adi }}</span> <span class="ikincil">· {{ madde.karar_turu|karar_kaynagi }}</span></td>
                 <td data-etiket="Gerekçe" class="gerekce">{{ madde.gerekce|linebreaksbr }}</td>
               </tr>
             {% endfor %}
