@@ -7,9 +7,28 @@ from django.views.decorators.http import require_http_methods, require_safe
 from pypdfium2 import PdfiumError
 
 from .belgeler import pdf_kucuk_resim, pdf_sayfa_sayisi
+from .defter_kontrol import Bulgu, defter_on_kontrol
 from .forms import DefterDuzeltmeFormu
 from .komisyon import komisyon_uyesi_gerekli
 from .models import Basvuru, Belge, BelgeErisimKaydi, DefterSayfaNotu, Kullanici
+
+
+def belge_bulgulari(belge: Belge, basvuru: Basvuru) -> list[Bulgu] | None:
+    """Kayıtlı defterin ön kontrolü; dosya okunamıyorsa bunu söyleyen tek bulgu."""
+    # shortcut: her görüntülemede yeniden hesaplanır; yavaşlarsa belge başına sakla.
+    try:
+        with belge.dosya.open("rb") as dosya:
+            return defter_on_kontrol(dosya.read(), basvuru)
+    except (FileNotFoundError, PdfiumError):
+        return [Bulgu(None, "Otomatik kontrol yapılamadı: defter metni okunamadı.")]
+
+
+def ogrenci_bulgulari(basvuru: Basvuru) -> list[Bulgu] | None:
+    """Öğrenciye yalnız yüklediği defter komisyonda beklerken gösterilir."""
+    if basvuru.durum != Basvuru.Durum.DEFTER_YUKLENDI:
+        return None
+    belge = basvuru.belgeler.filter(tur=Belge.Tur.DEFTER, etkin=True).first()
+    return belge_bulgulari(belge, basvuru) if belge else None
 
 
 @login_required
@@ -88,6 +107,7 @@ def incele(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         {
             "basvuru": basvuru,
             "belge": belge,
+            "bulgular": belge_bulgulari(belge, basvuru) if sayfa_sayisi else None,
             "form": form,
             "sayfalar": form.sayfa_alanlari() if form else [
                 (no, None, None) for no in range(1, sayfa_sayisi + 1)

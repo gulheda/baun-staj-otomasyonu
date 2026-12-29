@@ -31,6 +31,13 @@
       </div>
     {% endif %}
 
+    {% if defter_bulgulari is not None %}
+      <div class="om-kontrol">
+        <p>Otomatik kontrol · karar komisyonun</p>
+        {% include "basvurular/_defter_bulgulari.html" with bulgular=defter_bulgulari %}
+      </div>
+    {% endif %}
+
     {% if eylem %}
       <div class="om-eylem">
         {% if eylem.tur == "baglanti" %}

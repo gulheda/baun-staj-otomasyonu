@@ -1,0 +1,9 @@
+{% if bulgular %}
+  <ul class="bulgu-listesi">
+    {% for bulgu in bulgular %}
+      <li>{% if bulgu.sayfa %}{% if adres %}<a href="{{ adres }}?goruntule=1#page={{ bulgu.sayfa }}">Sayfa {{ bulgu.sayfa }}</a>{% else %}<b>Sayfa {{ bulgu.sayfa }}</b>{% endif %} · {% endif %}{{ bulgu.metin }}</li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Otomatik kontrolde sorun yok</p>
+{% endif %}

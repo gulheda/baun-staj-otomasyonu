@@ -1,3 +1,4 @@
+import ctypes
 import shutil
 import subprocess
 import sys
@@ -8,8 +9,10 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
+from time import monotonic
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from django.core.files import File
 from django.db import transaction
 from openpyxl import Workbook
@@ -22,11 +25,38 @@ from .models import Belge, GonderimPaketi
 
 XLSX_ICERIK_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 _PDFIUM_KILIDI = Lock()
+# Kötü niyetli PDF işçiyi ve ortak kilidi tutmasın (gerçek sayfa birkaç bin karakterdir).
+_SAYFA_AZAMI_KARAKTER = 20_000
+_METIN_AZAMI_SANIYE = 3
 
 
 def pdf_sayfa_sayisi(pdf: bytes) -> int:
     with _PDFIUM_KILIDI, pdfium.PdfDocument(pdf) as belge:
         return len(belge)
+
+
+def pdf_metinleri(pdf: bytes) -> tuple[list[str], list[str]]:
+    """Her sayfanın metni ve son sayfadaki PDF bağlantı açıklamaları."""
+    with _PDFIUM_KILIDI, pdfium.PdfDocument(pdf) as belge:
+        metinler, basla = [], monotonic()
+        for sayfa in belge:
+            if monotonic() - basla > _METIN_AZAMI_SANIYE:
+                metinler.append("")  # okunamayan sayfa olarak listelenir
+                continue
+            metin = sayfa.get_textpage()
+            adet = min(metin.count_chars(), _SAYFA_AZAMI_KARAKTER)
+            metinler.append(metin.get_text_range(0, adet) if adet else "")
+        baglantilar = []
+        if metinler:
+            sayfa = belge[len(belge) - 1]
+            konum, baglanti = ctypes.c_int(0), pdfium_c.FPDF_LINK()
+            while pdfium_c.FPDFLink_Enumerate(sayfa, konum, baglanti):
+                eylem = pdfium_c.FPDFLink_GetAction(baglanti)
+                if boy := pdfium_c.FPDFAction_GetURIPath(belge, eylem, None, 0):
+                    tampon = ctypes.create_string_buffer(boy)
+                    pdfium_c.FPDFAction_GetURIPath(belge, eylem, tampon, boy)
+                    baglantilar.append(tampon.value.decode(errors="replace"))
+    return metinler, baglantilar
 
 
 def pdf_kucuk_resim(pdf: bytes, sayfa_no: int) -> bytes:
