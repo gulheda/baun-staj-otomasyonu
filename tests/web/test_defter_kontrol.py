@@ -1,13 +1,17 @@
 from datetime import date
 from io import BytesIO
 from pathlib import Path
+from time import monotonic
 
 import pytest
 from basvurular.defter_kontrol import TARANMIS, Bulgu, defter_on_kontrol
-from basvurular.models import Basvuru, Belge, Kullanici
+from basvurular.models import Basvuru, Belge, Ek1Formu, Kullanici
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
+from pypdfium2 import PdfiumError
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 pytestmark = pytest.mark.django_db
@@ -121,7 +125,15 @@ def test_taranmis_ve_kismen_taranmis(basvuru: Basvuru) -> None:
     assert defter_on_kontrol(_pdf([[]] * 6), basvuru) == [Bulgu(None, TARANMIS)]
     sayfalar = _defter()
     sayfalar[2] = []
-    assert _bulgular(basvuru, sayfalar) == [(None, "Metni okunamayan sayfalar: 3. Gözle bakın.")]
+    assert _bulgular(basvuru, sayfalar) == [
+        (None, "Metni okunamayan sayfalar: 3. Gözle bakın."),
+        (None, "Sayfası olmayan iş günleri (okunamayan sayfalarda olabilir): 25.08.2026."),
+    ]
+    # Yalnız kapakta metin varsa gün denetimi yapılamaz.
+    assert [m for _, m in _bulgular(basvuru, [sayfalar[0], [], [], [], [], [VLOG]])] == [
+        "Metni okunamayan sayfalar: 2, 3, 4, 5. Gözle bakın.",
+        "Sayfası olmayan iş günleri (okunamayan sayfalarda olabilir): " + ", ".join(GUNLER) + ".",
+    ]
 
 
 @pytest.mark.parametrize(("gunler", "satir"), [
@@ -141,3 +153,139 @@ def test_bulgular_hocaya_ve_ogrenciye_gorunur(
     client.force_login(komisyon)
     sayfa = client.get(reverse("defter_incele", args=[basvuru.pk])).text
     assert satir in sayfa and "Gözle bakın: imza ve kaşe" in sayfa
+
+
+def test_kotu_niyetli_kucuk_pdf_hizli_biter(basvuru: Basvuru) -> None:
+    cikti = BytesIO()
+    tuval = Canvas(cikti, pageCompression=1)
+    for _ in range(10):
+        tuval.drawString(0, 700, "[" * 30_000)
+        tuval.showPage()
+    tuval.save()
+    assert len(cikti.getvalue()) < 10_000
+    basla = monotonic()
+    defter_on_kontrol(cikti.getvalue(), basvuru)
+    assert monotonic() - basla < 1
+
+
+@pytest.mark.parametrize("imza_tarihi", ["31.08.2026", "28.08.2026"])
+def test_her_sayfadaki_imza_tarihi_gun_sayilmaz(basvuru: Basvuru, imza_tarihi: str) -> None:
+    sayfalar = _defter()
+    for sayfa in sayfalar[1:]:
+        sayfa.append(f"Onay: {imza_tarihi}")
+    assert _bulgular(basvuru, sayfalar) == []
+
+
+def test_yalniz_ilk_tarih_gunun_tarihidir(basvuru: Basvuru) -> None:
+    sayfalar = _defter()
+    sayfalar[1].append("Yonetmelik tarihi 01.01.2020")
+    assert _bulgular(basvuru, sayfalar) == []
+
+
+@pytest.mark.parametrize("ust", [
+    ["Staj: 24.08.2026 - 28.08.2026"],
+    ["Staj baslangic: 24.08.2026 Bitis: 28.08.2026"],
+    ["Baslangic 24.08.2026", "Son 28.08.2026"],  # ayrı satırlar: çoğu sayfada yinelenir
+])
+def test_aralik_ust_bilgisi_gun_sayilmaz(basvuru: Basvuru, ust: list[str]) -> None:
+    sayfalar = _defter()
+    for sayfa in sayfalar[1:]:
+        sayfa[:0] = ust
+    assert _bulgular(basvuru, sayfalar) == []
+    for sayfa, gun in zip(sayfalar[1:], GUNLER, strict=True):
+        sayfa.remove(gun)  # günlük tarih yazılmamışsa üst bilgi günü doldurmaz
+    assert any(m.startswith("Sayfası olmayan iş günleri") for _, m in _bulgular(basvuru, sayfalar))
+
+
+@pytest.mark.parametrize("bicim", [
+    "24.08.26", "24-08-2026", "24 . 08 . 2026", "24 08 2026", "24 Ağustos 2026",
+    "24 AĞUSTOS 2026", "Tarih: 24/08/26",
+])
+def test_tarih_bicimleri(basvuru: Basvuru, bicim: str) -> None:
+    pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))  # reportlab ile gelir; "Ğ" içerir
+    cikti = BytesIO()
+    tuval = Canvas(cikti)
+    for satirlar in _defter(bicim, *GUNLER[1:]):
+        tuval.setFont("Vera", 12)
+        for sira, satir in enumerate(satirlar):
+            tuval.drawString(40, 780 - 20 * sira, satir)
+        tuval.showPage()
+    tuval.save()
+    assert defter_on_kontrol(cikti.getvalue(), basvuru) == []
+
+
+def test_bolum_numarasi_tarih_sayilmaz(basvuru: Basvuru) -> None:
+    sayfalar = _defter()
+    sayfalar[1].insert(0, "Bolum 4.2.15")
+    assert _bulgular(basvuru, sayfalar) == []
+
+
+def test_imza_cizgisi_alt_satirda_sablon_sayilmaz(basvuru: Basvuru) -> None:
+    assert _bulgular(basvuru, _defter(ek=["Imza / Kase", "......................"])) == []
+
+
+def test_goruntu_kapakta_ad_aranmaz(basvuru: Basvuru) -> None:
+    sayfalar = _defter()
+    sayfalar[0] = []
+    assert _bulgular(basvuru, sayfalar) == [(1, "Kapak metni okunamadı, gözle bakın.")]
+
+
+def _ek1(basvuru: Basvuru, **alanlar: object) -> None:
+    Ek1Formu.objects.create(basvuru=basvuru, calisan_sayisi=5, muhendis_sayisi=2, **alanlar)
+
+
+def test_donem_stajinda_secili_gunler(basvuru: Basvuru) -> None:
+    basvuru.staj_turu = Basvuru.StajTuru.DONEM
+    basvuru.save()
+    _ek1(basvuru, staj_gunleri=[0, 2], cumartesi="H")
+    assert _bulgular(basvuru, _defter("24.08.2026", "26.08.2026", "27.08.2026")) == [
+        (4, "27.08.2026: staj günü değil.")
+    ]
+
+
+def test_cumartesi_beyani(basvuru: Basvuru) -> None:
+    _ek1(basvuru, cumartesi="E")
+    assert _bulgular(basvuru, _defter(*GUNLER, "29.08.2026")) == []
+
+
+def test_yarim_gun_beklenmez_ama_yazilabilir(basvuru: Basvuru) -> None:
+    basvuru.baslangic_tarihi, basvuru.bitis_tarihi = date(2026, 10, 26), date(2026, 10, 30)
+    tam = ["26.10.2026", "27.10.2026", "30.10.2026"]  # 28 yarım gün, 29 bayram
+    assert _bulgular(basvuru, _defter(*tam)) == []
+    assert _bulgular(basvuru, _defter(*tam, "28.10.2026")) == []
+
+
+def test_metin_cikarilamazsa_panel_soyler(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client.force_login(basvuru.ogrenci)
+    client.post(reverse("belge_yukle", args=[basvuru.pk]), {
+        "tur": Belge.Tur.DEFTER, "dosya": SimpleUploadedFile("defter.pdf", _pdf(_defter())),
+    })
+
+    def patla(_: bytes) -> None:
+        raise PdfiumError("metin")
+
+    monkeypatch.setattr("basvurular.defter_kontrol.pdf_metinleri", patla)
+    client.force_login(komisyon)
+    sayfa = client.get(reverse("defter_incele", args=[basvuru.pk])).text
+    assert "Otomatik kontrol yapılamadı" in sayfa
+
+
+def test_baska_ogrenci_bulgulari_goremez(client: Client, basvuru: Basvuru) -> None:
+    baskasi = Kullanici.objects.create_user("baska@example.test", ogrenci_no="202313709902")
+    client.force_login(baskasi)
+    assert client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).status_code == 404
+
+
+@pytest.mark.parametrize("parca", ["[", "1.1.", "24.08.2026 ", ".", "1 "])
+def test_200_sayfalik_uzun_satirlar_sinirli_surer(
+    basvuru: Basvuru, monkeypatch: pytest.MonkeyPatch, parca: str
+) -> None:
+    sayfa = (parca * 20_000)[:20_000]  # sayfa başına okunan azami metin
+    monkeypatch.setattr(
+        "basvurular.defter_kontrol.pdf_metinleri", lambda _: ([sayfa] * 200, [])
+    )
+    basla = monotonic()
+    defter_on_kontrol(b"", basvuru)
+    assert monotonic() - basla < 5

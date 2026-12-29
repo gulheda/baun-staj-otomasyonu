@@ -14,13 +14,13 @@ from .models import Basvuru, Belge, BelgeErisimKaydi, DefterSayfaNotu, Kullanici
 
 
 def belge_bulgulari(belge: Belge, basvuru: Basvuru) -> list[Bulgu] | None:
-    """Kayıtlı defterin ön kontrolü; dosya okunamıyorsa None."""
+    """Kayıtlı defterin ön kontrolü; dosya okunamıyorsa bunu söyleyen tek bulgu."""
     # shortcut: her görüntülemede yeniden hesaplanır; yavaşlarsa belge başına sakla.
     try:
         with belge.dosya.open("rb") as dosya:
             return defter_on_kontrol(dosya.read(), basvuru)
     except (FileNotFoundError, PdfiumError):
-        return None
+        return [Bulgu(None, "Otomatik kontrol yapılamadı: defter metni okunamadı.")]
 
 
 def ogrenci_bulgulari(basvuru: Basvuru) -> list[Bulgu] | None:
