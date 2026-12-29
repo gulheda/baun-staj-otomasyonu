@@ -571,6 +571,8 @@ span.ikon { color: var(--t4); }
 .om-ikinci { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 15px; }
 .om-ikinci a { display: inline-flex; align-items: center; min-height: 40px; color: var(--t2); text-underline-offset: 4px; }
 .om-ikinci a:hover { color: var(--t1); }
+.om-ek2 { align-items: center; }
+.om-ek2 span { color: var(--t1); font-weight: 600; }
 .om-hata { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--neg) 11%, transparent); color: var(--t1); font-size: 15px; line-height: 1.45; }
 .om-hata svg.i { width: 18px; height: 18px; margin-top: 1px; color: var(--neg); }
 p.om-hata { margin-top: 16px; }

@@ -16,8 +16,18 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from staj_denetim.sonuc import Karar
 
+from .ek2 import ek2_eksigi
 from .forms import HocaKontrolFormu, KomisyonFiltreFormu
-from .models import Basvuru, Belge, DenetimSonucu, HocaKontrolu, Itiraz, Kullanici, MaddeSonucu
+from .models import (
+    EK2_ENGELLER,
+    Basvuru,
+    Belge,
+    DenetimSonucu,
+    HocaKontrolu,
+    Itiraz,
+    Kullanici,
+    MaddeSonucu,
+)
 from .templatetags.arayuz import is_gunu, staj_gunleri_metni
 
 _KOMISYON_ROLLERI = {Kullanici.Rol.KOMISYON, Kullanici.Rol.YONETICI}
@@ -381,6 +391,9 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             for tur in (Belge.Tur.EK1_IMZALI, Belge.Tur.EK1_URETILEN)
             if tur not in belgeler
         ]
+        ek2_eksik = ek2_eksigi(basvuru, belgeler)
+        if ek2_eksik and EK2_ENGELLER:
+            eksik_belgeler.append(ek2_eksik)
         inceleme_id = basvuru.guncel_inceleme_id()
         guncel, onceki_not = basvuru.hoca_kontrolu_ve_onceki_not(inceleme_id)
         karar_verilebilir = karar_yetkisi and basvuru.durum == Basvuru.Durum.INCELEMEDE
@@ -401,6 +414,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 islem=islem,
                 belgeler_tam=not eksik_belgeler,
                 donem=basvuru.donem_staji,
+                ek2=basvuru.ek2_gerekli,
             )
             if engellendi:
                 durum_kodu = 409
@@ -425,6 +439,14 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     basvuru.onayla(request.user)
                     basvuru.save(update_fields=["durum"])
                 elif islem == "duzeltme_iste":
+                    if any(
+                        getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
+                        for alan in HocaKontrolu.EK2_MADDELERI
+                    ):
+                        # Reddedilen imzalı EK-2 düşer; aynı dosya yeniden yüklenemez (views).
+                        basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=True).update(
+                            etkin=False
+                        )
                     basvuru.duzeltme_iste(request.user, not_metni=kontrol.duzeltme_notu)
                     basvuru.save(update_fields=["durum"])
                 return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)
@@ -445,6 +467,12 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             "nusha": nusha,
             "uretilen": uretilen,
             "eksik_belgeler": eksik_belgeler,
+            "ek2_belgeleri": [
+                belgeler[tur]
+                for tur in (Belge.Tur.EK2_PDF, Belge.Tur.EK2_URETILEN)
+                if basvuru.ek2_gerekli and tur in belgeler
+            ],
+            "ek2_uyari": bool(ek2_eksik) and not EK2_ENGELLER,
             "maddeler": maddeler,
             "gecmis": basvuru.history.filter(
                 Q(history_type="+") | Q(history_change_reason__isnull=False)

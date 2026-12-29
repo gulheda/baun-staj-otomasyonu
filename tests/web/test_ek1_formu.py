@@ -90,7 +90,8 @@ def test_form_kontrolu_ve_uretim_isi(client: Client, basvuru: Basvuru, settings)
     sayfa = client.get(adres).content.decode()
     assert "Taslak Firma" in sayfa and "2026-08-03" in sayfa and "2026-08-28" in sayfa
     assert sayfa.count('type="date"') == 2
-    assert sayfa.count('type="radio"') == 6
+    # 4 evet/hayır sorusu (W-33: kamu kurumu eklendi)
+    assert sayfa.count('type="radio"') == 8
     assert sayfa.count('type="checkbox"') == 2
 
     yanit = client.post(adres, _GIRDI | {"islem": "kontrol"})

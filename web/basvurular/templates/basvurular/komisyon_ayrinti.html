@@ -47,6 +47,9 @@
         {% elif uretilen %}
           <a class="dugme" href="{{ uretilen_adresi }}">Sistemin oluşturduğu {{ basvuru.form_adi }} belgesini indir (DOCX)</a>
         {% endif %}
+        {% for ek2 in ek2_belgeleri %}{% url 'belge_indir' ek2.pk as ek2_adresi %}
+          {% if ek2.ozgun_ad|slice:"-5:" == ".docx" %}<a class="dugme" href="{{ ek2_adresi }}">{{ ek2.get_tur_display }} (DOCX)</a>{% else %}<a class="dugme belge-sekme" href="{{ ek2_adresi }}?goruntule=1#navpanes=0&view=FitH" target="belge-cercevesi">{% if ek2.tur == "EK2_PDF" %}İmzalı EK-2{% else %}Sistemin oluşturduğu EK-2{% endif %}</a>{% endif %}
+        {% endfor %}
         {% if nusha %}
           <a class="belge-yeni" id="belge-yeni" href="{{ nusha_adresi }}?goruntule=1" target="_blank" rel="noopener">Yeni sekmede aç</a>
         {% elif uretilen and docx != ".docx" %}
@@ -73,6 +76,7 @@
       {% if eksik_belgeler %}
         <p role="alert" class="uyari uyari-hata">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
       {% endif %}
+      {% if ek2_uyari %}<p class="uyari">EK-2 eksik.</p>{% endif %}
       {% if form %}
         <form method="post" id="hoca-kontrolu" class="form kontrol-formu">
           {% csrf_token %}
@@ -85,7 +89,7 @@
             </div>
             <ul class="maddeler">
               {% for alan, kisa in form.satirlar %}
-                <li class="madde{% if alan.errors %} hatali{% endif %}" id="madde-{{ alan.name }}">
+                <li class="madde{% if alan.errors %} hatali{% endif %}" id="madde-{{ alan.name }}"{% if alan.name in form.istege_bagli %} data-istege-bagli{% endif %}>
                   <fieldset class="madde-satir">
                     <legend>{{ kisa }}<span class="gizli-metin">: {{ alan.label }}</span></legend>
                     <details class="madde-bilgi"><summary title="{{ alan.label }}" aria-label="{{ kisa }}: ayrıntı">?</summary><p>{{ alan.label }}.{% if alan.help_text %} {{ alan.help_text }}{% endif %}</p></details>
