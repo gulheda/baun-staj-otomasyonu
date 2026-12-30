@@ -1,0 +1,39 @@
+# Yalnız sentetik veriyle çalışır; gizli anahtar gerekmez.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: staj
+          POSTGRES_PASSWORD: yalniz-ci
+          POSTGRES_DB: staj
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U staj"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://staj:yalniz-ci@localhost:5432/staj
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - run: uv sync --frozen --group uretim
+      - run: uv run ruff check .
+      - run: DEBUG=1 uv run python web/manage.py makemigrations --check --dry-run
+      - run: uv run pytest -q

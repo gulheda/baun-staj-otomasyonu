@@ -1,0 +1,17 @@
+# KVKK: gerçek belgeler ve yerel veriler derleme bağlamına hiç gönderilmez.
+**
+!pyproject.toml
+!uv.lock
+!src/
+!web/
+!docs/kurallar/
+!sablonlar/KDYS.FR.0296.docx
+!sablonlar/KDYS.FR.0298.docx
+**/__pycache__
+**/gercek/
+web/medya/
+web/statik/
+web/epostalar/
+web/db.sqlite3*
+web/bot_dizini.sqlite3*
+web/.env*

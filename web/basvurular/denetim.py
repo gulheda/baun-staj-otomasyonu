@@ -27,6 +27,7 @@ from .models import (
     Ek2Formu,
     MaddeSonucu,
     OtomatikIslem,
+    nulsuz,
 )
 
 _URETIM_ISLERI = (DenetimIsi.Tur.EK1_URETIM, DenetimIsi.Tur.EK2_URETIM)
@@ -119,8 +120,9 @@ def maddeleri_kaydet(
     belge: Belge, sonuclar: list[KuralSonucu], is_: DenetimIsi | None = None
 ) -> list[MaddeSonucu]:
     sonuc = DenetimSonucu.objects.create(denetim_isi=is_, belge=belge)
+    # bulk_create pre_save çalıştırmaz; PDF ve model kaynaklı metin burada ayıklanır.
     return MaddeSonucu.objects.bulk_create(
-        [MaddeSonucu(sonuc=sonuc, **madde.model_dump(mode="json")) for madde in sonuclar]
+        [MaddeSonucu(sonuc=sonuc, **nulsuz(madde.model_dump(mode="json"))) for madde in sonuclar]
     )
 
 

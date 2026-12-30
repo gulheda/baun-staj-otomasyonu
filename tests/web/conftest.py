@@ -2,7 +2,22 @@ from datetime import datetime, timedelta
 
 import pytest
 from basvurular.models import Kullanici
+from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
+
+
+@pytest.fixture(autouse=True)
+def test_islemindeki_baglantiyi_kapatma(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Üretimde close_old_connections (işçi döngüsü, request_finished) hiç işlem içinde çalışmaz;
+    # testte her şey geri alınan bir işlemde koşar ve PostgreSQL bağlantısı kapanınca sonraki
+    # sorgular "the connection is closed" verir. SQLite bellek içi bağlantıyı zaten kapatmaz.
+    gercek = BaseDatabaseWrapper.close_if_unusable_or_obsolete
+
+    def kapat(self: BaseDatabaseWrapper) -> None:
+        if not self.in_atomic_block:
+            gercek(self)
+
+    monkeypatch.setattr(BaseDatabaseWrapper, "close_if_unusable_or_obsolete", kapat)
 
 
 @pytest.fixture(autouse=True)
