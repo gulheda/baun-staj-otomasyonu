@@ -38,22 +38,18 @@ def incele(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     komisyon_uyesi_gerekli(request.user)
     yaz = request.method == "POST"
     islem = request.POST.get("islem") if yaz else None
-    if yaz and islem not in {"duzeltme_iste", "onayla", "sicil_isaretle", "tamamla"}:
+    if yaz and islem not in {"duzeltme_iste", "onayla", "sicil_teslim"}:
         return HttpResponseBadRequest("Geçersiz işlem.")
 
     with transaction.atomic():
         basvurular = Basvuru.objects.select_for_update() if yaz else Basvuru.objects.all()
         basvuru = get_object_or_404(basvurular, pk=basvuru_id)
-        if islem in {"sicil_isaretle", "tamamla"}:
+        if islem == "sicil_teslim":
             if basvuru.durum != Basvuru.Durum.SICIL_YUKLENDI:
                 return HttpResponse("Başvuru sicil fişi aşamasında değil.", status=409)
-            if islem == "sicil_isaretle":
-                basvuru.sicil_fisini_isaretle(request.user)
-            else:
-                if not basvuru.sicil_fisi_isaretli():
-                    return HttpResponse("Önce sicil fişinin geldiğini işaretleyin.", status=409)
-                basvuru.tamamla(request.user)
-                basvuru.save(update_fields=["durum"])
+            basvuru.sicil_fisini_isaretle(request.user)
+            basvuru.tamamla(request.user)
+            basvuru.save(update_fields=["durum"])
             return redirect("defter_incele", basvuru_id=basvuru.pk)
 
         belge = basvuru.belgeler.filter(tur=Belge.Tur.DEFTER, etkin=True).first()

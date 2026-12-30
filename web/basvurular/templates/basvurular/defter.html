@@ -22,11 +22,7 @@
   {% if sicil_asamasi %}
     <form method="post" class="eylemler">
       {% csrf_token %}
-      {% if basvuru.sicil_fisi_isaretli %}
-        <button name="islem" value="tamamla" class="dugme dugme-birincil">Stajı tamamla</button>
-      {% else %}
-        <button name="islem" value="sicil_isaretle" class="dugme dugme-birincil">Sicil fişi kâğıt olarak geldi</button>
-      {% endif %}
+      <button name="islem" value="sicil_teslim" class="dugme dugme-birincil">Sicil fişini teslim aldım</button>
     </form>
   {% endif %}
   {% if bulgular is not None %}

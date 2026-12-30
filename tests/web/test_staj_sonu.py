@@ -252,7 +252,7 @@ def test_defter_sayfa_resmi_yetki_ve_erisim_kaydi(
     assert BelgeErisimKaydi.objects.count() == 2
 
 
-def test_sicil_isareti_ve_tamamlama(
+def test_sicil_teslimi_stajı_tamamlar(
     client: Client, ogrenci: Kullanici, komisyon: Kullanici
 ) -> None:
     basvuru = _basvuru(ogrenci)
@@ -260,30 +260,26 @@ def test_sicil_isareti_ve_tamamlama(
     belge = _yukle(client, basvuru)
     inceleme = reverse("defter_incele", args=[basvuru.pk])
     client.force_login(komisyon)
-    assert client.post(inceleme, {"islem": "sicil_isaretle"}).status_code == 409
+    assert client.post(inceleme, {"islem": "sicil_teslim"}).status_code == 409
     assert client.post(inceleme, {"islem": "onayla", "belge": belge.pk}).status_code == 302
-    basvuru.refresh_from_db()
-    assert basvuru.durum == Durum.SICIL_YUKLENDI
     sayfa = client.get(inceleme).text
     assert "Defter onaylandı, sicil fişi bekleniyor" in sayfa
-    assert "Sicil fişi kâğıt olarak geldi" in sayfa and "Stajı tamamla" not in sayfa
+    assert "Sicil fişini teslim aldım" in sayfa
     assert 'type="file"' not in sayfa
-    assert client.post(inceleme, {"islem": "tamamla"}).status_code == 409
+    for eski in ("sicil_isaretle", "tamamla"):
+        assert client.post(inceleme, {"islem": eski}).status_code == 400
 
-    assert client.post(inceleme, {"islem": "sicil_isaretle"}).status_code == 302
+    assert client.post(inceleme, {"islem": "sicil_teslim"}).status_code == 302
     basvuru.refresh_from_db()
-    assert basvuru.durum == Durum.SICIL_YUKLENDI
+    assert basvuru.durum == Durum.TAMAMLANDI
     assert basvuru.sicil_fisi_geldi_tarihi is not None
     assert basvuru.sicil_fisini_isaretleyen == komisyon
     gecmis = basvuru.history.first()
-    assert gecmis.history_user == komisyon and gecmis.sicil_fisini_isaretleyen == komisyon
+    assert gecmis.history_user == komisyon and gecmis.durum == Durum.TAMAMLANDI
     assert gecmis.sicil_fisi_geldi_tarihi == basvuru.sicil_fisi_geldi_tarihi
-    assert client.post(inceleme, {"islem": "sicil_isaretle"}).status_code == 302
-    assert basvuru.history.first().pk == gecmis.pk
-    assert "Stajı tamamla" in client.get(inceleme).text
-    assert client.post(inceleme, {"islem": "tamamla"}).status_code == 302
-    basvuru.refresh_from_db()
-    assert basvuru.durum == Durum.TAMAMLANDI
+    sayfa = client.get(inceleme).text
+    assert "Sicil fişi teslimi" in sayfa and "Sicil fişini teslim aldım" not in sayfa
+    assert client.post(inceleme, {"islem": "sicil_teslim"}).status_code == 409
 
     client.force_login(ogrenci)
     taslak = _basvuru(ogrenci, Durum.TASLAK)
@@ -432,4 +428,4 @@ def test_ogrenci_komisyon_staj_sonu_sayfalarina_giremez(client: Client, ogrenci:
     client.force_login(ogrenci)
     for adres in (reverse("defter_incele", args=[basvuru.pk]), reverse("aktar_secim")):
         assert client.get(adres).status_code == 403
-        assert client.post(adres, {"islem": "sicil_isaretle"}).status_code == 403
+        assert client.post(adres, {"islem": "sicil_teslim"}).status_code == 403

@@ -235,8 +235,7 @@ def calistir(kok: str, goruntu: Path | None) -> list[str]:
             expect(kom).to_have_url(re.compile(r"/defter/$"))
             akis.cek(kom, "9-defter")
             kom.get_by_role("button", name="Defteri onayla").click()
-            kom.get_by_role("button", name="Sicil fişi kâğıt olarak geldi").click()
-            kom.get_by_role("button", name="Stajı tamamla").click()
+            kom.get_by_role("button", name="Sicil fişini teslim aldım").click()
             expect(kom.locator(".durum").first).to_have_text("Tamamlandı")
 
         def aktarim() -> None:
