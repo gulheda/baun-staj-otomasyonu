@@ -33,7 +33,7 @@ from staj_denetim.imza_kase import ImzaKaseOkumasi, KutuOkumasi
 from staj_denetim.model_istemcisi import SahteIstemci
 from staj_denetim.sentetik.uretici import _alanlari_uret
 from staj_denetim.sentetik.varyantlar import Varyant
-from staj_denetim.sonuc import Karar, KararTuru
+from staj_denetim.sonuc import Karar, KararTuru, KuralSonucu
 
 pytestmark = pytest.mark.django_db
 _ONAY = {"aydinlatma_okundu": "on"}
@@ -536,3 +536,16 @@ def test_model_yolu_staj_turunu_kurala_iletir(
     assert madde_26.kanit["donem_staji"] is donem
     beklenen = Karar.YANLIS if donem else Karar.DOGRU  # Ağustos tarihleri dönem dışında
     assert madde_26.karar == beklenen
+
+
+def test_model_ve_pdf_metnindeki_nul_veritabanina_yazilmaz(basvuru: Basvuru) -> None:
+    belge = basvuru.belgeler.get(tur=Belge.Tur.EK1_PDF)
+    sonuc = KuralSonucu(
+        madde=3, baslik="Ba\x00şlık", karar=Karar.DOGRU, karar_turu=KararTuru.KURAL,
+        gerekce="Ok\x00undu.", kanit={"me\x00tin": ["Fir\x00ma", 2]},
+    )
+    (madde,) = denetim.maddeleri_kaydet(belge, [sonuc])
+    madde = MaddeSonucu.objects.get(pk=madde.pk)
+    assert (madde.baslik, madde.gerekce, madde.kanit) == (
+        "Başlık", "Okundu.", {"metin": ["Firma", 2]}
+    )
