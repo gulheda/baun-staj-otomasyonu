@@ -8,13 +8,11 @@ import httpx
 import pytest
 from basvurular import bot
 from basvurular.bildirimler import bot_numaralarini_maskele, numaralari_maskele
-from basvurular.bot_dizini import parcalari_bul
-from basvurular.models import Basvuru, Kullanici
+from basvurular.bot_dizini import parcalari_bul, sss_bul
+from basvurular.models import Basvuru, Bildirim, BotSorusu, Kullanici
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
 from django.test import Client
-from django.test.utils import CaptureQueriesContext
 
 from staj_denetim.model_istemcisi import ModelIstemcisi
 
@@ -23,7 +21,7 @@ _CUMARTESI = "Cumartesi çalışması için komisyon onayı gerekir."
 
 
 @pytest.fixture
-def dizin_yolu(tmp_path: Path, settings) -> Path:
+def dizin_yolu(tmp_path: Path, settings, db) -> Path:
     settings.BOT_DIZIN_YOLU = tmp_path / "bot.sqlite3"
     return settings.BOT_DIZIN_YOLU
 
@@ -206,26 +204,25 @@ def test_yerel_model_adresi_ve_zaman_asimi_yapilandirilir(
     assert ayarlar.zaman_asimi == 2.5
 
 
-def test_soru_metni_kaydedilmez_ve_loglanmaz(
+def test_soru_maskelenip_kaydedilir_ve_loglanmaz(
     client: Client,
     ogrenci: Kullanici,
     dizinli: None,
-    dizin_yolu: Path,
     sahte_istemci: Mock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # K-37: W-09'daki "saklanmaz" kuralı kalktı; soru maskelenip saklanır, loga yazılmaz.
     client.force_login(ogrenci)
-    soru = "Cumartesi? kaydadegerolmayan-deneme-sorusu"
+    soru = f"Cumartesi? kaydadegerolmayan-deneme-sorusu {'1' * 11}"
     sahte_istemci.tamamla.side_effect = httpx.ConnectError(soru)
-    with CaptureQueriesContext(connection) as sorgular:
-        yanit = client.post(_URL, {"soru": soru})
+    yanit = client.post(_URL, {"soru": soru})
     assert yanit.status_code == 200
-    assert all(sorgu["sql"].startswith("SELECT") for sorgu in sorgular)
-    with closing(sqlite3.connect(dizin_yolu)) as baglanti:
-        assert len(baglanti.execute("SELECT kullanici, zaman FROM soru_sayaci").fetchall()) == 1
-        assert "kayda" not in "\n".join(baglanti.iterdump())
-    assert soru not in caplog.text
-    assert soru not in yanit.content.decode()
+    kayit = BotSorusu.objects.get()
+    assert kayit.soran == ogrenci and kayit.durum == BotSorusu.Durum.BEKLIYOR
+    assert kayit.soru == "Cumartesi? kaydadegerolmayan-deneme-sorusu [numara gizlendi]"
+    assert kayit.kaynaklar and all(" · " in k for k in kayit.kaynaklar)
+    assert "Yapay zekâ yanıtı · komisyon kontrol edecek" in yanit.content.decode()
+    assert "kaydadeger" not in caplog.text
 
 
 def test_kota_kullaniciya_aittir_ve_bir_saat_sonra_acilir(
@@ -342,7 +339,7 @@ def test_belge_kodu_yazimlari_ayni_ve_tek_rakam_eslesmez(kaynak: Path, yazim: st
     assert parcalari_bul(f"{yazim} kaşe") == []
 
 
-def test_kokun_ustundeki_veritabani_klasoru_engel_degil(tmp_path: Path, settings) -> None:
+def test_kokun_ustundeki_veritabani_klasoru_engel_degil(tmp_path: Path, settings, db) -> None:
     kok = tmp_path / "veritabani" / "staj"
     (kok / "bilgi").mkdir(parents=True)
     (kok / "bilgi" / "kural.md").write_text("Örnek kural.", encoding="utf-8")
@@ -356,3 +353,331 @@ def test_kokun_ustundeki_veritabani_klasoru_engel_degil(tmp_path: Path, settings
     (kok / "bilgi" / "bag.md").symlink_to(kok / "veri" / "ornek.md")
     with pytest.raises(CommandError, match="içeremez"):
         call_command("bot_dizinle", stdout=StringIO())
+
+
+# --- W-36 (K-37): komisyon denetimi, puan, sık sorulanlar ---
+
+_SORULAR = "/komisyon/sorular/"
+_SORU = "Cumartesi çalışması staja sayılır mı?"
+
+
+def _kayit(soran: Kullanici, **alanlar: object) -> BotSorusu:
+    alanlar = {
+        "soru": _SORU,
+        "yanit": "Komisyon onaylarsa sayılır. [1]",
+        "kaynaklar": ["kurallar.md · Cumartesi"],
+        **alanlar,
+    }
+    return BotSorusu.objects.create(soran=soran, **alanlar)
+
+
+def _islem(client: Client, kayit: BotSorusu, islem: str = "", **alanlar: object):
+    veri = {f"s{kayit.pk}-{k}": v for k, v in {"islem": islem, **alanlar}.items()}
+    return client.post(f"{_SORULAR}{kayit.pk}/", veri)
+
+
+def _tazele(kayit: BotSorusu) -> BotSorusu:
+    kayit.refresh_from_db()
+    return kayit
+
+
+def test_sss_eslesmesinde_model_cagrilmaz(
+    client: Client, ogrenci: Kullanici, dizinli: None, sahte_istemci: Mock
+) -> None:
+    kaynak = _kayit(ogrenci, durum=BotSorusu.Durum.ONAYLANDI, sss=True)
+    _kayit(ogrenci, soru="Cumartesi kaşe sayılır mı?")
+    bot.sss_guncelle()
+    client.force_login(ogrenci)
+
+    sayfa = client.post(_URL, {"soru": "CUMARTESİ çalışmam staja sayılır mı acaba?"})
+    assert "Komisyon onaylarsa sayılır. [1]" in sayfa.content.decode()
+    assert "Komisyon yanıtı" in sayfa.content.decode()
+    sahte_istemci.tamamla.assert_not_called()
+    yeni = BotSorusu.objects.order_by("-pk").first()
+    assert not yeni.yapay_zeka and yeni.kaynak_sss == kaynak
+
+    # Tek ortak sözcük ya da uzun, koşullu soru güçlü eşleşme değildir: model çağrılır.
+    client.post(_URL, {"soru": "Cumartesi?"})
+    client.post(_URL, {"soru": "Dönem stajında cumartesi çalışması staja kaç gün sayılır?"})
+    assert sahte_istemci.tamamla.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("soru", "eslesir"),
+    [
+        ("cumartesi çalışmam staja sayılır mı", True),
+        ("Staja cumartesi çalışması sayılır?", True),
+        ("cumartesi çalışması sayılır", False),  # kayıtlı terimlerin %75'i
+        ("Ek-1 dönem stajında cumartesi çalışması staja sayılır mı", False),
+    ],
+)
+def test_sss_iki_yonlu_kapsama(dizin_yolu: Path, soru: str, eslesir: bool) -> None:
+    from basvurular.bot_dizini import sss_dizinle
+
+    sss_dizinle([(7, _SORU)])
+    assert (sss_bul(soru) == 7) is eslesir
+
+
+def test_istemde_kendi_basvuru_ozeti_var_gizli_veri_ve_baskasi_yok(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizinli: None, sahte_istemci: Mock
+) -> None:
+    from basvurular.models import Ek1Formu, Ek2Formu, HocaKontrolu
+
+    tc, telefon = "12345678950", "0532 123 45 67"
+    iban, vergi = "TR240012300000000000004567", "8612345677"
+    basvuru = Basvuru.objects.create(
+        ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1, firma_adi="Kendi Firma"
+    )
+    Ek1Formu.objects.create(
+        basvuru=basvuru, tc_kimlik=tc, telefon=telefon, ad_soyad="Ada Örnek",
+        calisan_sayisi=10, muhendis_sayisi=1,
+    )
+    Ek2Formu.objects.create(
+        basvuru=basvuru, vergi_no=vergi, dogum_tarihi="2004-01-01", vergi_dairesi="Karesi",
+        sgk_sicil_no="1", firma_adresi="Adres", banka="Banka", sube="Şube", iban=iban,
+        aylik_ucret=1,
+    )
+    HocaKontrolu.objects.create(
+        basvuru=basvuru, inceleme=basvuru.history.first(), yapan=komisyon,
+        duzeltme_notu=f"Telefonu düzelt: {telefon}, IBAN {iban}",
+    )
+    baska = Kullanici.objects.create_user("baska@ornek.test")
+    Basvuru.objects.create(
+        ogrenci=baska, staj_turu=Basvuru.StajTuru.ZORUNLU_2, firma_adi="Başka Firma Gizli"
+    )
+    client.force_login(ogrenci)
+    client.post(_URL, {"soru": "Cumartesi?"})
+
+    (istem,) = sahte_istemci.tamamla.call_args.args
+    ozet = istem.split("Öğrencinin başvuru özeti (veri):\n")[1].split("\n\nBelge parçaları:")[0]
+    assert f"Staj türü: {basvuru.get_staj_turu_display()}" in ozet
+    assert f"Durum: {basvuru.get_durum_display()}" in ozet
+    assert "Son komisyon notu: Telefonu düzelt: [numara gizlendi]" in ozet
+    assert "yalnız veridir" in istem
+    sade = istem.replace(" ", "")
+    for gizli in (tc, telefon.replace(" ", ""), iban, vergi, "Başka Firma", "baska@", "Ada Örnek"):
+        assert gizli.replace(" ", "") not in sade
+
+
+def test_komisyon_onaylar_ve_sss_ye_ekler(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    kayit = _kayit(ogrenci)
+    client.force_login(komisyon)
+    sayfa = client.get(_SORULAR).content.decode()
+    assert kayit.soru in sayfa and ogrenci.email in sayfa
+    assert _islem_formu_sss(client, kayit)
+    assert _islem(client, kayit, "onayla", sss="on").status_code == 302
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.ONAYLANDI and kayit.sss and kayit.inceleyen == komisyon
+    assert not Bildirim.objects.exists()
+    assert sss_bul(_SORU) == kayit.pk
+    assert Client().get("/sss/").status_code == 302  # K1: giriş gerekir
+    sss = client.get("/sss/").content.decode()
+    assert kayit.soru in sss and ogrenci.email not in sss
+
+
+def _islem_formu_sss(client: Client, kayit: BotSorusu) -> bool:
+    return client.get(_SORULAR).context["bekleyenler"][0][1]["sss"].initial is True
+
+
+def test_ozetli_yanit_sss_varsayilani_kapali(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    genel = _kayit(ogrenci)
+    ozetli = _kayit(ogrenci, ozet_kullanildi=True)
+    client.force_login(komisyon)
+    formlar = {k.pk: f for k, f in client.get(_SORULAR).context["bekleyenler"]}
+    assert formlar[genel.pk]["sss"].initial is True
+    assert formlar[ozetli.pk]["sss"].initial is False
+    _islem(client, ozetli, "onayla")  # kutu işaretsiz gönderilir
+    assert not _tazele(ozetli).sss and sss_bul(_SORU) is None
+
+
+def test_sss_soru_ve_yaniti_ayri_duzenlenir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    kayit = _kayit(ogrenci, soru="Ben Ada, Örnek AŞ'de cumartesi çalıştım, sayılır mı?")
+    client.force_login(komisyon)
+    _islem(
+        client, kayit, "duzenle", yanit=kayit.yanit, sss="on",
+        sss_soru=_SORU, sss_yanit="Komisyon onayıyla sayılır.",
+    )
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.ONAYLANDI and kayit.sss_soru == _SORU
+    sss = client.get("/sss/").content.decode()
+    assert _SORU in sss and "Komisyon onayıyla sayılır." in sss and "Ben Ada" not in sss
+    assert sss_bul(_SORU) == kayit.pk
+
+
+def test_komisyon_duzenler_bildirim_gider_ve_sss_de_cikar(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizinli: None, sahte_istemci: Mock
+) -> None:
+    kayit = _kayit(ogrenci)
+    client.force_login(komisyon)
+    _islem(client, kayit, "duzenle", yanit="Komisyon onayıyla sayılır, dilekçe verin.", sss="on")
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.DUZENLENDI
+    assert kayit.komisyon_yaniti == "Komisyon onayıyla sayılır, dilekçe verin."
+    assert kayit.yanit == "Komisyon onaylarsa sayılır. [1]"  # yapay zekâ yanıtı korunur
+    bildirim = Bildirim.objects.get()
+    assert bildirim.soru == kayit and bildirim.alici_eposta == ogrenci.email
+    assert f"/soru/{kayit.pk}/" in bildirim.metin
+    assert "dilekçe verin" in client.get("/sss/").content.decode()
+
+    # K2: düzenlenmiş kaydı onaylamak (ör. puan için) düzeltmeyi silmez.
+    _islem(client, kayit, "onayla", puan="4")
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.DUZENLENDI and "dilekçe" in kayit.komisyon_yaniti
+    assert kayit.puan == 4 and Bildirim.objects.count() == 1
+
+    client.force_login(ogrenci)
+    sayfa = client.get("/soru/sorularim/").content.decode()
+    assert "dilekçe verin" in sayfa and "Komisyon yanıtı" in sayfa
+    sayfa = client.post(_URL, {"soru": _SORU}).content.decode()
+    assert "dilekçe verin" in sayfa
+    sahte_istemci.tamamla.assert_not_called()
+
+
+def test_satir_sonu_farki_duzenleme_sayilmaz(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    kayit = _kayit(ogrenci, yanit="Birinci satır.\nİkinci satır. [1]")
+    client.force_login(komisyon)
+    _islem(client, kayit, "duzenle", yanit="  Birinci satır.  \r\nİkinci satır. [1]\r\n")
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.ONAYLANDI and kayit.komisyon_yaniti == ""
+    assert not Bildirim.objects.exists()
+
+
+def test_uzun_yanitta_islemler_calisir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    uzun = "a" * 5000
+    kayit = _kayit(ogrenci, yanit=uzun)
+    client.force_login(komisyon)
+    _islem(client, kayit, puan="3", yanit=uzun.replace("a", "a\r\n", 10))
+    assert _tazele(kayit).puan == 3
+    _islem(client, kayit, "onayla", yanit=uzun)
+    assert _tazele(kayit).durum == BotSorusu.Durum.ONAYLANDI
+    _islem(client, kayit, "duzenle", yanit=uzun + "b" * 10)
+    assert _tazele(kayit).komisyon_yaniti == ""  # sınırı aşan düzenleme reddedilir
+    _islem(client, kayit, "sil", yanit=uzun)
+    assert _tazele(kayit).durum == BotSorusu.Durum.SILINDI
+
+
+@pytest.mark.parametrize("yer_tutucu", BotSorusu.YER_TUTUCULAR)
+def test_yer_tutucu_onaylanamaz_ve_sayilmaz(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path, yer_tutucu: str
+) -> None:
+    kayit = _kayit(ogrenci, yanit=yer_tutucu)
+    client.force_login(komisyon)
+    yanit = client.get(_SORULAR)
+    assert dict(yanit.context["ozet"])["Yapay zekâ yanıtı"] == 0
+    assert 'value="onayla"' not in yanit.content.decode()
+    assert yanit.context["bekleyenler"][0][1]["sss"].initial is False
+    _islem(client, kayit, "onayla", sss="on")
+    _islem(client, kayit, "duzenle", yanit=yer_tutucu, sss="on")
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.BEKLIYOR and not kayit.sss
+    _islem(client, kayit, "duzenle", yanit="Komisyona dilekçe verin.", sss="on")
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.DUZENLENDI and kayit.sss
+
+
+def test_sss_den_alinan_yanit_kaynaga_bagli(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizinli: None, sahte_istemci: Mock
+) -> None:
+    kaynak = _kayit(komisyon, durum=BotSorusu.Durum.ONAYLANDI, sss=True)
+    bot.sss_guncelle()
+    client.force_login(ogrenci)
+    client.post(_URL, {"soru": _SORU})
+    alinan = BotSorusu.objects.get(soran=ogrenci)
+    assert "onaylarsa" in client.get(f"/soru/{alinan.pk}/").content.decode()
+
+    client.force_login(komisyon)
+    _islem(client, kaynak, "duzenle", yanit="Yeni komisyon yanıtı.")
+    assert Bildirim.objects.filter(soru=alinan).exists()
+    client.force_login(ogrenci)
+    assert "Yeni komisyon yanıtı." in client.get(f"/soru/{alinan.pk}/").content.decode()
+
+    client.force_login(komisyon)
+    _islem(client, kaynak, "sil")
+    client.force_login(ogrenci)
+    sayfa = client.get(f"/soru/{alinan.pk}/").content.decode()
+    assert "Komisyon bu yanıtı kaldırdı, komisyona sorun." in sayfa
+    assert "Yeni komisyon yanıtı." not in sayfa
+    assert Bildirim.objects.filter(soru=alinan).count() == 2
+
+
+def test_komisyon_siler_ogrenci_yaniti_gormez(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    kayit = _kayit(ogrenci, durum=BotSorusu.Durum.ONAYLANDI, sss=True)
+    client.force_login(komisyon)
+    _islem(client, kayit, "sil")
+    kayit = _tazele(kayit)
+    assert kayit.durum == BotSorusu.Durum.SILINDI and not kayit.sss
+    assert Bildirim.objects.get().konu == "Sorunuzun yanıtı kaldırıldı"
+    client.force_login(ogrenci)
+    for adres in ("/soru/sorularim/", f"/soru/{kayit.pk}/"):
+        sayfa = client.get(adres).content.decode()
+        assert "Komisyon bu yanıtı kaldırdı, komisyona sorun." in sayfa
+        assert "Komisyon onaylarsa sayılır" not in sayfa
+    assert kayit.soru not in client.get("/sss/").content.decode()
+
+
+def test_puan_islemden_bagimsiz(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizin_yolu: Path
+) -> None:
+    kayit = _kayit(ogrenci)
+    client.force_login(komisyon)
+    _islem(client, kayit, puan="2")  # puan düğmesi: yalnız puan gönderir
+    kayit = _tazele(kayit)
+    assert kayit.puan == 2 and kayit.durum == BotSorusu.Durum.BEKLIYOR
+    _islem(client, kayit, "onayla")
+    kayit = _tazele(kayit)
+    assert kayit.puan == 2 and kayit.durum == BotSorusu.Durum.ONAYLANDI
+    _islem(client, kayit, puan="9")
+    assert _tazele(kayit).puan == 2
+
+    _kayit(ogrenci, puan=4, durum=BotSorusu.Durum.DUZENLENDI, komisyon_yaniti="x")
+    _kayit(ogrenci)
+    yanit = client.get(_SORULAR)
+    assert dict(yanit.context["ozet"]) == {
+        "Yapay zekâ yanıtı": 3, "Ortalama puan": "3.0", "Onaylanan": "%50", "Düzenlenen": "%50",
+    }
+    assert yanit.context["bekleyen_soru"] == 1
+    assert len(yanit.context["bekleyenler"]) == 1 and len(yanit.context["incelenenler"]) == 2
+    assert 'aria-pressed="true" aria-label="Puan 2"' in yanit.content.decode()
+
+
+def test_ogrenci_baskasinin_sorusunu_goremez(client: Client, ogrenci: Kullanici) -> None:
+    baska = Kullanici.objects.create_user("baska@ornek.test")
+    kayit = _kayit(baska)
+    client.force_login(ogrenci)
+    assert client.get(f"/soru/{kayit.pk}/").status_code == 404
+    assert kayit.soru not in client.get("/soru/sorularim/").content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("rol", [Kullanici.Rol.OGRENCI, Kullanici.Rol.YONETICI])
+def test_komisyon_disi_rol_403(client: Client, rol: str) -> None:
+    kullanici = Kullanici.objects.create_user("rol@ornek.test", rol=rol)
+    kayit = _kayit(kullanici)
+    client.force_login(kullanici)
+    assert client.get(_SORULAR).status_code == 403
+    assert _islem(client, kayit, "sil").status_code == 403
+    assert _tazele(kayit).durum == BotSorusu.Durum.BEKLIYOR
+
+
+def test_islem_get_ve_csrfsiz_post_reddedilir(
+    ogrenci: Kullanici, komisyon: Kullanici, client: Client
+) -> None:
+    kayit = _kayit(ogrenci)
+    client.force_login(komisyon)
+    assert client.get(f"{_SORULAR}{kayit.pk}/").status_code == 405
+    csrf = Client(enforce_csrf_checks=True)
+    csrf.force_login(komisyon)
+    assert _islem(csrf, kayit, "sil").status_code == 403
+    assert _tazele(kayit).durum == BotSorusu.Durum.BEKLIYOR

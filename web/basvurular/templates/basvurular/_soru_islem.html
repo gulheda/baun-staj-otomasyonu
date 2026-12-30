@@ -1,0 +1,31 @@
+{# Komisyon kartının işlem formu; textarea yalnız "Düzenle" açılınca görünür (JS'siz). #}
+<form method="post" action="{% url 'soru_islem' kayit.pk %}" class="soru-islem">
+  {% csrf_token %}
+  <div class="eylemler">
+    {% if kayit.durum == "BEKLIYOR" and not kayit.yer_tutucu %}
+      <button type="submit" class="dugme dugme-kucuk dugme-birincil" name="{{ form.islem.html_name }}" value="onayla">Onayla</button>
+    {% endif %}
+    {% if kayit.durum != "SILINDI" %}
+      <button type="submit" class="dugme dugme-kucuk" name="{{ form.islem.html_name }}" value="sil">Sil</button>
+    {% endif %}
+    {% if not kayit.yer_tutucu or kayit.komisyon_yaniti %}
+      <span class="puan" role="group" aria-label="Yapay zekâ yanıtına puan">
+        {% for deger in "12345" %}
+          <button type="submit" class="dugme dugme-kucuk{% if kayit.puan|stringformat:'s' == deger %} dugme-birincil{% endif %}" name="{{ form.puan.html_name }}" value="{{ deger }}"{% if kayit.puan|stringformat:'s' == deger %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %} aria-label="Puan {{ deger }}">{{ deger }}</button>
+        {% endfor %}
+      </span>
+    {% endif %}
+  </div>
+  {% if kayit.durum == "BEKLIYOR" %}
+    {% include "basvurular/_alan.html" with alan=form.sss %}
+  {% endif %}
+  <details class="soru-duzenle">
+    <summary class="dugme dugme-kucuk">Düzenle</summary>
+    {% include "basvurular/_alan.html" with alan=form.yanit %}
+    {% include "basvurular/_alan.html" with alan=form.sss_soru %}
+    {% include "basvurular/_alan.html" with alan=form.sss_yanit %}
+    <div class="eylemler">
+      <button type="submit" class="dugme dugme-kucuk dugme-birincil" name="{{ form.islem.html_name }}" value="duzenle">Kaydet</button>
+    </div>
+  </details>
+</form>

@@ -1,0 +1,13 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Sık sorulanlar{% endblock %}
+{% block geri %}{% if user.is_authenticated %}<a class="geri" href="{% url 'soru_sor' %}">Soru sor</a>{% endif %}{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>Sık sorulanlar</h1>
+    {% for kayit in sorular %}
+      {% include "basvurular/_bot_sorusu.html" with sss=True %}
+    {% empty %}
+      <p class="ikincil">Henüz yanıt yok.</p>
+    {% endfor %}
+  </div>
+{% endblock %}
