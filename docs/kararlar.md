@@ -14,9 +14,9 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-05 (17.12.2026) Hibrit karar yapısı.** "Kuralla karar" maddelerinde model yalnızca alandaki değeri okur, kararı deterministik kod verir. "Modelle karar" ve "Model ve PDF incelemesi" maddelerinde yerel VLM karar verir; PDF iç yapısı incelemesi koddur.
 
-**K-06 (17.12.2026) Teslim süresi.** Makalede yalnızca formdaki kural geçerlidir: yükleme tarihi staj başlangıcından en az 20 gün önce olmalı (madde 21). Başvuru penceresi (1 Haziran–15 Temmuz) web sisteminde ayrı bir uyarı olarak gösterilir.
+**K-06 (17.12.2026) Teslim süresi.** *(K-38 ile değişti.)* Makalede yalnızca formdaki kural geçerlidir: yükleme tarihi staj başlangıcından en az 20 gün önce olmalı (madde 21). Başvuru penceresi (1 Haziran–15 Temmuz) web sisteminde ayrı bir uyarı olarak gösterilir.
 
-**K-07 (17.12.2026) Cumartesi.** Cumartesi, ancak komisyon kabul ederse iş günü sayılır.
+**K-07 (17.12.2026) Cumartesi.** *(K-38 ile değişti.)* Cumartesi, ancak komisyon kabul ederse iş günü sayılır.
 - Makalede (madde 13 ve 26) formdaki "E" değeri komisyonun bu kabulünü temsil eder, çünkü değerlendirmeyi komisyon üyeleri yapar.
 - Sistem iş gününü iki ayrı senaryoyla hesaplar ve gerekçede ikisini de yazar: cumartesi sayılırsa ve sayılmazsa.
 - Web sisteminde form "E" ise cumartesi, komisyon onayı kaydedilene kadar sayılmaz.
@@ -42,7 +42,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-14 (22.12.2026) İki haneli yıl.** "03.08.26" gibi iki haneli bir yıl 20YY olarak yorumlanır (26 → 2026). Tarih biçimi doğru sayılır. *Kullanıcının ifadesi:* "iki haneli yıl 2026 sayılsın."
 
-**K-15 (22.12.2026) Yarım günler.** Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra, madde 26'daki iş günü hesabında iş günü sayılmaz (`yarim_gun_sayilir=False`). *Kullanıcının ifadesi:* "yarım gün iş günü sayılmasın."
+**K-15 (22.12.2026) Yarım günler.** *(K-38 ile değişti.)* Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra, madde 26'daki iş günü hesabında iş günü sayılmaz (`yarim_gun_sayilir=False`). *Kullanıcının ifadesi:* "yarım gün iş günü sayılmasın."
 
 **K-16 (22.12.2026) Kabul edilen mühendislik alanları.** Yalnızca **Bilgisayar** ve **Yazılım** mühendisliği kabul edilir. Madde 10'da formda belirtilen alanlardan en az biri bu ikisinden biri olmalıdır. Başka bir alan (Elektronik, Makine vb.) tek başına yeterli değildir. Kısaltmalar eş anlamlı sayılır: "Bilg. Müh.", "Bilgisayar Mühendisi", "Yazılım Mühendisi". *Kullanıcının ifadesi:* "bilgisayar ya da yazılım sadece." (K-A5 ve K-A6 bu kararla kapandı.)
 
@@ -62,7 +62,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-31 (26.12.2026) Dönem stajında ders/sınav günleri.** Kullanıcı öneriyi kabul etti (eski K-A19): öğrenci "işaretlediğim günlerde dersim/sınavım yok" beyanını işaretler; hocanın kontrol listesinde elle kontrol maddesi bulunur. Otomatik karar yok.
 
-**K-32 (26.12.2026) Dönem stajında onaysız cumartesi.** Kullanıcı öneriyi kabul etti (eski K-A20): komisyon cumartesiyi kabul etmedikçe "haftada en az 3 gün" şartında cumartesisiz gün sayısına bakılır; kabul ederse cumartesi dahil edilir.
+**K-32 (26.12.2026) Dönem stajında onaysız cumartesi.** *(K-38 ile değişti.)* Kullanıcı öneriyi kabul etti (eski K-A20): komisyon cumartesiyi kabul etmedikçe "haftada en az 3 gün" şartında cumartesisiz gün sayısına bakılır; kabul ederse cumartesi dahil edilir.
 
 **K-33 (26.12.2026) EK-1A form numarası.** Kullanıcı kararı (eski K-A21): fakülte sitesindeki formdaki KDYS.FR.0398 kullanılır. Denetim eski KDYS.FR.0297 yazımını da kabul etmeye devam eder.
 
@@ -85,11 +85,18 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 
 
-**K-35 (29.12.2026) EK-2 zorunluluğu.** Kullanıcı kararı (eski K-A22): öğrenci ücret alacaksa EK-2 zorunludur. Kamu kurumları şablonun notu gereği kapsam dışıdır; "devlet katkısı" sorusu sorulmaz. EK-2 gerekiyorsa EK-2 formu doldurulmadan ve imzalı nüsha yüklenmeden hoca başvuruyu onaylayamaz.
+**K-35 (29.12.2026) EK-2 zorunluluğu.** *(K-38 ile değişti.)* Kullanıcı kararı (eski K-A22): öğrenci ücret alacaksa EK-2 zorunludur. Kamu kurumları şablonun notu gereği kapsam dışıdır; "devlet katkısı" sorusu sorulmaz. EK-2 gerekiyorsa EK-2 formu doldurulmadan ve imzalı nüsha yüklenmeden hoca başvuruyu onaylayamaz.
 
 **K-36 (30.12.2026) Sicil fişi ve zorunluluk belgesi.** Kullanıcı kararı: sicil fişi sisteme yüklenmez ve notları girilmez; komisyon elden teslim alır ve sistemde tek düğmeyle teslim alındığını kaydeder, bu staj tamamlanmasıdır. Zorunluluk belgesi sisteme eklenmez (öğrenci fakülte sitesinden indirir).
 
 **K-37 (30.12.2026) Soru botu komisyon denetimli.** Kullanıcı kararı, K-27'nin yerini alır: öğrenci soru yazınca bot belgelerden, komisyonun onayladığı sık sorulanlardan ve öğrencinin yalnız kendi başvuru özetinden (maskeli) yanıt verir. Komisyon sonradan yanıtı onaylar, düzenler ya da siler ve yapay zekâ yanıtını 1–5 puanlar; onaylanan/düzenlenen yanıtlar sık sorulanlara eklenir. Model yalnız yerel çalışır. Soru metni maskelenip saklanır (W-09'daki saklamama kuralı kalkar).
+
+**K-38 (30.12.2026) Komisyonun güncel kuralları (staj.civa.gen.tr/bilgi).** Kullanıcı kararı: o sayfadaki kurallar geçerlidir; tasarım bizim kalır, işleyiş ve içerik oradan alınır. K-06, K-07, K-15, K-32 ve K-35'in çelişen kısımlarının yerini alır:
+- Başvuru staj başlangıcından en az **10 gün** önce yapılır (formda 20 yazsa da). Dönem stajında ayrıca her ayın 10'una kadar başvuru kuralı (K-30) sürer, ama "20 gün" yerine 10 gün.
+- Arife ve 28 Ekim gibi yarım günler **tam iş günü** sayılır.
+- Cumartesi: işyeri cumartesi çalışıyorsa öğrencinin beyanı yeterlidir, **komisyon onayı gerekmez** (sicil fişinde işyeri de belirtir).
+- EK-2: yalnız işyeri ücret ödeyecek **ve** ücretin bir kısmını devletten (İşsizlik Fonu) isteyecekse doldurulur; kamu kurumları doldurmaz. EK-2 staj bitince dekontla birlikte mfstaj@balikesir.edu.tr'ye gönderilir, bu yüzden **başvuru onayını engellemez**.
+- Bilgi sayfasındaki 8 sık sorulan soru komisyonun yayımladığı yanıtlar olarak kabul edilir.
 
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
 
