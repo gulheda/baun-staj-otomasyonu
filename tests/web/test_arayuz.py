@@ -98,12 +98,15 @@ def test_ust_cubukta_rolun_baglantilari_ve_gecerli_sayfa(
     sayfa = client.get(reverse(adres)).content.decode()
     assert "<aside" not in sayfa and 'class="cubuk"' in sayfa
     gezinme = re.search(r'<nav class="ust-gezinme".*?</nav>', sayfa, re.S)[0]
-    assert re.findall(r'<a href="([^"]+)"', gezinme) == [reverse(ad) for ad in baglantilar]
+    # K-38: öğrenci menüsünde "Staj bilgileri"; komisyonda kişi menüsünde.
+    beklenen = baglantilar + (["bilgi"] if rol == Kullanici.Rol.OGRENCI else [])
+    assert re.findall(r'<a href="([^"]+)"', gezinme) == [reverse(ad) for ad in beklenen]
     assert re.findall(r'href="([^"]+)" aria-current="page"', gezinme) == [reverse(adres)]
     # Kişi menüsü: Soru sor, Aydınlatma metni, Çıkış; dar ekranda tek "Menü" düğmesi.
     kisi = re.search(r'<div class="kisi-menu".*?</form>', sayfa, re.S)[0]
     for parca in (reverse("soru_sor"), reverse("aydinlatma_metni"), f'action="{reverse("cikis")}"'):
         assert parca in kisi
+    assert (reverse("bilgi") in kisi) is (rol != Kullanici.Rol.OGRENCI)
     assert 'class="menu-dugmesi" aria-controls="cubuk-panel" aria-expanded="false"' in sayfa
 
 

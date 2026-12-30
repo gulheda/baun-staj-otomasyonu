@@ -248,11 +248,13 @@ def test_cumartesi_beyani(basvuru: Basvuru) -> None:
     assert _bulgular(basvuru, _defter(*GUNLER, "29.08.2026")) == []
 
 
-def test_yarim_gun_beklenmez_ama_yazilabilir(basvuru: Basvuru) -> None:
+def test_yarim_gun_tam_is_gunu_beklenir(basvuru: Basvuru) -> None:
+    # K-38: 28 Ekim (yarım gün) tam iş günü sayılır, 29 Ekim bayram sayılmaz.
     basvuru.baslangic_tarihi, basvuru.bitis_tarihi = date(2026, 10, 26), date(2026, 10, 30)
-    tam = ["26.10.2026", "27.10.2026", "30.10.2026"]  # 28 yarım gün, 29 bayram
+    tam = ["26.10.2026", "27.10.2026", "28.10.2026", "30.10.2026"]
     assert _bulgular(basvuru, _defter(*tam)) == []
-    assert _bulgular(basvuru, _defter(*tam, "28.10.2026")) == []
+    eksik = _bulgular(basvuru, _defter(*tam[:2], tam[3]))
+    assert any("Eksik sayfa" in metin for _, metin in eksik)
 
 
 def test_metin_cikarilamazsa_panel_soyler(

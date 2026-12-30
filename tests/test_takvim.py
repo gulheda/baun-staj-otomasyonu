@@ -62,10 +62,17 @@ def test_tam_gun_tatiller_her_iki_ayarda_da_haric() -> None:
 
 
 @pytest.mark.parametrize("gun", [date(2026, 3, 19), date(2026, 5, 26), date(2026, 10, 28)])
-def test_yarim_gun_ayri_sayilir(gun: date) -> None:
+def test_yarim_gun_tam_is_gunu_sayilir(gun: date) -> None:
+    # K-38: arife ve 28 Ekim tam iş günü; eski ayar (False) yine ayrı tutulabilir.
     assert gun not in resmi_tatiller(gun.year)
-    assert is_gunleri(gun, gun, False) == []
-    assert is_gunleri(gun, gun, False, yarim_gun_sayilir=True) == [gun]
+    assert is_gunleri(gun, gun, False) == [gun]
+    assert is_gunleri(gun, gun, False, yarim_gun_sayilir=False) == []
+
+
+def test_28_ekim_iceren_hafta_tam_sayilir() -> None:
+    # 26–30.10.2026: 28 Ekim (yarım gün) sayılır, 29 Ekim bayram sayılmaz.
+    gunler = is_gunleri(date(2026, 10, 26), date(2026, 10, 30), False)
+    assert gunler == [date(2026, 10, d) for d in (26, 27, 28, 30)]
 
 
 def test_yarim_gun_kategorisi_eksikse_arife_bayramdan_turetilir(
@@ -77,8 +84,8 @@ def test_yarim_gun_kategorisi_eksikse_arife_bayramdan_turetilir(
     arife, bayram = date(2031, 6, 4), date(2031, 6, 5)
     monkeypatch.setattr(takvim, "_tatiller", takvim._tatiller.__wrapped__)
     monkeypatch.setattr(holidays, "TR", lambda **kwargs: Takvim({bayram: "Kurban Bayramı"}))
-    assert is_gunleri(arife, bayram, True) == []
-    assert is_gunleri(arife, bayram, True, yarim_gun_sayilir=True) == [arife]
+    assert is_gunleri(arife, bayram, True, yarim_gun_sayilir=False) == []
+    assert is_gunleri(arife, bayram, True) == [arife]
 
 
 def test_secili_hafta_gunleri_sayilir() -> None:
@@ -87,7 +94,7 @@ def test_secili_hafta_gunleri_sayilir() -> None:
     assert is_gunleri(pazartesi, pazar, True, staj_gunleri=(0, 2, 5)) == [
         pazartesi, date(2026, 11, 4), date(2026, 11, 7),
     ]
-    # K-07: işaretli cumartesi de komisyon kabulü olmadan sayılmaz.
+    # İşaretli cumartesi, "cumartesi çalışılıyor" beyanı (True) olmadan sayılmaz.
     assert is_gunleri(pazartesi, pazar, False, staj_gunleri=(0, 2, 5)) == [
         pazartesi, date(2026, 11, 4),
     ]

@@ -9,7 +9,7 @@
         <p class="ikincil">20 staj günü; haftada en az 3 gün.</p>
       {% else %}
         <h1>EK-1 formu</h1>
-        <p class="ikincil">20 iş günü; cumartesi sayılmaz.</p>
+        <p class="ikincil">20 iş günü; işyeri cumartesi çalışıyorsa cumartesi de sayılır.</p>
       {% endif %}
       {% if form.instance.pk %}<p class="ikincil">Formu değiştirirsen {% if basvuru.donem_staji %}EK-1A'yı{% else %}EK-1'i{% endif %} yeniden imzalatıp yüklemen gerekir.</p>{% endif %}
     </header>

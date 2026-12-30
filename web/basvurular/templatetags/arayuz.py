@@ -93,10 +93,11 @@ def is_gunu(basvuru: Basvuru) -> int | str:
     ek1 = getattr(basvuru, "ek1_formu", None)
     ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
     son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
-    # K-07: onay kaydı olmadan cumartesi iş günü sayılmaz (büro Excel'iyle aynı hesap).
+    # K-38: cumartesi beyanla sayılır (büro Excel'iyle aynı hesap).
     # Dönem stajında yalnız EK-1A'da işaretli günler sayılır.
     gunler = basvuru.staj_gunleri
-    return len(is_gunleri(ilk, son, False, staj_gunleri=gunler)) if ilk and son else "—"
+    cumartesi = basvuru.cumartesi_sayilir
+    return len(is_gunleri(ilk, son, cumartesi, staj_gunleri=gunler)) if ilk and son else "—"
 
 
 @register.filter

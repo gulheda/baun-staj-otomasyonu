@@ -6,6 +6,7 @@ gittiği, her görünür düğmenin bir iş yaptığı ya da görünür bir not 
 env -u VIRTUAL_ENV uv run --with playwright python scripts/statik_tara.py <çıktı klasörü>
 """
 
+import re
 import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,8 @@ DURUM = (
     " document.querySelectorAll('[open], [aria-expanded=true], .acik').length].join('|')"
 )
 NOT = ".tanitim-ipucu"
+# Bilgi sayfasındaki resmî üniversite bağlantıları (statik_tanitim.RESMI ile aynı): gezilmez.
+RESMI = re.compile(r"https://([\w-]+\.)*balikesir\.edu\.tr(/|$)")
 
 
 class Sessiz(SimpleHTTPRequestHandler):
@@ -80,7 +83,9 @@ def tara(kok: str) -> int:
                 )
                 for hedef in (urldefrag(h).url for h in hedefler):
                     if not hedef.startswith(kok):
-                        if not hedef.startswith(("data:", "mailto:", "tel:")):
+                        if not hedef.startswith(("data:", "mailto:", "tel:")) and not RESMI.match(
+                            hedef
+                        ):
                             sorunlar["kırık bağlantı"].add(f"{adres} → dış adres {hedef}")
                     elif hedef.endswith(".html"):
                         if hedef not in gorulen:

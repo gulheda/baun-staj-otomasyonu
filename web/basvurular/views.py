@@ -41,6 +41,7 @@ from .forms import (
 )
 from .models import (
     EK2_ENGELLER,
+    STAJ_BURO_EPOSTA,
     Basvuru,
     Belge,
     BelgeErisimKaydi,
@@ -215,7 +216,7 @@ def basvuru_duzenle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 
 
 # EK-1 formunda olup kâğıda basılmayan soru: değişmesi EK-1'i geçersiz kılmaz.
-_EK2_SORULARI = {"kamu_kurumu"}
+_EK2_SORULARI = {"kamu_kurumu", "devlet_katkisi"}
 _EK2_EKSIK_METNI = {
     "EK-2 formu": "EK-2 formunu doldurup EK-2'yi oluşturun.",
     "İmzalı EK-2": "İmzalı EK-2'yi PDF olarak yükleyin.",
@@ -287,7 +288,9 @@ def ek1_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             degisti = not kayit.pk or bool(set(form.changed_data) - _EK2_SORULARI)
             if not kayit.pk or form.has_changed():
                 form.save()
-                basvuru.ek2_gerekli = ek2_gerekli(kayit.kamu_kurumu, kayit.ucret)
+                basvuru.ek2_gerekli = ek2_gerekli(
+                    kayit.kamu_kurumu, kayit.ucret, kayit.devlet_katkisi
+                )
                 basvuru.save(update_fields=["ek2_gerekli", "guncelleme"])
             if degisti:
                 _form_degisti(basvuru, kayit)
@@ -340,7 +343,7 @@ def ek2_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     return render(
         request,
         "basvurular/ek2_formu.html",
-        {"basvuru": basvuru, "form": form, "uretilen": uretilen},
+        {"basvuru": basvuru, "form": form, "uretilen": uretilen, "buro": STAJ_BURO_EPOSTA},
         status=400 if form.errors else 200,
     )
 

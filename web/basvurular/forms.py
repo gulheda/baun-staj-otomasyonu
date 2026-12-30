@@ -78,6 +78,19 @@ class BasvuruFormu(forms.ModelForm):
         fields = ("staj_turu",)
 
 
+DEVLET_KATKISI_SORUSU = "İşyeri ücretin bir kısmını devletten (İşsizlik Fonu) isteyecek mi?"
+
+
+def _ek2_sorulari_eksik(form: forms.Form, alanlar: dict[str, object]) -> None:
+    """K-38: ücretli stajda kamu sorusu, kamu dışıysa devlet katkısı sorusu yanıtlanmalı."""
+    if alanlar.get("ucret") != "E":
+        return
+    if not alanlar.get("kamu_kurumu"):
+        form.add_error("kamu_kurumu", "Ücretli stajda bunu yanıtlayın.")
+    elif alanlar["kamu_kurumu"] == "H" and not alanlar.get("devlet_katkisi"):
+        form.add_error("devlet_katkisi", "Ücretli stajda bunu yanıtlayın.")
+
+
 def _secim(etiket: str) -> forms.ChoiceField:
     return forms.ChoiceField(
         label=etiket,
@@ -99,9 +112,10 @@ class ModelBasvuruFormu(forms.ModelForm):
         widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
 
-    # Eski PDF akışında EK-1 web formu yok: EK-2 kararı (K-35) burada sorulur, başvuruda saklanır.
+    # Eski PDF akışında EK-1 web formu yok: EK-2 kararı (K-38) burada sorulur, başvuruda saklanır.
     ucret = _secim("Ücret alıyor musunuz?")
     kamu_kurumu = _secim("Kamu kurumu mu?")
+    devlet_katkisi = _secim(DEVLET_KATKISI_SORUSU)
 
     class Meta:
         model = Basvuru
@@ -110,17 +124,18 @@ class ModelBasvuruFormu(forms.ModelForm):
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)
         if self.instance.ek2_gerekli:
-            self.initial |= {"ucret": "E", "kamu_kurumu": "H"}
+            self.initial |= {"ucret": "E", "kamu_kurumu": "H", "devlet_katkisi": "E"}
 
     def clean(self) -> dict[str, object]:
         alanlar = super().clean()
-        if alanlar.get("ucret") == "E" and not alanlar.get("kamu_kurumu"):
-            self.add_error("kamu_kurumu", "Ücretli stajda bunu yanıtlayın.")
+        _ek2_sorulari_eksik(self, alanlar)
         return alanlar
 
     def save(self, commit: bool = True) -> Basvuru:
         veri = self.cleaned_data
-        self.instance.ek2_gerekli = ek2_gerekli(veri.get("kamu_kurumu", ""), veri.get("ucret", ""))
+        self.instance.ek2_gerekli = ek2_gerekli(
+            veri.get("kamu_kurumu", ""), veri.get("ucret", ""), veri.get("devlet_katkisi", "")
+        )
         return super().save(commit)
 
 
@@ -139,6 +154,7 @@ class Ek1GirisFormu(forms.ModelForm):
     cumartesi = _secim("Cumartesi çalışılıyor mu?")
     ucret = _secim("Ücret alıyor musunuz?")
     kamu_kurumu = _secim("Kamu kurumu mu?")
+    devlet_katkisi = _secim(DEVLET_KATKISI_SORUSU)
     staj_gunleri = forms.TypedMultipleChoiceField(
         label="Staj günleri",
         choices=list(enumerate(GUN_ADLARI)),
@@ -152,7 +168,7 @@ class Ek1GirisFormu(forms.ModelForm):
         "ogrenci_no", "ad_soyad", "tc_kimlik", "uyruk", "eposta", "telefon",
         "firma_adi", "faaliyet_alani", "firma_telefonu", "firma_epostasi", "calisan_sayisi",
         "muhendis_sayisi", "muhendis_alanlari", "yurt_disi", "ucret", "kamu_kurumu",
-        "baslangic", "bitis", "staj_gunleri", "cumartesi", "ders_yok_beyani",
+        "devlet_katkisi", "baslangic", "bitis", "staj_gunleri", "cumartesi", "ders_yok_beyani",
     )
 
     class Meta:
@@ -196,9 +212,7 @@ class Ek1GirisFormu(forms.ModelForm):
                 "cumartesi",
                 "Staj günlerinde Cumartesi işaretliyse Evet, işaretli değilse Hayır seçin.",
             )
-        # EK-2 kararı için (K-35): ücretli stajda kamu kurumu sorusu yanıtlanmalı.
-        if alanlar.get("ucret") == "E" and not alanlar.get("kamu_kurumu"):
-            self.add_error("kamu_kurumu", "Ücretli stajda bunu yanıtlayın.")
+        _ek2_sorulari_eksik(self, alanlar)
         return alanlar
 
     def clean_staj_gunleri(self) -> list[int]:
@@ -463,7 +477,7 @@ class HocaKontrolFormu(forms.ModelForm):
         help_texts = {
             "onay_tarihi": (
                 "Onay tarihi yükleme tarihinden sonra olamaz. İmzalı nüsha staj başlangıcından "
-                "en az 20 gün önce yüklenmiş olmalı."
+                "en az 10 gün önce yüklenmiş olmalı."
             ),
             "ders_gunleri": (
                 "Sistem ders programını bilmez; öğrenci çakışma olmadığını beyan etti. "

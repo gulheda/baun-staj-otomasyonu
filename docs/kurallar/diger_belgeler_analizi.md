@@ -36,7 +36,7 @@ Sistem her hatada belgeyi, sayfayı, alanı ve düzeltilecek bilgiyi göstermeli
 9. Çalışan ve mühendis sayısı negatif, kesirli ya da metin olmamalı. Mühendis sayısı çalışan sayısını aşmamalı ve mühendislik alanları yazılmalı. "Sorumlu mühendis yok" beyanı varsa staj yeri koşulu karşılanmaz.
 10. Yetkilinin ad soyadı, unvanı, e-postası ve telefonu kontrol edilir. İmza ve kaşe kendi kutularında aranır.
 11. Başlangıç ve bitiş tarihleri geçerli olmalı, bitiş başlangıçtan sonra olmalı ve başvuru ekranındaki tarihlerle uyuşmalı.
-12. İş günü yeniden hesaplanır. Pazar ve resmî tatiller sayılmaz. Cumartesi, işletme o gün çalışıyorsa ve komisyon onaylıysa sayılır (bkz. K-A2). Yarım günler için o döneme ait kural uygulanır.
+12. İş günü yeniden hesaplanır. Pazar ve resmî tatiller sayılmaz. Cumartesi, işyeri o gün çalışıyorsa sayılır; öğrencinin beyanı yeterlidir (K-38). Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır (K-38).
 13. Staj-I ve Staj-II 20'şer iş günüdür. Yazılan gün sayısı hesaplanan gün sayısıyla eşleşmeli. Fark varsa hangi tarihin sayılmadığı gösterilir.
 14. Dönem içi stajda ders ve sınav günleri sayılmaz. Haftada en az 3 gün koşulu aranır. Takvim verisi eksikse hangi kontrolün yapılamadığı gösterilir.
 15. Cumartesi, ücret ve yurt dışı sorularının her birinde tek cevap olmalı. Yurt dışı seçilirse sigorta akışı açılır.

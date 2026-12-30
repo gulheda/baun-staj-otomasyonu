@@ -43,7 +43,8 @@ _GIRDI = {
     "yurt_disi": "H",
     "baslangic": "2026-08-03",
     "bitis": "2026-08-28",
-    "cumartesi": "E",
+    # K-38: "E" olsaydı cumartesiler de sayılırdı; 03.08–28.08 hafta içi 20 iş günü.
+    "cumartesi": "H",
     "ucret": "H",
     "yetkili_ad_soyad": "Deniz Örnek",
     "yetkili_unvan": "Proje Sorumlusu",
@@ -90,8 +91,8 @@ def test_form_kontrolu_ve_uretim_isi(client: Client, basvuru: Basvuru, settings)
     sayfa = client.get(adres).content.decode()
     assert "Taslak Firma" in sayfa and "2026-08-03" in sayfa and "2026-08-28" in sayfa
     assert sayfa.count('type="date"') == 2
-    # 4 evet/hayır sorusu (W-33: kamu kurumu eklendi)
-    assert sayfa.count('type="radio"') == 8
+    # 5 evet/hayır sorusu (W-33: kamu kurumu, K-38: devlet katkısı eklendi)
+    assert sayfa.count('type="radio"') == 10
     assert sayfa.count('type="checkbox"') == 2
 
     yanit = client.post(adres, _GIRDI | {"islem": "kontrol"})
@@ -162,7 +163,7 @@ def test_donusturucu_yoksa_bos_onayli_docx_indirilir(
         "03.08.2026",
         "28.08.2026",
         "20 gün",
-        "E",
+        "H",
         "H",
     ]
     assert [yetkili.cell(i, 1).text for i in range(4)] == [

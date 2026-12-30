@@ -1,0 +1,93 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Staj bilgileri{% endblock %}
+{% block icerik %}
+  <div class="bilgi">
+    <header class="bilgi-bas">
+      <h1>Staj <em>bilgileri</em></h1>
+      <p class="ikincil">Başvurudan sonuca kurallar ve adımlar.</p>
+      {% if not user.is_authenticated %}
+        <a class="dugme dugme-birincil" href="{% url 'giris' %}">Staj başvurusu yap</a>
+      {% elif user.rol == "OGRENCI" %}
+        <a class="dugme dugme-birincil" href="{% url 'basvuru_yeni' %}">Staj başvurusu yap</a>
+      {% endif %}
+    </header>
+
+    <ul class="bilgi-sayilar">
+      <li><b>20 iş günü</b><span>Her staj. Staj I ve II toplam 40 iş günü.</span></li>
+      <li><b>{{ sure }} gün önce</b><span>Başvuru, staj başlangıcından en az bu kadar önce.</span></li>
+      <li><b>30 gün içinde</b><span>Belgeler: yazın güz başlayınca, dönem içinde staj bitince.</span></li>
+    </ul>
+
+    <section aria-labelledby="b-zaman">
+      <h2 id="b-zaman">Ne zaman başvurulur?</h2>
+      <div class="bilgi-iki">
+        <div class="panel">
+          <h3>{{ yaz.yil }} yaz stajı</h3>
+          <p class="bilgi-tarih">{{ yaz.acilis|date:"j F" }} – {{ yaz.kapanis|date:"j F" }}</p>
+          <p class="ikincil">{% if yaz.ilk %}Staj {{ yaz.ilk|date:"j F" }} – {% if yaz.son %}{{ yaz.son|date:"j F" }}{% else %}güz yarıyılı başlangıcı{% endif %} arasında yapılır.{% else %}Staj bahar bütünlemeleri bitince başlar, güz yarıyılı başlamadan biter.{% endif %}</p>
+        </div>
+        <div class="panel">
+          <h3>Dönem içi staj</h3>
+          <p class="bilgi-tarih">Her ayın 10'una kadar</p>
+          <p class="ikincil">Haftada en az 3 gün; o günlerde devamı zorunlu dersin olmamalı.</p>
+        </div>
+      </div>
+      <p class="ikincil">Pazar ve bayramlar sayılmaz. Bitiş tarihini sistem hesaplar.</p>
+    </section>
+
+    <section aria-labelledby="b-surec">
+      <h2 id="b-surec">Staj süreci</h2>
+      <ol class="giris-adimlar bilgi-adimlar">
+        <li><span>Staj yerini bul</span><small>Yazılım ya da donanım işi ve sorumlu bir mühendis olmalı.</small></li>
+        <li><span>Başvurunu hazırla</span><small>Bilgileri gir, kabul formunu indir; sen ve işyeri ıslak imzalayın.</small></li>
+        <li><span>Formu yükleyip gönder</span><small>Başlangıçtan en az {{ sure }} gün önce. Karar e-postayla gelir.</small></li>
+        <li><span>Aslını teslim et</span><small>Onaydan sonra ıslak imzalı aslı bölüm sekreterliğine.</small></li>
+        <li><span>Sigortana bak</span><small>Başlangıca 3 gün kala e-Devlet'te SGK girişini kontrol et.</small></li>
+        <li><span>Stajını yap</span><small>Her gün için deftere en az bir imzalı, kaşeli sayfa.</small></li>
+        <li><span>Belgeleri teslim et</span><small>Defter tek PDF olarak sisteme; sicil fişi kapalı zarfla elden.</small></li>
+        <li><span>Sonucu gör</span><small>İtiraz 5 iş günü içinde bölüm başkanlığına dilekçeyle.</small></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="b-kurallar">
+      <h2 id="b-kurallar">Bütün kurallar</h2>
+      {% for baslik, maddeler in konular %}
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>{{ baslik }}</h3></summary>
+          <ul class="bilgi-maddeler">{% for madde in maddeler %}<li>{{ madde }}</li>{% endfor %}</ul>
+        </details>
+      {% endfor %}
+    </section>
+
+    <section aria-labelledby="b-belgeler">
+      <h2 id="b-belgeler">Belgeler</h2>
+      <p class="ikincil">EK-1, EK-1A ve EK-2'yi indirmen gerekmez; sistem bilgilerinle doldurur.</p>
+      <ul class="panel bilgi-belgeler">
+        {% for ad, aciklama, adres in belgeler %}
+          <li><a href="{{ adres }}"><b>{{ ad }}</b><span>{{ aciklama }}</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section aria-labelledby="b-sss">
+      <h2 id="b-sss">Sık sorulanlar</h2>
+      {% for kayit in sorular %}
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>{{ kayit.sss_gorunen_soru }}</h3></summary>
+          {{ kayit.sss_gorunen_yanit|linebreaks }}
+        </details>
+      {% empty %}
+        <p class="ikincil">Henüz yanıt yok.</p>
+      {% endfor %}
+    </section>
+
+    <section aria-labelledby="b-iletisim">
+      <h2 id="b-iletisim">İletişim</h2>
+      <dl class="panel bilgi-iletisim">
+        <div><dt>Kurallar ve başvurular</dt><dd>{% if user.is_authenticated %}<a href="{% url 'soru_sor' %}">Soru sor</a>{% else %}<a href="{% url 'giris' %}">Giriş yapıp soru sor</a>{% endif %}</dd></div>
+        <div><dt>SGK ve EK-2</dt><dd><a href="mailto:{{ buro }}">{{ buro }}</a></dd></div>
+        <div><dt>Bölüm</dt><dd><a href="tel:+902666121400">(0266) 612 14 00</a> · Çağış Yerleşkesi, 10145 Balıkesir · <a href="{{ bolum_sitesi }}">ceng.balikesir.edu.tr</a></dd></div>
+      </dl>
+    </section>
+  </div>
+{% endblock %}

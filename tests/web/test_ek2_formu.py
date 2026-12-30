@@ -17,7 +17,7 @@ from test_ek1_formu import _GIRDI, _ONAY, _imzali_yukle
 from test_ek1_formu import basvuru as basvuru  # noqa: F401  (fikstür)
 
 pytestmark = pytest.mark.django_db
-_KATKI = {"ucret": "E", "kamu_kurumu": "H"}  # K-35: ücretli ve kamu dışı
+_KATKI = {"ucret": "E", "kamu_kurumu": "H", "devlet_katkisi": "E"}  # K-38: EK-2 gerekir
 _EK2 = {
     "dogum_tarihi": "2004-05-17",
     "vergi_no": "472 001 2345",
@@ -39,6 +39,13 @@ _YENI_OGELER = (
 )
 
 
+@pytest.fixture
+def engelli(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Eski K-35 kipi: EK-2 gönderimi ve onayı engeller (tek sabitle yeniden açılabilir)."""
+    for modul in (models, views, komisyon_modulu, ogrenci_masa):
+        monkeypatch.setattr(modul, "EK2_ENGELLER", True)
+
+
 def _ek1_kaydet(client: Client, basvuru: Basvuru, ek: dict[str, str]) -> None:
     yanit = client.post(reverse("ek1_formu", args=[basvuru.pk]), _GIRDI | ek | {"islem": "olustur"})
     assert yanit.status_code == 302
@@ -57,11 +64,14 @@ def test_gereklilik_ek1_yanitlarindan_hesaplanir(client: Client, basvuru: Basvur
     adres = reverse("ek1_formu", args=[basvuru.pk])
     yanit = client.post(adres, _GIRDI | {"ucret": "E"})
     assert yanit.context["form"].errors.keys() == {"kamu_kurumu"}
-    assert "devlet_katkisi" not in yanit.context["form"].fields
+    # K-38: kamu dışı ücretli stajda devlet katkısı sorusu da yanıtlanmalı.
+    yanit = client.post(adres, _GIRDI | {"ucret": "E", "kamu_kurumu": "H"})
+    assert yanit.context["form"].errors.keys() == {"devlet_katkisi"}
     for ek, beklenen in (
         (_KATKI, True),
+        (_KATKI | {"devlet_katkisi": "H"}, False),
         (_KATKI | {"kamu_kurumu": "E"}, False),
-        ({"ucret": "H", "kamu_kurumu": "H"}, False),
+        ({"ucret": "H", "kamu_kurumu": "H", "devlet_katkisi": "E"}, False),
         ({"ucret": "H"}, False),
         (_KATKI, True),
     ):
@@ -124,6 +134,7 @@ def test_kesin_denetimler_alanin_yaninda(
     assert not DenetimIsi.objects.filter(tur=DenetimIsi.Tur.EK2_URETIM).exists()
 
 
+@pytest.mark.usefixtures("engelli")
 def test_ek2_uretimi_masa_ve_komisyon(
     client: Client, basvuru: Basvuru, komisyon: Kullanici, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -179,6 +190,7 @@ def test_ek2_uretimi_masa_ve_komisyon(
     assert basvuru.durum == Basvuru.Durum.ONAYLANDI
 
 
+@pytest.mark.usefixtures("engelli")
 def test_komisyonda_ek2_eksikse_onay_409(
     client: Client, basvuru: Basvuru, komisyon: Kullanici
 ) -> None:
@@ -198,21 +210,46 @@ def test_komisyonda_ek2_eksikse_onay_409(
     assert client.post(adres, tam | {"surum": surum, "islem": "onayla"}).status_code == 409
 
 
-def test_engelleme_tek_sabitle_kapanir(
-    client: Client, basvuru: Basvuru, komisyon: Kullanici, monkeypatch: pytest.MonkeyPatch
+def test_ek2_gerekli_olsa_da_onayi_engellemez(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
 ) -> None:
-    for modul in (models, views, komisyon_modulu, ogrenci_masa):
-        monkeypatch.setattr(modul, "EK2_ENGELLER", False)
+    # K-38: EK-2 staj bitince dekontla e-postayla gider; gönderim ve hoca onayı beklemez.
+    assert not models.EK2_ENGELLER
     _ek1_kaydet(client, basvuru, _KATKI)
+    assert basvuru.ek2_gerekli
     _komisyona_gonder(client, basvuru)
     masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
-    assert "EK-2 eksik" in masa
+    assert "EK-2 eksik" not in masa and "mfstaj@balikesir.edu.tr" in masa
     client.force_login(komisyon)
     adres = reverse("komisyon_basvuru_ayrinti", args=[basvuru.pk])
     sayfa = client.get(adres).content.decode()
-    assert "EK-2 eksik." in sayfa and sayfa.count("data-istege-bagli") == 2
+    assert "EK-2 eksik" not in sayfa and sayfa.count("data-istege-bagli") == 2
     surum = client.get(adres).context["form"]["surum"].value()
     assert client.post(adres, _UYGUN | {"surum": surum, "islem": "onayla"}).status_code == 302
+    basvuru.refresh_from_db()
+    assert basvuru.durum == Basvuru.Durum.ONAYLANDI
+
+
+def test_ek2_formunda_eposta_bilgisi(client: Client, basvuru: Basvuru) -> None:
+    _ek1_kaydet(client, basvuru, _KATKI)
+    sayfa = client.get(reverse("ek2_formu", args=[basvuru.pk])).content.decode()
+    assert "dekontuyla" in sayfa and "mailto:mfstaj@balikesir.edu.tr" in sayfa
+
+
+def test_eski_ucretli_basvuruda_devlet_katkisi_sorulur(client: Client, basvuru: Basvuru) -> None:
+    # K-38 öncesi kayıt: soru cevapsız, EK-2 gerekli sayılmaz; masada soru görünür.
+    _ek1_kaydet(client, basvuru, _KATKI)
+    basvuru.ek1_formu.__class__.objects.update(devlet_katkisi="")
+    goc = import_module("basvurular.migrations.0017_devlet_katkisi")
+    goc.ek2_sifirla(apps, None)
+    basvuru.refresh_from_db()
+    assert not basvuru.ek2_gerekli
+    masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    assert "devletten isteyecek mi?" in masa and reverse("ek1_formu", args=[basvuru.pk]) in masa
+    # Taslakta soru yanıtlanmadan gönderilemez: form hatası olarak sorulur.
+    _imzali_yukle(client, basvuru)
+    yanit = client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY)
+    assert yanit.status_code == 400 and "formundaki hataları" in yanit.content.decode()
 
 
 def test_ek1_degisince_ek2_yeniden_olusturulur(client: Client, basvuru: Basvuru) -> None:
@@ -237,6 +274,7 @@ def _ek2_hazir(client: Client, basvuru: Basvuru) -> None:
     call_command("denetim_iscisi", "--bir-kez")
 
 
+@pytest.mark.usefixtures("engelli")
 def test_imzali_ek2_yalniz_olusturulmus_ek2_varken_yuklenir(
     client: Client, basvuru: Basvuru
 ) -> None:
@@ -267,6 +305,7 @@ def test_dusurulen_ek2_nushasi_yeniden_yuklenemez(client: Client, basvuru: Basvu
     assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", yeni_nusha).status_code == 302
 
 
+@pytest.mark.usefixtures("engelli")
 def test_gonderimde_ek2_formu_gecerli_olmali(client: Client, basvuru: Basvuru) -> None:
     _ek2_hazir(client, basvuru)
     assert _yukle(client, basvuru, Belge.Tur.EK2_PDF, "ek2.pdf", PDF).status_code == 302
@@ -276,6 +315,7 @@ def test_gonderimde_ek2_formu_gecerli_olmali(client: Client, basvuru: Basvuru) -
     assert yanit.status_code == 400 and "EK-2 formunu doldurup" in yanit.content.decode()
 
 
+@pytest.mark.usefixtures("engelli")
 def test_masa_ek2_uretimini_izler(client: Client, basvuru: Basvuru) -> None:
     _ek1_kaydet(client, basvuru, _KATKI)
     _imzali_yukle(client, basvuru)
@@ -295,6 +335,7 @@ def test_masa_ek2_uretimini_izler(client: Client, basvuru: Basvuru) -> None:
     ).exists()
 
 
+@pytest.mark.usefixtures("engelli")
 def test_ek2_duzeltmesi_masada_ek2_ister(
     client: Client, basvuru: Basvuru, ogrenci: Kullanici, komisyon: Kullanici
 ) -> None:
@@ -363,6 +404,7 @@ def test_tc_vergi_no_sifreli_ve_statikte_maskeli(client: Client, basvuru: Basvur
     assert "IBAN" in client.get(reverse("aydinlatma_metni")).content.decode()
 
 
+@pytest.mark.usefixtures("engelli")
 def test_eski_pdf_akisinda_ek2_gerekliligi(
     client: Client, ogrenci: Kullanici, settings, tmp_path
 ) -> None:
@@ -371,7 +413,8 @@ def test_eski_pdf_akisinda_ek2_gerekliligi(
     assert client.post(reverse("basvuru_yeni"), BILGILER | {"ucret": "E"}).status_code == 200
     assert client.post(
         reverse("basvuru_yeni"), BILGILER | {"ucret": "E", "kamu_kurumu": "H"}
-    ).status_code == 302
+    ).status_code == 200
+    assert client.post(reverse("basvuru_yeni"), BILGILER | _KATKI).status_code == 302
     basvuru = Basvuru.objects.get(ogrenci=ogrenci)
     assert basvuru.ek2_gerekli and basvuru.model_akisi
     assert client.get(reverse("ek2_formu", args=[basvuru.pk])).status_code == 404

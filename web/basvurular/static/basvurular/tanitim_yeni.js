@@ -46,8 +46,8 @@
         var sayi = isGunleri.filter(function (g) { return g >= ilk && g <= son; }).length;
         if (sayi < 20) hatalar.push(hata("bitis", "Staj en az 20 iş günü olmalı (şu an " + sayi + ")."));
       }
-      // Madde 21: başvuru staj başlangıcından en az 20 gün önce.
-      if (bas && Math.round((bas - bugun) / GUN) < 20) hatalar.push(hata("baslangic", "Başlangıç bugünden en az 20 gün sonra olmalı."));
+      // Madde 21 (K-38): başvuru staj başlangıcından en az 10 gün önce.
+      if (bas && Math.round((bas - bugun) / GUN) < 10) hatalar.push(hata("baslangic", "Başlangıç bugünden en az 10 gün sonra olmalı."));
       if (hatalar.length) {
         var girdi = hatalar[0].querySelector("input");
         if (girdi) girdi.focus();

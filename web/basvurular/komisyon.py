@@ -472,7 +472,6 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 for tur in (Belge.Tur.EK2_PDF, Belge.Tur.EK2_URETILEN)
                 if basvuru.ek2_gerekli and tur in belgeler
             ],
-            "ek2_uyari": bool(ek2_eksik) and not EK2_ENGELLER,
             "maddeler": maddeler,
             "gecmis": basvuru.history.filter(
                 Q(history_type="+") | Q(history_change_reason__isnull=False)

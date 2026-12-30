@@ -60,10 +60,12 @@ def test_sgk_sicil() -> None:
     assert sgk_sicil_hatasi("2620101010123456034109900A")
 
 
-def test_gereklilik_ucretli_ve_kamu_disi() -> None:
-    for kamu, ucret in product("EH", "EH"):
-        assert ek2_gerekli(kamu, ucret) == ((kamu, ucret) == ("H", "E"))
-    assert not ek2_gerekli("", "E")
+def test_gereklilik_ucretli_kamu_disi_ve_devlet_katkili() -> None:
+    # K-38: yalnız ücret=E, kamu=H ve devlet katkısı=E iken; cevapsız soru "gerekmez".
+    for kamu, ucret, katki in product("EH", "EH", "EH"):
+        assert ek2_gerekli(kamu, ucret, katki) == ((kamu, ucret, katki) == ("H", "E", "E"))
+    assert not ek2_gerekli("", "E", "E")
+    assert not ek2_gerekli("H", "E", "")
 
 
 def _degerler() -> dict[str, str]:

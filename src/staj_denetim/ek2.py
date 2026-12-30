@@ -5,9 +5,10 @@ import re
 from staj_denetim.dogrulayicilar import tc_kimlik_hatasi
 
 
-def ek2_gerekli(kamu_kurumu: str, ucret: str) -> bool:
-    """K-35: ücretli stajda EK-2 zorunlu; kamu kurumu kapsam dışı (şablon notu). E/H yanıtları."""
-    return (kamu_kurumu, ucret) == ("H", "E")
+def ek2_gerekli(kamu_kurumu: str, ucret: str, devlet_katkisi: str) -> bool:
+    """K-38: ücretli, kamu dışı ve işyeri ücretin bir kısmını devletten (İşsizlik Fonu)
+    isteyecekse EK-2 gerekir. E/H yanıtları; cevapsız soru "gerekmez" sayılır."""
+    return (kamu_kurumu, ucret, devlet_katkisi) == ("H", "E", "E")
 
 
 def iban_hatasi(iban: str) -> str | None:

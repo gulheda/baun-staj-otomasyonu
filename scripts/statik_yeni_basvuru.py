@@ -32,7 +32,7 @@ def _doldur(sayfa: Page, baslangic: date, bitis: date) -> None:
 def senaryo(kok: str, goruntu: Path | None) -> list[str]:
     sorunlar: list[str] = []
     bugun = date.today()
-    # 20 iş gününü bayramlarla da aşan, 20 günden ileri bir pazartesi başlangıç.
+    # 20 iş gününü bayramlarla da aşan, 10 günden ileri bir pazartesi başlangıç.
     bas = bugun + timedelta(days=35 + (-(bugun + timedelta(days=35)).weekday()) % 7)
     with sync_playwright() as p:
         tarayici = p.chromium.launch(channel="chrome")
@@ -74,11 +74,11 @@ def senaryo(kok: str, goruntu: Path | None) -> list[str]:
             _doldur(sayfa, bas, bas + timedelta(days=9))
             gonder.click()
             expect(sayfa.locator("#hata-bitis")).to_contain_text("en az 20 iş günü")
-            # 4) Başlangıç bugünden 20 günden yakın (son başvuru günü geçmiş).
+            # 4) Başlangıç bugünden 10 günden yakın (son başvuru günü geçmiş).
             yakin = bugun + timedelta(days=5)
             _doldur(sayfa, yakin, yakin + timedelta(days=60))
             gonder.click()
-            expect(sayfa.locator("#hata-baslangic")).to_contain_text("en az 20 gün")
+            expect(sayfa.locator("#hata-baslangic")).to_contain_text("en az 10 gün")
             if sonuc.is_visible():
                 sorunlar.append(f"{genislik}: hatalı form gönderildi")
             # 5) Geçerli giriş: sonuç görünür, form gizlenir.
