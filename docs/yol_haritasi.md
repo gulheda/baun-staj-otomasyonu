@@ -64,4 +64,5 @@ Plan: `docs/web_plani.md`. Aşama 2 web'den sonraya ertelendi (K-17).
 | W-33 | EK-2 web formu, IBAN/VKN denetimi | claude-opus | W-32 | ✅ |
 | W-34 | Staj defteri otomatik ön kontrolü | claude-sonnet | W-32 | ✅ |
 | W-35 | Sicil fişi tek adım (K-36) | claude-sonnet | W-34 | ✅ |
+| W-36 | Soru botu: komisyon denetimi, puan, sık sorulanlar (K-37) | claude-opus | W-35 | 🔄 |
 | W-08 | Microsoft girişi ve Graph ile Aktar — **ertelendi (K-26)** | — | K-18 | ⏸ |
