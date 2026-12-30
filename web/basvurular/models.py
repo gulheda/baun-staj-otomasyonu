@@ -1150,3 +1150,28 @@ def basvuru_gecmisine_eposta_kaydet(
 ) -> None:
     if history_user is not None:
         history_instance.islem_yapan_eposta = history_user.email
+
+
+def nulsuz(deger: object) -> object:
+    """PostgreSQL metin ve JSON alanları NUL (0x00) taşıyamaz; dış metinden ayıklanır."""
+    if isinstance(deger, str):
+        return deger.replace("\x00", "")
+    if isinstance(deger, dict):
+        return {nulsuz(k): nulsuz(v) for k, v in deger.items()}
+    if isinstance(deger, list):
+        return [nulsuz(v) for v in deger]
+    return deger
+
+
+@receiver(models.signals.pre_save)
+def metinlerden_nul_ayikla(
+    sender: type[models.Model], instance: models.Model, **kwargs: object
+) -> None:
+    # Formlar NUL'u zaten reddeder; ORM, PDF ve model yanıtı yolları da veritabanına NUL'suz yazar.
+    if sender._meta.app_label != "basvurular":
+        return
+    for alan in sender._meta.concrete_fields:
+        if isinstance(alan, (models.CharField, models.TextField, models.JSONField)):
+            deger = getattr(instance, alan.attname)
+            if (temiz := nulsuz(deger)) != deger:
+                setattr(instance, alan.attname, temiz)
