@@ -87,6 +87,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-35 (29.12.2026) EK-2 zorunluluğu.** Kullanıcı kararı (eski K-A22): öğrenci ücret alacaksa EK-2 zorunludur. Kamu kurumları şablonun notu gereği kapsam dışıdır; "devlet katkısı" sorusu sorulmaz. EK-2 gerekiyorsa EK-2 formu doldurulmadan ve imzalı nüsha yüklenmeden hoca başvuruyu onaylayamaz.
 
+**K-36 (30.12.2026) Sicil fişi ve zorunluluk belgesi.** Kullanıcı kararı: sicil fişi sisteme yüklenmez ve notları girilmez; komisyon elden teslim alır ve sistemde tek düğmeyle teslim alındığını kaydeder, bu staj tamamlanmasıdır. Zorunluluk belgesi sisteme eklenmez (öğrenci fakülte sitesinden indirir).
+
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
 
 **K-22 (22.12.2026) EK-1 web formuyla doldurulur.** Kullanıcı kararı: öğrenci EK-1'i kâğıttan taratıp yüklemez; web formunda doldurur. Sistem bilgileri EK-1 şablonuna (KDYS.FR.0296) yerleştirip PDF üretir. Öğrenci PDF'i yazdırır, firmaya imzalatıp kaşeletir, imzalı nüshayı taratıp yükler.
