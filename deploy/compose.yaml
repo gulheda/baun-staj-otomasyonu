@@ -2,17 +2,18 @@
 #   docker compose -f deploy/compose.yaml up -d --build
 name: staj
 
+# Ortak imaj adı yok: web ve işçi aynı Dockerfile'ı ayrı etiketle derler (ikincisi önbellekten
+# saniyeler sürer); paylaşılan adın "image already exists" ve çekme hatası riski olmaz.
 x-uygulama: &uygulama
   build:
     context: ..
     dockerfile: deploy/Dockerfile
-  image: staj-otomasyonu:latest
   env_file: .env
   environment:
     DATABASE_URL: postgres://${POSTGRES_USER:-staj}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde zorunlu}@db:5432/${POSTGRES_DB:-staj}
   volumes:
     - medya:/app/web/medya
-    - uygulama-verisi:/app/veri
+    - bot-dizini:/app/dizin
   restart: unless-stopped
 
 services:
@@ -53,7 +54,7 @@ services:
   isci:
     <<: *uygulama
     # Göçleri web uygular; işçi web sağlıklı olunca başlar.
-    command: ["python", "web/manage.py", "denetim_iscisi"]
+    command: ["sh", "-c", "umask 027 && exec python web/manage.py denetim_iscisi"]
     depends_on:
       web:
         condition: service_healthy
@@ -61,4 +62,4 @@ services:
 volumes:
   veritabani:
   medya:
-  uygulama-verisi:
+  bot-dizini:

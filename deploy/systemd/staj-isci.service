@@ -13,9 +13,12 @@ EnvironmentFile=/etc/staj/staj.env
 ExecStart=/opt/staj/.venv/bin/python web/manage.py denetim_iscisi
 Restart=always
 RestartSec=10
+# Yüklenen belgeler yalnız hizmet kullanıcısı ve grubuna açık (KVKK).
+UMask=0027
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
+# Python /opt/staj/.python altında olmalı (UV_PYTHON_INSTALL_DIR); /home erişilemez.
 ProtectHome=true
 
 [Install]

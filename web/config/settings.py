@@ -50,20 +50,37 @@ def _kimlik_anahtari() -> str:
 
 
 TC_KIMLIK_KEY = _kimlik_anahtari()
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
-CSRF_TRUSTED_ORIGINS = [a for a in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if a]
+
+
+def _liste(ad: str, varsayilan: str = "") -> list[str]:
+    return [oge.strip() for oge in os.environ.get(ad, varsayilan).split(",") if oge.strip()]
+
+
+ALLOWED_HOSTS = _liste("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
+CSRF_TRUSTED_ORIGINS = _liste("CSRF_TRUSTED_ORIGINS")
 
 if not DEBUG:
-    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    # Tek anahtar: HTTPS kapalıysa Secure çerez tarayıcıda saklanmaz, her giriş CSRF 403 olur.
+    _HTTPS = os.environ.get("SECURE_SSL_REDIRECT", "1").lower() in {"1", "true", "yes", "on"}
+    SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = _HTTPS
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000")) if _HTTPS else 0
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _HTTPS
     # Ters vekil (nginx) bu başlığı kendisi yazmalı; istemciden geleni silmelidir.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "1").lower() in {
-        "1", "true", "yes", "on"
-    }
     # Konteyner ve vekil sağlık denetimi düz HTTP ile içeriden gelir.
     SECURE_REDIRECT_EXEMPT = [r"^saglik/$"]
+    # Django DEBUG kapalıyken hataları yalnız ADMINS'e yollar; izleme gunicorn günlüğüne düşsün.
+    # Biçim yalnız seviye/kaydedici/ileti: istek gövdesi ve kullanıcı bilgisi yazılmaz.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "formatters": {"kisa": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+        "handlers": {
+            "stderr": {"class": "logging.StreamHandler", "formatter": "kisa", "level": "WARNING"}
+        },
+        # django.request 500'leri exc_info ile kaydeder; köke yayılıp izlemeyle yazılır.
+        "root": {"handlers": ["stderr"], "level": "WARNING"},
+    }
 # W021: HSTS ön yükleme listesine girmek geri alınması aylar süren kurum düzeyi bir karardır.
 SILENCED_SYSTEM_CHECKS = ["security.W021"]
 
@@ -116,9 +133,18 @@ def veritabani_ayari(adres: str) -> dict[str, object]:
     """DATABASE_URL'i Django ayarına çevirir; yalnız postgres:// ve sqlite:// desteklenir."""
     if not adres:
         return {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}
-    parca = urlsplit(adres)
+    # Ayrıştırma hataları adresi (ve içindeki parolayı) iletiye ya da izlemeye taşımaz.
+    try:
+        parca = urlsplit(adres)
+        port = parca.port
+    except ValueError:
+        raise ImproperlyConfigured(
+            "DATABASE_URL ayrıştırılamadı; parolada özel karakter varsa URL kodlayın."
+        ) from None
     if parca.scheme == "sqlite":
         # sqlite:///goreli.sqlite3 ve sqlite:////mutlak/yol.sqlite3
+        if not parca.path[1:]:
+            raise ImproperlyConfigured("DATABASE_URL: sqlite:///dosya biçiminde olmalı.")
         return {"ENGINE": "django.db.backends.sqlite3", "NAME": unquote(parca.path[1:])}
     if parca.scheme not in {"postgres", "postgresql"}:
         raise ImproperlyConfigured("DATABASE_URL yalnız postgres:// ya da sqlite:// olabilir.")
@@ -128,7 +154,7 @@ def veritabani_ayari(adres: str) -> dict[str, object]:
         "USER": unquote(parca.username or ""),
         "PASSWORD": unquote(parca.password or ""),
         "HOST": parca.hostname or "",
-        "PORT": str(parca.port or ""),
+        "PORT": str(port or ""),
         "OPTIONS": dict(parse_qsl(parca.query)),
         "CONN_MAX_AGE": int(os.environ.get("CONN_MAX_AGE", "60")),
         "CONN_HEALTH_CHECKS": True,

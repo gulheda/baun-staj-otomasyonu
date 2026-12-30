@@ -1,5 +1,6 @@
 """W-37: üretim ayarları, sağlık adresi, medya erişimi ve iş kuyruğu yarışı."""
 
+import re
 import runpy
 from base64 import urlsafe_b64encode
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +10,8 @@ from threading import Barrier
 from unittest.mock import Mock, patch
 
 import pytest
-from basvurular import denetim
+import yaml
+from basvurular import bot_dizini, denetim
 from basvurular.models import Basvuru, DenetimIsi, Kullanici
 from config import settings as ayarlar
 from config import urls
@@ -18,6 +20,7 @@ from django.db import OperationalError, connection, connections, transaction
 from django.test import Client
 
 _AYAR_DOSYASI = Path(ayarlar.__file__)
+_DEPLOY = Path(ayarlar.BASE_DIR).parent / "deploy"
 _ANAHTAR = urlsafe_b64encode(bytes(32)).decode()
 
 
@@ -41,9 +44,37 @@ def test_uretim_guvenlik_ayarlari() -> None:
     assert sonuc["SESSION_COOKIE_SECURE"] and sonuc["CSRF_COOKIE_SECURE"]
     assert sonuc["SECURE_SSL_REDIRECT"] and sonuc["SECURE_HSTS_SECONDS"] > 0
     assert sonuc["DATABASES"]["default"]["ENGINE"] == "django.db.backends.sqlite3"
-    assert not _ayarlari_yukle(
+    assert sonuc["LOGGING"]["root"]["handlers"] == ["stderr"]
+
+
+def test_https_kapaliyken_cerezler_ve_hsts_de_kapanir() -> None:
+    # Secure çerez düz HTTP'de saklanmaz: tek anahtar hepsini birlikte kapatır.
+    sonuc = _ayarlari_yukle(
         DEBUG="0", SECRET_KEY="x" * 50, TC_KIMLIK_ANAHTARI=_ANAHTAR, SECURE_SSL_REDIRECT="0"
-    )["SECURE_SSL_REDIRECT"]
+    )
+    assert not sonuc["SECURE_SSL_REDIRECT"]
+    assert not sonuc["SESSION_COOKIE_SECURE"] and not sonuc["CSRF_COOKIE_SECURE"]
+    assert sonuc["SECURE_HSTS_SECONDS"] == 0
+
+
+def test_host_listesi_bosluklari_kirpilir() -> None:
+    sonuc = _ayarlari_yukle(
+        DEBUG="1", TC_KIMLIK_ANAHTARI=_ANAHTAR, ALLOWED_HOSTS="a.edu.tr, localhost ,",
+        CSRF_TRUSTED_ORIGINS=" https://a.edu.tr ",
+    )
+    assert sonuc["ALLOWED_HOSTS"] == ["a.edu.tr", "localhost"]
+    assert sonuc["CSRF_TRUSTED_ORIGINS"] == ["https://a.edu.tr"]
+
+
+def test_uretim_bot_dizini_yolu_kvkk_denetiminden_gecer(settings) -> None:
+    # Konteynerde proje kökü /app; 'veri' içeren yol bot_dizini tarafından reddedilir.
+    yol = re.search(r"^ENV BOT_DIZIN_YOLU=(\S+)$", (_DEPLOY / "Dockerfile").read_text(), re.M)[1]
+    hacimler = yaml.safe_load((_DEPLOY / "compose.yaml").read_text())["x-uygulama"]["volumes"]
+    assert any(yol.startswith(h.split(":")[1] + "/") for h in hacimler)
+    settings.BASE_DIR = Path("/app/web")
+    assert bot_dizini._guvenli_yol(Path(yol)) == Path(yol)
+    with pytest.raises(ValueError):
+        bot_dizini._guvenli_yol(Path("/app/veri/bot_dizini.sqlite3"))
 
 
 def test_gelistirmede_ayarlar_bugunku_gibi() -> None:
@@ -68,6 +99,12 @@ def test_database_url_ayristirma() -> None:
     assert ayarlar.veritabani_ayari("sqlite:///db.sqlite3")["NAME"] == "db.sqlite3"
     with pytest.raises(ImproperlyConfigured):
         ayarlar.veritabani_ayari("mysql://db/staj")
+    with pytest.raises(ImproperlyConfigured):
+        ayarlar.veritabani_ayari("sqlite://db.sqlite3")
+    # Kodlanmamış özel karakterli parola: ileti parolayı içermez.
+    with pytest.raises(ImproperlyConfigured) as hata:
+        ayarlar.veritabani_ayari("postgres://staj:gizli#parola@db:5432/staj")
+    assert "gizli" not in str(hata.value) and hata.value.__cause__ is None
 
 
 @pytest.mark.django_db

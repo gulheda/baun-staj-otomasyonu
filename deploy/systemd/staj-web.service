@@ -15,9 +15,12 @@ ExecStartPre=/opt/staj/.venv/bin/python web/manage.py collectstatic --noinput
 ExecStart=/opt/staj/.venv/bin/gunicorn --chdir web --bind 127.0.0.1:8000 --workers 3 --timeout 120 --access-logfile - config.wsgi
 Restart=on-failure
 RestartSec=5
+# Yüklenen belgeler yalnız hizmet kullanıcısı ve grubuna açık (KVKK).
+UMask=0027
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
+# Python /opt/staj/.python altında olmalı (UV_PYTHON_INSTALL_DIR); /home erişilemez.
 ProtectHome=true
 
 [Install]
