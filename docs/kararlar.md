@@ -58,7 +58,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-29 (26.12.2026) Staj türleri.** BAÜN Bilgisayar Mühendisliği'nde staj türleri: **Yaz stajı 1**, **Yaz stajı 2** ve **Dönem stajı**. Düzeltme (aynı gün): kullanıcı bölüm belgelerinin doğru olduğunu teyit etti — dönem içi stajın ayrı formu **EK-1A** ve ayrı kuralları vardır (haftada en az 3 gün, ders ve sınav günleri sayılmaz, başvuru her ayın 10'una kadar; bkz. `docs/kurallar/diger_belgeler_analizi.md`). EK-1A desteği gelene kadar öğrenci Dönem stajı seçemez. Dönem penceresi: güz başlangıcı – bahar finalleri sonu (bkz. K-A16).
 
-**K-30 (26.12.2026) Dönem stajında başvuru süresi.** Kullanıcı öneriyi kabul etti (eski K-A18): dönem içi staj başvurusu, stajın başlayacağı aydan bir önceki ayın 10'una kadar (10 dahil) yapılır. Formdaki "başlangıçtan 20 gün önce teslim" kuralı dönem stajında da geçerlidir; ikisi birlikte denetlenir.
+**K-30 (26.12.2026) Dönem stajında başvuru süresi.** *(20 gün K-38 ile 10 gün oldu.)* Kullanıcı öneriyi kabul etti (eski K-A18): dönem içi staj başvurusu, stajın başlayacağı aydan bir önceki ayın 10'una kadar (10 dahil) yapılır. Formdaki "başlangıçtan 20 gün önce teslim" kuralı dönem stajında da geçerlidir; ikisi birlikte denetlenir.
 
 **K-31 (26.12.2026) Dönem stajında ders/sınav günleri.** Kullanıcı öneriyi kabul etti (eski K-A19): öğrenci "işaretlediğim günlerde dersim/sınavım yok" beyanını işaretler; hocanın kontrol listesinde elle kontrol maddesi bulunur. Otomatik karar yok.
 
