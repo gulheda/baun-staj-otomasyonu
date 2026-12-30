@@ -1,5 +1,6 @@
 """Tanıtım için sentetik başvurular: öğrenci adımları gerçek görünümlerden geçer."""
 
+import sqlite3
 from datetime import date, timedelta
 from io import BytesIO
 from random import Random
@@ -21,6 +22,7 @@ from staj_denetim.takvim import donem_staj_penceresi, is_gunleri
 
 from . import views
 from .belgeler import pdf_donustur
+from .bot import sss_guncelle
 from .denetim import isi_yurut
 from .komisyon import _madde_kararlarini_kaydet
 from .models import (
@@ -146,6 +148,10 @@ def _bot_sorulari(komisyon: Kullanici) -> None:
             komisyon_yaniti=duzeltme, sss=durum in (S.ONAYLANDI, S.DUZENLENDI),
             inceleyen=None if durum == S.BEKLIYOR else komisyon,
         )
+    try:
+        sss_guncelle()  # canlı tanıtımda bot da bu yanıtları versin
+    except (OSError, ValueError, sqlite3.Error):
+        pass  # dizin yoksa SSS sayfası yine dolu; bot_dizinle sonra kurar
 
 
 def _gonder(gorunum, ogrenci: Kullanici, basvuru: Basvuru, veri: dict[str, object]) -> None:

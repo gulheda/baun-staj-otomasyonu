@@ -10,6 +10,12 @@ def hizli_sifre_karma(settings) -> None:
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
+@pytest.fixture(autouse=True)
+def gecici_bot_dizini(settings, tmp_path) -> None:
+    # Tanıtım verisi ve komisyon işlemleri SSS dizinini yazar: geliştirme dosyasına değil.
+    settings.BOT_DIZIN_YOLU = tmp_path / "bot.sqlite3"
+
+
 @pytest.fixture
 def ogrenci(db) -> Kullanici:
     return Kullanici.objects.create_user("ogrenci@ornek.test")

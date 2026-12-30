@@ -559,6 +559,7 @@ def gecici_ortamda_aktar(cikti: Path) -> dict[str, object]:
         with TemporaryDirectory() as medya, override_settings(
             MEDIA_ROOT=medya,
             DEMO_GIRIS=True,
+            BOT_DIZIN_YOLU=Path(medya) / "bot.sqlite3",  # geliştirme dizinine dokunulmaz
             STORAGES={
                 **settings.STORAGES,
                 "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},

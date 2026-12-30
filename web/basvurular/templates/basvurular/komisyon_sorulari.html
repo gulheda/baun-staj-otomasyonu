@@ -1,34 +1,37 @@
 {% extends "basvurular/base.html" %}
 {% block baslik %}Sorular{% endblock %}
+{% block icerik_sinifi %}icerik icerik-genis{% endblock %}
 {% block icerik %}
-  <div class="dar">
-    <h1>Sorular</h1>
-    <dl class="ozet-ogrenci panel">
-      {% for etiket, deger in ozet %}
-        <div class="ozet-oge"><dt>{{ etiket }}</dt><dd class="sayi">{{ deger }}</dd></div>
-      {% endfor %}
-    </dl>
-    {% for kayit, form in satirlar %}
+  <h1>Sorular</h1>
+  <dl class="ozet-ogrenci soru-ozet">
+    {% for etiket, deger in ozet %}
+      <div class="ozet-oge"><dt>{{ etiket }}</dt><dd class="sayi">{{ deger }}</dd></div>
+    {% endfor %}
+  </dl>
+  <section class="bolum">
+    <h2>Bekleyenler ({{ bekleyenler|length }})</h2>
+    {% for kayit, form in bekleyenler %}
       <article class="panel" id="soru-{{ kayit.pk }}">
-        <p class="durum" data-durum="{{ kayit.durum }}">{{ kayit.get_durum_display }}{% if kayit.puan %} · {{ kayit.puan }}/5{% endif %}</p>
-        <h2>{{ kayit.soru }}</h2>
-        <p class="ipucu">{{ kayit.soran.get_full_name|default:kayit.soran.email }} · {{ kayit.olusturma|date:"d.m.Y H:i" }}</p>
+        <h3>{{ kayit.soru }}</h3>
+        <p class="ipucu">{{ kayit.soran.get_full_name|default:kayit.soran.email }} · {{ kayit.olusturma|date:"d.m.Y H:i" }}{% if kayit.ozet_kullanildi %} · başvuru özeti kullanıldı{% endif %}</p>
         {{ kayit.yanit|linebreaks }}
         {% if kayit.kaynaklar %}<p class="ipucu">{{ kayit.kaynaklar|join:" · " }}</p>{% endif %}
-        <form method="post" action="{% url 'soru_islem' kayit.pk %}" class="form">
-          {% csrf_token %}
-          {% include "basvurular/_alan.html" with alan=form.yanit %}
-          {% include "basvurular/_alan.html" with alan=form.puan %}
-          {% include "basvurular/_alan.html" with alan=form.sss %}
-          <div class="eylemler">
-            {% for deger, etiket in form.ISLEMLER.items %}
-              <button type="submit" class="dugme{% if deger == 'onayla' %} dugme-birincil{% endif %}" name="{{ form.islem.html_name }}" value="{{ deger }}">{{ etiket }}</button>
-            {% endfor %}
-          </div>
-        </form>
+        {% include "basvurular/_soru_islem.html" %}
       </article>
     {% empty %}
-      <p class="ikincil">Henüz soru yok.</p>
+      <p class="ikincil">Bekleyen soru yok.</p>
     {% endfor %}
-  </div>
+  </section>
+  {% if incelenenler %}
+    <details class="panel om-detay bolum">
+      <summary><h2>İncelenenler ({{ incelenenler|length }})</h2></summary>
+      {% for kayit, form in incelenenler %}
+        <div class="soru-satir" id="soru-{{ kayit.pk }}">
+          <p><span class="durum" data-durum="{{ kayit.durum }}">{{ kayit.get_durum_display }}</span>{% if kayit.puan %} · {{ kayit.puan }}/5{% endif %}{% if kayit.sss_te %} · SSS{% endif %} · <b>{{ kayit.sss_gorunen_soru }}</b></p>
+          <p class="ikincil">{{ kayit.gorunen_yanit }}</p>
+          {% include "basvurular/_soru_islem.html" %}
+        </div>
+      {% endfor %}
+    </details>
+  {% endif %}
 {% endblock %}

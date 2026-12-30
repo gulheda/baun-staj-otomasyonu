@@ -585,18 +585,32 @@ class BotSorusu(models.Model):
         DUZENLENDI = "DUZENLENDI", "Düzenlendi"
         SILINDI = "SILINDI", "Silindi"
 
+    SSS_DURUMLARI = (Durum.ONAYLANDI, Durum.DUZENLENDI)
+    KALDIRILDI = "Komisyon bu yanıtı kaldırdı, komisyona sorun."
+    BILGI_YOK = "Bu konuda belgelerde bilgi bulamadım; staj komisyonuna sorun."
+    MODEL_YOK = "Yapay zekâ şu an kullanılamıyor, ilgili bölümler:"
+    # Model yanıtı değil: onaylanamaz, SSS'ye ancak komisyon yanıt yazınca girer.
+    YER_TUTUCULAR = (BILGI_YOK, MODEL_YOK)
+    YANIT_SINIRI = 4000
+
     soran = models.ForeignKey(Kullanici, on_delete=models.PROTECT, related_name="bot_sorulari")
     soru = models.TextField("soru (maskeli)")
     yanit = models.TextField("yapay zekâ yanıtı")
     kaynaklar = models.JSONField("kaynaklar", default=list, blank=True)
     # Sık sorulanlardan gelen yanıt komisyonundur: model çağrılmaz, denetim beklemez.
     yapay_zeka = models.BooleanField("yapay zekâ yanıtı", default=True)
+    kaynak_sss = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    ozet_kullanildi = models.BooleanField("başvuru özeti kullanıldı", default=False)
     komisyon_yaniti = models.TextField("komisyon yanıtı", blank=True)
     durum = models.CharField(max_length=10, choices=Durum.choices, default=Durum.BEKLIYOR)
     puan = models.PositiveSmallIntegerField(
         "puan", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)]
     )
     sss = models.BooleanField("sık sorulanlarda", default=False)
+    sss_soru = models.TextField("SSS'de soru", blank=True)
+    sss_yanit = models.TextField("SSS'de yanıt", blank=True)
     inceleyen = models.ForeignKey(
         Kullanici, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -612,14 +626,38 @@ class BotSorusu(models.Model):
         return f"Soru {self.pk}"
 
     @property
-    def gorunen_yanit(self) -> str:
-        if self.durum == self.Durum.SILINDI:
-            return "Komisyon bu yanıtı kaldırdı, komisyona sorun."
+    def yer_tutucu(self) -> bool:
+        return self.yapay_zeka and self.yanit in self.YER_TUTUCULAR
+
+    @property
+    def sss_te(self) -> bool:
+        return self.sss and self.durum in self.SSS_DURUMLARI
+
+    @property
+    def son_yanit(self) -> str:
         return self.komisyon_yaniti or self.yanit
 
     @property
-    def etiket(self) -> str:
+    def sss_gorunen_soru(self) -> str:
+        return self.sss_soru or self.soru
+
+    @property
+    def sss_gorunen_yanit(self) -> str:
+        return self.sss_yanit or self.son_yanit
+
+    @property
+    def gorunen_yanit(self) -> str:
         if self.durum == self.Durum.SILINDI:
+            return self.KALDIRILDI
+        if self.kaynak_sss_id:
+            # Kopya değil: kaynak düzeltilirse güncel metin, SSS'den çıkarsa kaldırıldı.
+            kaynak = self.kaynak_sss
+            return kaynak.sss_gorunen_yanit if kaynak.sss_te else self.KALDIRILDI
+        return self.son_yanit
+
+    @property
+    def etiket(self) -> str:
+        if self.gorunen_yanit == self.KALDIRILDI:
             return "Kaldırıldı"
         if self.komisyon_yaniti or not self.yapay_zeka:
             return "Komisyon yanıtı"

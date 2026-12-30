@@ -900,3 +900,15 @@ h1 .vt-ad { view-transition-name: ogrenci; }
   @view-transition { navigation: none; }
   *, *::before, *::after { animation: none !important; transition-duration: 0s !important; transition-delay: 0s !important; }
 }
+
+/* W-36 komisyon soruları */
+.soru-ozet { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 8px; }
+.soru-islem .eylemler { margin-top: 4px; }
+.soru-islem .puan { display: inline-flex; gap: 4px; margin-left: auto; }
+.soru-islem .puan .dugme { width: 32px; padding: 0; }
+.soru-duzenle { margin-top: 8px; display: flex; flex-direction: column; gap: 12px; }
+.soru-duzenle > summary { width: max-content; cursor: pointer; list-style: none; }
+.soru-duzenle > summary::-webkit-details-marker { display: none; }
+.soru-satir { display: flex; flex-direction: column; gap: 4px; padding: 16px 0; border-top: 1px solid var(--line); }
+.soru-satir p { margin: 0; }
+@media (max-width: 640px) { .soru-ozet { grid-template-columns: repeat(2, minmax(0, 1fr)); } .soru-islem .puan { margin-left: 0; } }
