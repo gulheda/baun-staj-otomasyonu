@@ -1,0 +1,64 @@
+# Kullanım (depo kökünde): cp deploy/.env.ornek deploy/.env && düzenle
+#   docker compose -f deploy/compose.yaml up -d --build
+name: staj
+
+x-uygulama: &uygulama
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  image: staj-otomasyonu:latest
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER:-staj}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde zorunlu}@db:5432/${POSTGRES_DB:-staj}
+  volumes:
+    - medya:/app/web/medya
+    - uygulama-verisi:/app/veri
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-staj}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde zorunlu}
+      POSTGRES_DB: ${POSTGRES_DB:-staj}
+    volumes:
+      - veritabani:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    <<: *uygulama
+    depends_on:
+      db:
+        condition: service_healthy
+    # Yalnız yerel makineye açılır; dışarıya HTTPS'i önündeki nginx verir.
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/saglik/', headers={'Host': 'localhost'}), timeout=5)"
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+  isci:
+    <<: *uygulama
+    # Göçleri web uygular; işçi web sağlıklı olunca başlar.
+    command: ["python", "web/manage.py", "denetim_iscisi"]
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  veritabani:
+  medya:
+  uygulama-verisi:

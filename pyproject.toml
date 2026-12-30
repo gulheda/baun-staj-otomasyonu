@@ -24,6 +24,11 @@ dev = [
     "reportlab",
     "pytest-django>=4.14.0",
 ]
+uretim = [
+    "gunicorn>=27.0.1",
+    "psycopg[binary]>=3.3.11",
+    "whitenoise>=6.12.0",
+]
 
 [project.scripts]
 staj-denetim = "staj_denetim.cli:main"
