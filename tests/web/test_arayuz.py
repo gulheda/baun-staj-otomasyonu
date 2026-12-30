@@ -85,7 +85,7 @@ def test_eski_kahve_krem_palet_kalmadi() -> None:
         (
             Kullanici.Rol.KOMISYON,
             "ana_masa",
-            ["ana_masa", "komisyon", "buro_secim", "aktar_secim",
+            ["ana_masa", "komisyon", "buro_secim", "komisyon_sorulari", "aktar_secim",
              "admin:basvurular_bildirim_tercihi"],
         ),
         (Kullanici.Rol.YONETICI, "komisyon", ["komisyon"]),

@@ -1,0 +1,34 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Sorular{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>Sorular</h1>
+    <dl class="ozet-ogrenci panel">
+      {% for etiket, deger in ozet %}
+        <div class="ozet-oge"><dt>{{ etiket }}</dt><dd class="sayi">{{ deger }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% for kayit, form in satirlar %}
+      <article class="panel" id="soru-{{ kayit.pk }}">
+        <p class="durum" data-durum="{{ kayit.durum }}">{{ kayit.get_durum_display }}{% if kayit.puan %} · {{ kayit.puan }}/5{% endif %}</p>
+        <h2>{{ kayit.soru }}</h2>
+        <p class="ipucu">{{ kayit.soran.get_full_name|default:kayit.soran.email }} · {{ kayit.olusturma|date:"d.m.Y H:i" }}</p>
+        {{ kayit.yanit|linebreaks }}
+        {% if kayit.kaynaklar %}<p class="ipucu">{{ kayit.kaynaklar|join:" · " }}</p>{% endif %}
+        <form method="post" action="{% url 'soru_islem' kayit.pk %}" class="form">
+          {% csrf_token %}
+          {% include "basvurular/_alan.html" with alan=form.yanit %}
+          {% include "basvurular/_alan.html" with alan=form.puan %}
+          {% include "basvurular/_alan.html" with alan=form.sss %}
+          <div class="eylemler">
+            {% for deger, etiket in form.ISLEMLER.items %}
+              <button type="submit" class="dugme{% if deger == 'onayla' %} dugme-birincil{% endif %}" name="{{ form.islem.html_name }}" value="{{ deger }}">{{ etiket }}</button>
+            {% endfor %}
+          </div>
+        </form>
+      </article>
+    {% empty %}
+      <p class="ikincil">Henüz soru yok.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

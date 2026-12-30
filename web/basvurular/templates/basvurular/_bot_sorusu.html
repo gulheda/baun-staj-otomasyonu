@@ -1,0 +1,5 @@
+<article class="panel" id="soru-{{ kayit.pk }}">
+  <h2>{{ kayit.soru }}</h2>
+  {{ kayit.gorunen_yanit|linebreaks }}
+  <p class="ipucu">{{ kayit.etiket }}{% if not sss %} · {{ kayit.olusturma|date:"d.m.Y H:i" }}{% endif %}</p>
+</article>

@@ -43,7 +43,8 @@ from ...models import Basvuru, Kullanici
 SAYFALAR = {
     "anasayfa", "ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_basvuru_ayrinti",
     "defter_incele", "basvurularim", "basvuru_ayrinti", "ek1_formu", "ek2_formu",
-    "aydinlatma_metni", "soru_sor", "basvuru_duzenle",
+    "aydinlatma_metni", "soru_sor", "basvuru_duzenle", "komisyon_sorulari", "sorularim",
+    "soru_ayrinti", "sss",
 }
 DOSYALAR = {"belge_indir", "defter_sayfa", "buro_paket_indir", "aktar_paket_indir"}
 # Masada farklı aşamalar görünsün; dönem stajı (EK-1A) olan öne alınır.
@@ -393,7 +394,7 @@ def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
     ayni_kisi = sonraki.split("/")[0]
     for (kisi, url), cikti in gezgin.sayfalar.items():
         ad = resolve(urlsplit(url).path).url_name
-        if kisi == ayni_kisi and cikti and ad in {"aydinlatma_metni", "soru_sor"}:
+        if kisi == ayni_kisi and cikti and ad in {"aydinlatma_metni", "soru_sor", "sss"}:
             sayfalar.setdefault(ad, cikti)
 
     def hedef(adres: str) -> str | None:
@@ -477,7 +478,10 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
     )
     gezgin = _Gezgin(cikti)
     komisyon = Kullanici.objects.get(email="komisyon@ornek.test")
-    tohumlar = [reverse(ad) for ad in ("ana_masa", "komisyon", "buro_secim", "aktar_secim")]
+    tohumlar = [
+        reverse(ad)
+        for ad in ("ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_sorulari")
+    ]
     tohumlar += [
         reverse("komisyon_basvuru_ayrinti", args=[pk])
         for pk in Basvuru.objects.order_by("pk").values_list("pk", flat=True)

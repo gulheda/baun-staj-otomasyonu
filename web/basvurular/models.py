@@ -13,7 +13,7 @@ from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, router, transaction
 from django.dispatch import receiver
 from django.utils import timezone
@@ -576,6 +576,58 @@ class StajBaslatmaKontrolu(models.Model):
     son_calisma = models.DateTimeField(null=True)
 
 
+class BotSorusu(models.Model):
+    """K-37: soru botunun yanıtı; komisyon sonradan onaylar, düzenler ya da siler."""
+
+    class Durum(models.TextChoices):
+        BEKLIYOR = "BEKLIYOR", "Bekliyor"
+        ONAYLANDI = "ONAYLANDI", "Onaylandı"
+        DUZENLENDI = "DUZENLENDI", "Düzenlendi"
+        SILINDI = "SILINDI", "Silindi"
+
+    soran = models.ForeignKey(Kullanici, on_delete=models.PROTECT, related_name="bot_sorulari")
+    soru = models.TextField("soru (maskeli)")
+    yanit = models.TextField("yapay zekâ yanıtı")
+    kaynaklar = models.JSONField("kaynaklar", default=list, blank=True)
+    # Sık sorulanlardan gelen yanıt komisyonundur: model çağrılmaz, denetim beklemez.
+    yapay_zeka = models.BooleanField("yapay zekâ yanıtı", default=True)
+    komisyon_yaniti = models.TextField("komisyon yanıtı", blank=True)
+    durum = models.CharField(max_length=10, choices=Durum.choices, default=Durum.BEKLIYOR)
+    puan = models.PositiveSmallIntegerField(
+        "puan", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    sss = models.BooleanField("sık sorulanlarda", default=False)
+    inceleyen = models.ForeignKey(
+        Kullanici, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    olusturma = models.DateTimeField(auto_now_add=True)
+    guncelleme = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-pk",)
+        verbose_name = "bot sorusu"
+        verbose_name_plural = "bot soruları"
+
+    def __str__(self) -> str:
+        return f"Soru {self.pk}"
+
+    @property
+    def gorunen_yanit(self) -> str:
+        if self.durum == self.Durum.SILINDI:
+            return "Komisyon bu yanıtı kaldırdı, komisyona sorun."
+        return self.komisyon_yaniti or self.yanit
+
+    @property
+    def etiket(self) -> str:
+        if self.durum == self.Durum.SILINDI:
+            return "Kaldırıldı"
+        if self.komisyon_yaniti or not self.yapay_zeka:
+            return "Komisyon yanıtı"
+        if self.durum == self.Durum.ONAYLANDI:
+            return "Yapay zekâ yanıtı · komisyon onayladı"
+        return "Yapay zekâ yanıtı · komisyon kontrol edecek"
+
+
 class Bildirim(models.Model):
     class Durum(models.TextChoices):
         BEKLIYOR = "BEKLIYOR", "Bekliyor"
@@ -590,9 +642,16 @@ class Bildirim(models.Model):
     paket = models.OneToOneField(
         GonderimPaketi, on_delete=models.PROTECT, related_name="bildirim", null=True, blank=True
     )
+    soru = models.ForeignKey(
+        BotSorusu, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
     ek_dosya = models.FileField(blank=True)
-    kaynak_durum = models.CharField("kaynak durum", max_length=24, choices=Basvuru.Durum.choices)
-    hedef_durum = models.CharField("hedef durum", max_length=24, choices=Basvuru.Durum.choices)
+    kaynak_durum = models.CharField(
+        "kaynak durum", max_length=24, choices=Basvuru.Durum.choices, blank=True
+    )
+    hedef_durum = models.CharField(
+        "hedef durum", max_length=24, choices=Basvuru.Durum.choices, blank=True
+    )
     alici_eposta = models.EmailField("alıcı e-posta")
     komisyon_bildirimi = models.BooleanField("komisyon bildirimi", default=False)
     konu = models.CharField("konu", max_length=200)
@@ -614,10 +673,17 @@ class Bildirim(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(basvuru__isnull=False, paket__isnull=True, ek_dosya="")
+                    models.Q(
+                        basvuru__isnull=False, paket__isnull=True, soru__isnull=True, ek_dosya=""
+                    )
+                    # W-36: bot yanıtı düzenlenince ya da silinince öğrenciye giden bildirim.
+                    | models.Q(
+                        basvuru__isnull=True, paket__isnull=True, soru__isnull=False, ek_dosya=""
+                    )
                     | (
                         models.Q(
                             basvuru__isnull=True,
+                            soru__isnull=True,
                             paket__isnull=False,
                             komisyon_bildirimi=False,
                             kaynak_durum=Basvuru.Durum.ONAYLANDI,

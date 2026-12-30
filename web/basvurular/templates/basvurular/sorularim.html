@@ -1,0 +1,13 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Sorularım{% endblock %}
+{% block geri %}<a class="geri" href="{% if tek %}{% url 'sorularim' %}{% else %}{% url 'soru_sor' %}{% endif %}">{% if tek %}Sorularım{% else %}Soru sor{% endif %}</a>{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>Sorularım</h1>
+    {% for kayit in sorular %}
+      {% include "basvurular/_bot_sorusu.html" %}
+    {% empty %}
+      <p class="ikincil">Henüz soru sormadınız.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

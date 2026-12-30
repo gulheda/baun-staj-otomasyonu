@@ -27,6 +27,7 @@ from .models import (
     Basvuru,
     Belge,
     Bildirim,
+    BotSorusu,
     DenetimIsi,
     DenetimSonucu,
     HocaKontrolu,
@@ -103,7 +104,48 @@ def tanitim_verisi_olustur(komisyon: Kullanici) -> int:
         with transaction.atomic():
             _basvuru_olustur(sira, eposta, hedef, komisyon)
         yeni += 1
+    if not BotSorusu.objects.exists():
+        _bot_sorulari(komisyon)
     return yeni
+
+
+S = BotSorusu.Durum
+_EK1 = "ek1_denetim_kurallari.md"
+# (öğrenci sırası, soru, yapay zekâ yanıtı, kaynak, durum, puan, komisyon yanıtı)
+# Sıralar statik tanıtımda gezilen öğrencilerdir: her birinde "Sorularım" dolu görünür.
+_BOT_SORULARI = (
+    (2, "Cumartesi çalıştığım günler staj süresine sayılır mı?",
+     "İşletme cumartesi çalışıyorsa ve komisyon onaylarsa sayılır. [1]",
+     "diger_belgeler_analizi.md · İş günü", S.ONAYLANDI, 5, ""),
+    (7, "EK-1'i firmaya ne zaman teslim etmeliyim?",
+     "Staj başlangıcından en az 20 gün önce. [1]",
+     f"{_EK1} · Teslim süresi", S.DUZENLENDI, 3,
+     "İmzalı EK-1'i staj başlangıcından en az 20 gün önce sisteme yükleyin."),
+    (1, "Kaşe imzanın üstüne gelirse sorun olur mu?",
+     "Kaşe ve imza kendi kutularında aranır; üst üste binmesi tek başına hata değildir. [1]",
+     f"{_EK1} · Kaşe", S.BEKLIYOR, None, ""),
+    (11, "Staj defterini kaç sayfa doldurmalıyım?",
+     "Her iş günü için en az bir dolu sayfa olmalı. [1]",
+     "diger_belgeler_analizi.md · Staj defteri", S.BEKLIYOR, None, ""),
+    (12, "Staj yerimi değiştirebilir miyim?",
+     "Evet, istediğiniz zaman değiştirebilirsiniz.",
+     "diger_belgeler_analizi.md · Değişiklik", S.SILINDI, 1, ""),
+    (19, "Staj-I kaç iş günü?",
+     "Staj-I ve Staj-II 20'şer iş günüdür. [1]",
+     "diger_belgeler_analizi.md · İş günü", S.ONAYLANDI, 4, ""),
+)
+
+
+def _bot_sorulari(komisyon: Kullanici) -> None:
+    for sira, soru, yanit, kaynak, durum, puan, duzeltme in _BOT_SORULARI:
+        soran = Kullanici.objects.filter(email=f"tanitim-{sira:02d}@ornek.test").first()
+        if soran is None:
+            continue
+        BotSorusu.objects.create(
+            soran=soran, soru=soru, yanit=yanit, kaynaklar=[kaynak], durum=durum, puan=puan,
+            komisyon_yaniti=duzeltme, sss=durum in (S.ONAYLANDI, S.DUZENLENDI),
+            inceleyen=None if durum == S.BEKLIYOR else komisyon,
+        )
 
 
 def _gonder(gorunum, ogrenci: Kullanici, basvuru: Basvuru, veri: dict[str, object]) -> None:

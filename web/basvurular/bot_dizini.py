@@ -1,6 +1,6 @@
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from os import walk
@@ -179,20 +179,22 @@ def _terim(soz: str) -> str:
     return f'"{soz[: max(4, len(soz) - 3)]}"*'
 
 
+def _terimler(soru: str) -> tuple[list[str], list[str]]:
+    """(belge kodu terimleri, konu terimleri); yalnız harf ve rakam dizileri alıntılanır."""
+    kodlar = dict.fromkeys(f'"{eslesme[0]}"' for eslesme in _BELGE_KODU.finditer(soru))
+    sozler = _SOZCUK.findall(_BELGE_KODU.sub(" ", soru))
+    konu = dict.fromkeys(
+        _terim(soz) for soz in sozler if len(soz) > 1 and soz not in _SORU_SOZCUKLERI
+    )
+    return list(kodlar), list(konu)
+
+
 def parcalari_bul(soru: str) -> list[Parca]:
-    soru = _turkce_kucult(soru)
-    kodlar = dict.fromkeys(eslesme[0] for eslesme in _BELGE_KODU.finditer(soru))
-    sozler = dict.fromkeys(_SOZCUK.findall(_BELGE_KODU.sub(" ", soru)))
-    # Yalnız harf ve rakam dizileri alıntılanır. FTS işleçleri metin olarak aranır.
-    belge = " OR ".join(f'"{kod}"' for kod in kodlar)
+    kodlar, terimler = _terimler(_turkce_kucult(soru))
+    # FTS işleçleri metin olarak aranır.
+    belge = " OR ".join(kodlar)
     with closing(sqlite3.connect(f"{_dizin_yolu().as_uri()}?mode=ro", uri=True)) as baglanti:
-        konu = " OR ".join(
-            dict.fromkeys(
-                _terim(soz)
-                for soz in sozler
-                if len(soz) > 1 and soz not in _SORU_SOZCUKLERI
-            )
-        )
+        konu = " OR ".join(terimler)
         # Form kodu bağlamı sıralar. Tek başına her bölümün soru konusuyla eşleşmesini sağlamaz.
         sorgu = f"{{arama_baslik arama_metin}}: ({konu})" if konu else belge
         if not sorgu:
@@ -225,3 +227,36 @@ def kota_ayir(kullanici_id: int, simdi: float) -> bool:
             (kullanici_id, simdi, kullanici_id),
         )
         return eklenen.rowcount == 1
+
+
+def sss_dizinle(satirlar: Iterable[tuple[int, str]]) -> None:
+    """Sık sorulanlar (komisyonun onayladığı sorular) ayrı FTS5 tablosunda: (kimlik, soru)."""
+    with closing(sqlite3.connect(_dizin_yolu())) as baglanti, baglanti:
+        baglanti.execute("BEGIN IMMEDIATE")
+        baglanti.execute("DROP TABLE IF EXISTS sss")
+        baglanti.execute(
+            "CREATE VIRTUAL TABLE sss USING fts5(kimlik UNINDEXED, soru, "
+            "tokenize='unicode61 remove_diacritics 0')"
+        )
+        baglanti.executemany(
+            "INSERT INTO sss VALUES (?, ?)",
+            ((kimlik, _turkce_kucult(soru)) for kimlik, soru in satirlar),
+        )
+
+
+def sss_bul(soru: str) -> int | None:
+    """Güçlü eşleşme: sorunun tüm konu ve belge kodu terimleri kayıtlı soruda geçer."""
+    kodlar, terimler = _terimler(_turkce_kucult(soru))
+    # shortcut: "güçlü" = tüm terimler (AND); yanlış eşleşme görülürse bm25 eşiği eklenir.
+    if len(terimler) < 2:
+        return None
+    with closing(sqlite3.connect(f"{_dizin_yolu().as_uri()}?mode=ro", uri=True)) as baglanti:
+        if not baglanti.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'sss'"
+        ).fetchone():
+            return None
+        satir = baglanti.execute(
+            "SELECT kimlik FROM sss WHERE sss MATCH ? ORDER BY bm25(sss), rowid LIMIT 1",
+            (" AND ".join(kodlar + terimler),),
+        ).fetchone()
+    return satir[0] if satir else None

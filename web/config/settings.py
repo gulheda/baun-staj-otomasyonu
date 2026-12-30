@@ -79,6 +79,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "basvurular.views.tanitim_modu",
+                "basvurular.bot.bekleyen_soru_sayisi",
             ],
         },
     },
