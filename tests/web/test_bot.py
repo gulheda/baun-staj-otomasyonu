@@ -648,7 +648,7 @@ def test_puan_islemden_bagimsiz(
         "Yapay zekâ yanıtı": 3, "Ortalama puan": "3.0", "Onaylanan": "%50", "Düzenlenen": "%50",
     }
     assert yanit.context["bekleyen_soru"] == 1
-    # Komisyonun yayımladığı 8 SSS (göç 0018) da incelenmiş olarak listede, düzenlenebilir.
+    # Komisyonun yayımladığı 8 SSS (göç 0019) da incelenmiş olarak listede, düzenlenebilir.
     incelenen = [k for k, _ in yanit.context["incelenenler"] if k.soran]
     assert len(yanit.context["bekleyenler"]) == 1 and len(incelenen) == 2
     assert 'aria-pressed="true" aria-label="Puan 2"' in yanit.content.decode()

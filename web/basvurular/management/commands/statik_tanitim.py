@@ -379,7 +379,11 @@ def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
     )
     bugun = timezone.localdate()
     # shortcut: iş günleri dışa aktarım gününden 2 yıl ileriye kadar; sonrası sayılmaz.
-    gunler = [g.isoformat() for g in is_gunleri(bugun, bugun + timedelta(days=730), False)]
+    son = bugun + timedelta(days=730)
+    # K-38: sunucuyla aynı hesap; cumartesi beyanına göre JS iki listeden birini seçer.
+    gunler = {
+        cevap: [g.isoformat() for g in is_gunleri(bugun, son, cevap == "E")] for cevap in "EH"
+    }
     goreli = posixpath.relpath(sonraki, posixpath.dirname(YENI))
     sonuc = render_to_string(
         "basvurular/_tanitim_yeni_sonuc.html",

@@ -325,9 +325,14 @@ def ek1_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
 def ek2_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     yaz = request.method == "POST"
     with transaction.atomic():
-        basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=yaz)
+        basvurular = _ogrenci_basvurulari(request.user)
+        basvuru = get_object_or_404(
+            basvurular.select_for_update() if yaz else basvurular, pk=basvuru_id
+        )
         if basvuru.model_akisi or not basvuru.ek2_gerekli:
             raise Http404
+        if not basvuru.ek2_acik:
+            raise PermissionDenied("EK-2 artık değiştirilemez.")
         kayit = getattr(basvuru, "ek2_formu", None) or Ek2Formu(basvuru=basvuru)
         form = Ek2GirisFormu(request.POST if yaz else None, instance=kayit)
         if yaz and form.is_valid():
@@ -346,6 +351,27 @@ def ek2_formu(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         {"basvuru": basvuru, "form": form, "uretilen": uretilen, "buro": STAJ_BURO_EPOSTA},
         status=400 if form.errors else 200,
     )
+
+
+@login_required
+@require_POST
+def devlet_katkisi(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    """K-38 öncesi ücretli başvuruda tek soruluk yanıt; EK-1 düzenlenemese de verilebilir."""
+    yanit = request.POST.get("devlet_katkisi")
+    if yanit not in ("E", "H"):
+        raise PermissionDenied
+    with transaction.atomic():
+        basvuru = get_object_or_404(
+            _ogrenci_basvurulari(request.user).select_for_update(), pk=basvuru_id
+        )
+        if not basvuru.devlet_katkisi_sorulmadi:
+            raise PermissionDenied
+        ek1 = basvuru.ek1_formu
+        ek1.devlet_katkisi = yanit
+        ek1.save(update_fields=["devlet_katkisi"])
+        basvuru.ek2_gerekli = ek2_gerekli(ek1.kamu_kurumu, ek1.ucret, yanit)
+        basvuru.save(update_fields=["ek2_gerekli", "guncelleme"])
+    return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
 
 
 def _ayrintiyi_goster(

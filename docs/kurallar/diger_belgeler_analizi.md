@@ -90,6 +90,6 @@ Sistem her hatada belgeyi, sayfayı, alanı ve düzeltilecek bilgiyi göstermeli
 3. Yanlış alana yüklenirse "yanlış belge türü" uyarısı verilir ve bu yükleme sigortayı tamamlanmış saymaz.
 
 ## Otomatik ret kuralı yapılmadan önce kesinleştirilecekler
-- **Başvuru süresi.** EK-1 20 gün, el kitabı 15–30 gün diyor; ayrıca başvuru pencereleri var (1 Haziran–15 Temmuz, dönem içi için ayın 10'u). Bunlar ayrı kontroller olmalı.
+- **Başvuru süresi.** K-38 ile kesinleşti: başlangıçtan en az 10 gün önce (formdaki 20 gün notu uygulanmaz). Başvuru pencereleri (yaz için 1 Haziran'dan komisyonun belirlediği son güne, dönem içi için ayın 10'u) ayrı kontroldür ve henüz uygulanmıyor.
 - **Defter son teslim tarihi ve teslim yolu.** Kaynaklar çelişiyor: şablona göre 1 ay içinde sekreterliğe, el kitabına göre 2 ay, 2026 duyurusuna göre 30 Ekim 2026'ya kadar Teams'e. Hangisinin geçerli olduğu dönem kaydında belirlenmeli.
-- **EK-2'nin ilk yüklemede zorunlu olup olmadığı** henüz bilinmiyor. EK-1A ve EK-3 (Excel) alanları da henüz çıkarılmadı.
+- **EK-2** K-38 ile kesinleşti: yalnız işyeri ücretin bir kısmını devletten isteyecekse (kamu kurumu değilse) doldurulur; başvurunun onayını beklemez, staj bitince dekontla mfstaj@balikesir.edu.tr adresine gönderilir. EK-1A ve EK-3 (Excel) alanları henüz çıkarılmadı.

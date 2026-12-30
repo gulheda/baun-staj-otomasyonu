@@ -206,16 +206,6 @@ def _ek1_isi(
     }
 
 
-def _devlet_katkisi_sorulmadi(basvuru: Basvuru) -> bool:
-    """K-38 öncesi ücretli, kamu dışı başvuru: soru yanıtlanana kadar EK-2 gerekli sayılmaz."""
-    ek1 = getattr(basvuru, "ek1_formu", None)
-    return (
-        basvuru.ogrenci_duzenleyebilir
-        and ek1 is not None
-        and (ek1.ucret, ek1.kamu_kurumu, ek1.devlet_katkisi) == ("E", "H", "")
-    )
-
-
 def _ek2_isi(basvuru: Basvuru, belgeler: dict) -> dict:
     """EK2_ENGELLER açıkken (eski K-35): imzalı EK-1'den sonra EK-2 doldurulup imzalı yüklenir."""
     form_adresi = reverse("ek2_formu", args=[basvuru.pk])
@@ -388,7 +378,7 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     if basvuru.ek2_gerekli and masa["hayalet"] not in ("EK-2", "İmzalı EK-2"):
         # Tek satır: EK-2 durumu ve varsa bağlantılar.
         baglantilar = []
-        if basvuru.ogrenci_duzenleyebilir and not basvuru.model_akisi:
+        if basvuru.ek2_acik:
             baglantilar.append(_baglanti("EK-2 formu", reverse("ek2_formu", args=[basvuru.pk])))
         if ek2 := belgeler.get(Belge.Tur.EK2_URETILEN):
             baglantilar.append(_baglanti("EK-2'yi indir", reverse("belge_indir", args=[ek2.pk])))
@@ -397,11 +387,10 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         else:  # K-38: onayı beklemez, staj bitince e-postayla gider.
             etiket = f"EK-2'yi staj bitince dekontla {STAJ_BURO_EPOSTA} adresine gönder."
         masa["ek2"] = {"etiket": etiket, "baglantilar": baglantilar}
-    elif _devlet_katkisi_sorulmadi(basvuru):
-        form_adresi = reverse("ek1_formu", args=[basvuru.pk])
+    elif basvuru.devlet_katkisi_sorulmadi:
         masa["ek2"] = {
             "etiket": "İşyeri ücretin bir kısmını devletten isteyecek mi?",
-            "baglantilar": [_baglanti("EK-1 formunda yanıtla", form_adresi)],
+            "soru": reverse("devlet_katkisi", args=[basvuru.pk]),
         }
 
     if masa["baslik"] == _BEKLE:

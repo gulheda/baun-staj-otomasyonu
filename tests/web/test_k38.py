@@ -19,7 +19,7 @@ from test_ek1_formu import basvuru as basvuru  # noqa: F401  (fikstür)
 from test_ek2_formu import _ek1_kaydet, _komisyona_gonder
 
 pytestmark = pytest.mark.django_db
-_GOC = import_module("basvurular.migrations.0018_komisyon_sss")
+_GOC = import_module("basvurular.migrations.0019_komisyon_sss")
 
 
 def test_cumartesi_beyani_komisyon_onayi_olmadan_sayilir(
@@ -74,6 +74,18 @@ def test_sss_sekiz_onayli_soru_ve_goc_tekrari(client: Client, ogrenci: Kullanici
     client.force_login(ogrenci)
     sayfa = client.get(reverse("sss")).content.decode()
     assert all(soru in sayfa for soru, _ in _GOC.SORULAR)
+
+
+def test_sss_gocu_geri_alininca_yalniz_eklenenler_silinir(ogrenci: Kullanici) -> None:
+    kaynak = BotSorusu.objects.get(soran=None, soru=_GOC.SORULAR[0][0])
+    ogrencinin = BotSorusu.objects.create(
+        soran=ogrenci, soru="Defter?", yanit=kaynak.yanit, kaynak_sss=kaynak,
+        durum=BotSorusu.Durum.ONAYLANDI,
+    )
+    _GOC.sss_kaldir(apps, None)
+    assert not BotSorusu.objects.filter(soran__isnull=True).exists()
+    ogrencinin.refresh_from_db()
+    assert ogrencinin.kaynak_sss is None and ogrencinin.yanit == kaynak.yanit
 
 
 def test_sss_ve_kurallar_bot_dizininde(settings) -> None:

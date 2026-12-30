@@ -1,5 +1,6 @@
 {% extends "basvurular/base.html" %}
 {% block baslik %}Staj bilgileri{% endblock %}
+{% block icerik_sinifi %}icerik icerik-genis{% endblock %}
 {% block icerik %}
   <div class="bilgi">
     <header class="bilgi-bas">
@@ -32,7 +33,7 @@
           <p class="ikincil">Haftada en az 3 gün; o günlerde devamı zorunlu dersin olmamalı.</p>
         </div>
       </div>
-      <p class="ikincil">Pazar ve bayramlar sayılmaz. Bitiş tarihini sistem hesaplar.</p>
+      <p class="ikincil">Pazar ve bayramlar sayılmaz; işyeri cumartesi çalışıyorsa cumartesi sayılır.</p>
     </section>
 
     <section aria-labelledby="b-surec">
@@ -51,12 +52,14 @@
 
     <section aria-labelledby="b-kurallar">
       <h2 id="b-kurallar">Bütün kurallar</h2>
+      <div class="bilgi-konular">
       {% for baslik, maddeler in konular %}
         <details class="panel om-detay bilgi-konu">
           <summary><h3>{{ baslik }}</h3></summary>
           <ul class="bilgi-maddeler">{% for madde in maddeler %}<li>{{ madde }}</li>{% endfor %}</ul>
         </details>
       {% endfor %}
+      </div>
     </section>
 
     <section aria-labelledby="b-belgeler">
@@ -71,6 +74,7 @@
 
     <section aria-labelledby="b-sss">
       <h2 id="b-sss">Sık sorulanlar</h2>
+      <div class="bilgi-konular">
       {% for kayit in sorular %}
         <details class="panel om-detay bilgi-konu">
           <summary><h3>{{ kayit.sss_gorunen_soru }}</h3></summary>
@@ -79,6 +83,7 @@
       {% empty %}
         <p class="ikincil">Henüz yanıt yok.</p>
       {% endfor %}
+      </div>
     </section>
 
     <section aria-labelledby="b-iletisim">

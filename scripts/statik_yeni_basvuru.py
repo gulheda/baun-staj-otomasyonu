@@ -5,6 +5,7 @@ env -u VIRTUAL_ENV uv run --with playwright \
 Başarısızlıkta 1 döner. Görüntü klasörü verilirse her adımın ekran görüntüsü yazılır.
 """
 
+import re
 import sys
 from datetime import date, timedelta
 from functools import partial
@@ -74,6 +75,20 @@ def senaryo(kok: str, goruntu: Path | None) -> list[str]:
             _doldur(sayfa, bas, bas + timedelta(days=9))
             gonder.click()
             expect(sayfa.locator("#hata-bitis")).to_contain_text("en az 20 iş günü")
+            # 3b) K-38: cumartesi beyan edilince aynı aralıkta cumartesiler de sayılır
+            # (iki durumda da 20'nin altında kalan aralık: form gönderilmez, sayı hatada görünür).
+            _doldur(sayfa, bas, bas + timedelta(days=15))
+            sayilar = []
+            for cevap in ("H", "E"):
+                # Radyo görsel olarak gizli: etiketine tıklanır.
+                sayfa.locator(f'label:has(input[name="cumartesi"][value="{cevap}"])').click()
+                gonder.click()
+                hata = sayfa.locator("#hata-bitis")
+                expect(hata).to_contain_text("şu an")
+                sayilar.append(int(re.search(r"şu an (\d+)", hata.inner_text()).group(1)))
+            if not sayilar[0] < sayilar[1]:
+                sorunlar.append(f"{genislik}: cumartesi sayılmadı {sayilar}")
+            sayfa.locator('label:has(input[name="cumartesi"][value="H"])').click()
             # 4) Başlangıç bugünden 10 günden yakın (son başvuru günü geçmiş).
             yakin = bugun + timedelta(days=5)
             _doldur(sayfa, yakin, yakin + timedelta(days=60))

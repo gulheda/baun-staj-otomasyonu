@@ -12,6 +12,8 @@ WorkingDirectory=/opt/staj
 EnvironmentFile=/etc/staj/staj.env
 ExecStartPre=/opt/staj/.venv/bin/python web/manage.py migrate --noinput
 ExecStartPre=/opt/staj/.venv/bin/python web/manage.py collectstatic --noinput
+# Soru botu dizini (bilgi dosyaları + sık sorulanlar); kurulamazsa site yine açılır.
+ExecStartPre=-/opt/staj/.venv/bin/python web/manage.py bot_dizinle
 ExecStart=/opt/staj/.venv/bin/gunicorn --chdir web --bind 127.0.0.1:8000 --workers 3 --timeout 120 --access-logfile - config.wsgi
 Restart=on-failure
 RestartSec=5

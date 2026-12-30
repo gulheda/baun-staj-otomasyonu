@@ -21,6 +21,9 @@ urlpatterns = [
     path("basvurular/<int:basvuru_id>/", views.basvuru_ayrinti, name="basvuru_ayrinti"),
     path("basvurular/<int:basvuru_id>/ek1/", views.ek1_formu, name="ek1_formu"),
     path("basvurular/<int:basvuru_id>/ek2/", views.ek2_formu, name="ek2_formu"),
+    path(
+        "basvurular/<int:basvuru_id>/devlet-katkisi/", views.devlet_katkisi, name="devlet_katkisi"
+    ),
     path("basvurular/<int:basvuru_id>/duzenle/", views.basvuru_duzenle, name="basvuru_duzenle"),
     path("basvurular/<int:basvuru_id>/belge-yukle/", views.belge_yukle, name="belge_yukle"),
     path("basvurular/<int:basvuru_id>/gonder/", views.basvuru_gonder, name="basvuru_gonder"),

@@ -28,6 +28,7 @@ from django_fsm import (
 from simple_history.models import HistoricalRecords
 from simple_history.signals import pre_create_historical_record
 
+from staj_denetim.dogrulayicilar import eh_coz
 from staj_denetim.sonuc import Karar
 from staj_denetim.sonuc import KararTuru as MotorKararTuru
 
@@ -265,9 +266,10 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
 
     @property
     def cumartesi_sayilir(self) -> bool:
-        """K-38: "işyeri cumartesi çalışıyor" beyanı yeterli; komisyon onayı gerekmez."""
+        """K-38: "işyeri cumartesi çalışıyor" beyanı yeterli; komisyon onayı gerekmez.
+        Kural motoruyla (madde 26) aynı çözüm: eski kayıtlardaki "Evet" gibi yazımlar da sayılır."""
         ek1 = getattr(self, "ek1_formu", None)
-        return bool(ek1) and ek1.cumartesi == "E"
+        return bool(ek1) and eh_coz(ek1.cumartesi) is True
 
     def ilk_gonderim_gunu(self, baslangic: date | None) -> date | None:
         """K-34: başlangıç ilk gönderimdekiyle aynıysa o günü verir; yoksa None (bugün esas)."""
@@ -277,6 +279,25 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             .last()
         )
         return timezone.localdate(ilk[0]) if ilk and ilk[1] == baslangic else None
+
+    @property
+    def ek2_acik(self) -> bool:
+        """Öğrenci EK-2 formunu doldurabilir mi (K-38: staj bitince gider, tamamlanana dek açık)."""
+        if not self.ek2_gerekli or self.model_akisi:
+            return False
+        if EK2_ENGELLER:
+            return self.ogrenci_duzenleyebilir
+        return self.durum not in {self.Durum.TAMAMLANDI, self.Durum.AKTARILDI}
+
+    @property
+    def devlet_katkisi_sorulmadi(self) -> bool:
+        """K-38 öncesi ücretli, kamu dışı başvuru: yanıtlanana kadar EK-2 gerekli sayılmaz."""
+        ek1 = getattr(self, "ek1_formu", None)
+        if ek1 is None or (ek1.ucret, ek1.kamu_kurumu, ek1.devlet_katkisi) != ("E", "H", ""):
+            return False
+        if EK2_ENGELLER:
+            return self.ogrenci_duzenleyebilir
+        return self.durum not in {self.Durum.TAMAMLANDI, self.Durum.AKTARILDI}
 
     @property
     def model_akisi(self) -> bool:
@@ -600,7 +621,7 @@ class BotSorusu(models.Model):
     YER_TUTUCULAR = (BILGI_YOK, MODEL_YOK)
     YANIT_SINIRI = 4000
 
-    # Boşsa komisyonun yayımladığı sık sorulan soru (K-38, göç 0018): öğrenci sorusu değil.
+    # Boşsa komisyonun yayımladığı sık sorulan soru (K-38, göç 0019): öğrenci sorusu değil.
     soran = models.ForeignKey(
         Kullanici, on_delete=models.PROTECT, related_name="bot_sorulari", null=True, blank=True
     )

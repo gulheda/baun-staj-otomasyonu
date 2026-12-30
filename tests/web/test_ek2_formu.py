@@ -228,6 +228,15 @@ def test_ek2_gerekli_olsa_da_onayi_engellemez(
     assert client.post(adres, _UYGUN | {"surum": surum, "islem": "onayla"}).status_code == 302
     basvuru.refresh_from_db()
     assert basvuru.durum == Basvuru.Durum.ONAYLANDI
+    # Onaydan sonra da öğrenci EK-2'yi doldurup oluşturabilir (K1).
+    client.force_login(basvuru.ogrenci)
+    ek2 = reverse("ek2_formu", args=[basvuru.pk])
+    assert client.get(ek2).status_code == 200
+    assert client.post(ek2, _EK2).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+    masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    uretilen = basvuru.belgeler.get(tur=Belge.Tur.EK2_URETILEN, etkin=True)
+    assert reverse("belge_indir", args=[uretilen.pk]) in masa and ek2 in masa
 
 
 def test_ek2_formunda_eposta_bilgisi(client: Client, basvuru: Basvuru) -> None:
@@ -245,11 +254,35 @@ def test_eski_ucretli_basvuruda_devlet_katkisi_sorulur(client: Client, basvuru: 
     basvuru.refresh_from_db()
     assert not basvuru.ek2_gerekli
     masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
-    assert "devletten isteyecek mi?" in masa and reverse("ek1_formu", args=[basvuru.pk]) in masa
+    assert "devletten isteyecek mi?" in masa
+    assert reverse("devlet_katkisi", args=[basvuru.pk]) in masa
     # Taslakta soru yanıtlanmadan gönderilemez: form hatası olarak sorulur.
     _imzali_yukle(client, basvuru)
     yanit = client.post(reverse("basvuru_gonder", args=[basvuru.pk]), _ONAY)
     assert yanit.status_code == 400 and "formundaki hataları" in yanit.content.decode()
+
+
+def test_gonderilmis_eski_basvuruda_devlet_katkisi_yanitlanir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    # O3: EK-1 düzenlenemese de tek soru masada yanıtlanır; yüklenmiş EK-2 komisyonda kalır.
+    _ek1_kaydet(client, basvuru, _KATKI)
+    _komisyona_gonder_ek2li(client, basvuru)
+    basvuru.ek1_formu.__class__.objects.update(devlet_katkisi="")
+    import_module("basvurular.migrations.0017_devlet_katkisi").ek2_sifirla(apps, None)
+    client.force_login(komisyon)
+    sayfa = client.get(reverse("komisyon_basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    assert "İmzalı EK-2" in sayfa
+    client.force_login(basvuru.ogrenci)
+    adres = reverse("devlet_katkisi", args=[basvuru.pk])
+    assert adres in client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    assert client.post(adres, {"devlet_katkisi": "X"}).status_code == 403
+    assert client.post(adres, {"devlet_katkisi": "E"}).status_code == 302
+    basvuru.refresh_from_db()
+    assert basvuru.ek2_gerekli and basvuru.ek1_formu.devlet_katkisi == "E"
+    assert basvuru.durum == Basvuru.Durum.INCELEMEDE
+    assert client.post(adres, {"devlet_katkisi": "H"}).status_code == 403  # bir kez sorulur
+    assert client.get(reverse("ek2_formu", args=[basvuru.pk])).status_code == 200
 
 
 def test_ek1_degisince_ek2_yeniden_olusturulur(client: Client, basvuru: Basvuru) -> None:
@@ -379,6 +412,19 @@ def test_ek2_formu_yetkileri(
     assert client.get(adres).status_code == 403
     client.force_login(basvuru.ogrenci)
     _komisyona_gonder_ek2li(client, basvuru)
+    # K-38: EK-2 staj bitince gider; gönderimden sonra da düzeltilebilir, tamamlanınca kapanır.
+    assert client.post(adres, _EK2 | {"banka": "X"}).status_code == 302
+    Basvuru.objects.update(durum=Basvuru.Durum.TAMAMLANDI)
+    assert client.post(adres, _EK2 | {"banka": "Y"}).status_code == 403
+    assert client.get(adres).status_code == 403
+    assert Ek2Formu.objects.get().banka == "X"
+
+
+@pytest.mark.usefixtures("engelli")
+def test_engelli_kipte_ek2_gonderimden_sonra_kilitli(client: Client, basvuru: Basvuru) -> None:
+    _ek1_kaydet(client, basvuru, _KATKI)
+    _komisyona_gonder_ek2li(client, basvuru)
+    adres = reverse("ek2_formu", args=[basvuru.pk])
     assert client.post(adres, _EK2 | {"banka": "X"}).status_code == 403
     assert Ek2Formu.objects.get().banka == "Örnek Bankası"
 

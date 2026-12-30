@@ -1,9 +1,9 @@
 """K-38: staj komisyonunun yayımladığı 8 sık sorulan soru. Soranı boş kayıtlar komisyonun
-yanıtıdır; öğrenci adı yok. Tekrar çalışınca çoğaltmaz. Bot dizinine `bot_dizinle` ile girer."""
+yanıtıdır; öğrenci adı yok. Tekrar çalışınca çoğaltmaz. Bot dizinine `bot_dizinle` ile girer.
+Veri göçü şema göçünden (0018) ayrı: PostgreSQL'de geri alırken silme ile ALTER aynı işlemde
+olmasın."""
 
-import django.db.models.deletion
-from django.conf import settings
-from django.db import migrations, models
+from django.db import migrations
 
 SORULAR = (
     (
@@ -65,27 +65,20 @@ def sss_ekle(apps, schema_editor):
 
 
 def sss_kaldir(apps, schema_editor):
+    """Yalnız eklenen 8 kayıt silinir. Onlardan yanıt alan öğrenci sorusu kendi yanıt kopyasıyla
+    kalır (kaynak bağı PROTECT olduğu için önce çözülür)."""
     BotSorusu = apps.get_model("basvurular", "BotSorusu")
-    BotSorusu.objects.filter(soran=None, soru__in=[soru for soru, _ in SORULAR]).delete()
+    eklenenler = BotSorusu.objects.filter(soran=None, soru__in=[soru for soru, _ in SORULAR])
+    BotSorusu.objects.filter(kaynak_sss__in=eklenenler).update(kaynak_sss=None)
+    eklenenler.delete()
 
 
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("basvurular", "0017_devlet_katkisi"),
+        ("basvurular", "0018_soran_bos"),
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name="botsorusu",
-            name="soran",
-            field=models.ForeignKey(
-                blank=True,
-                null=True,
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="bot_sorulari",
-                to=settings.AUTH_USER_MODEL,
-            ),
-        ),
         migrations.RunPython(sss_ekle, sss_kaldir),
     ]
