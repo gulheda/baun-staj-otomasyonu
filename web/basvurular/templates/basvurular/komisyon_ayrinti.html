@@ -76,7 +76,6 @@
       {% if eksik_belgeler %}
         <p role="alert" class="uyari uyari-hata">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
       {% endif %}
-      {% if ek2_uyari %}<p class="uyari">EK-2 eksik.</p>{% endif %}
       {% if form %}
         <form method="post" id="hoca-kontrolu" class="form kontrol-formu">
           {% csrf_token %}

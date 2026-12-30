@@ -283,6 +283,8 @@ def komisyon_sorulari(request: HttpRequest) -> HttpResponse:
 
 
 def _ogrenciye_bildir(kayit: BotSorusu) -> None:
+    if kayit.soran is None:
+        return  # komisyonun yayımladığı SSS (K-38): bildirilecek öğrenci yok
     konu = (
         "Sorunuzun yanıtı kaldırıldı" if kayit.gorunen_yanit == BotSorusu.KALDIRILDI
         else "Sorunuzun yanıtı güncellendi"
@@ -307,7 +309,7 @@ def _normal(metin: str) -> str:
 def soru_islem(request: HttpRequest, soru_id: int) -> HttpResponse:
     komisyon_uyesi_gerekli(request.user)
     kayit = get_object_or_404(
-        BotSorusu.objects.select_for_update().select_related("soran"), pk=soru_id
+        BotSorusu.objects.select_for_update(of=("self",)).select_related("soran"), pk=soru_id
     )
     form = _islem_formu(kayit, request.POST)
     hedef = reverse("komisyon_sorulari") + f"#soru-{kayit.pk}"

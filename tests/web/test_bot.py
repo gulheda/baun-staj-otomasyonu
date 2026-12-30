@@ -217,7 +217,7 @@ def test_soru_maskelenip_kaydedilir_ve_loglanmaz(
     sahte_istemci.tamamla.side_effect = httpx.ConnectError(soru)
     yanit = client.post(_URL, {"soru": soru})
     assert yanit.status_code == 200
-    kayit = BotSorusu.objects.get()
+    kayit = BotSorusu.objects.get(soran__isnull=False)
     assert kayit.soran == ogrenci and kayit.durum == BotSorusu.Durum.BEKLIYOR
     assert kayit.soru == "Cumartesi? kaydadegerolmayan-deneme-sorusu [numara gizlendi]"
     assert kayit.kaynaklar and all(" · " in k for k in kayit.kaynaklar)
@@ -648,7 +648,9 @@ def test_puan_islemden_bagimsiz(
         "Yapay zekâ yanıtı": 3, "Ortalama puan": "3.0", "Onaylanan": "%50", "Düzenlenen": "%50",
     }
     assert yanit.context["bekleyen_soru"] == 1
-    assert len(yanit.context["bekleyenler"]) == 1 and len(yanit.context["incelenenler"]) == 2
+    # Komisyonun yayımladığı 8 SSS (göç 0019) da incelenmiş olarak listede, düzenlenebilir.
+    incelenen = [k for k, _ in yanit.context["incelenenler"] if k.soran]
+    assert len(yanit.context["bekleyenler"]) == 1 and len(incelenen) == 2
     assert 'aria-pressed="true" aria-label="Puan 2"' in yanit.content.decode()
 
 

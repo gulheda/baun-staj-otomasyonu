@@ -6,7 +6,6 @@ from collections import Counter
 from datetime import date
 from typing import NamedTuple
 
-from staj_denetim.dogrulayicilar import eh_coz
 from staj_denetim.takvim import gun_dokumu, is_gunleri
 
 from .belgeler import pdf_metinleri
@@ -93,8 +92,8 @@ def defter_on_kontrol(pdf_bytes: bytes, basvuru: Basvuru) -> list[Bulgu]:
     secili = basvuru.staj_gunleri or None
     beklenen = []
     if ilk and son:
-        # K-07: beklenen günlerde cumartesi sayılmaz (büro Excel'iyle aynı hesap).
-        beklenen = is_gunleri(ilk, son, False, staj_gunleri=secili)
+        # K-38: beklenen günler büro Excel'iyle aynı hesap (cumartesi beyanla sayılır).
+        beklenen = is_gunleri(ilk, son, basvuru.cumartesi_sayilir, staj_gunleri=secili)
         if len(sayfalar) < len(beklenen) + 1:
             bulgular.append(Bulgu(None, (
                 f"Eksik sayfa: {len(sayfalar)} sayfa var, en az {len(beklenen) + 1} olmalı "
@@ -118,8 +117,7 @@ def defter_on_kontrol(pdf_bytes: bytes, basvuru: Basvuru) -> list[Bulgu]:
     # Girilen (geçerli) günler: cumartesiyi formda beyan eden ve yarım günde çalışan uyarılmaz.
     nedenler = {}
     if ilk and son:
-        cumartesi = bool(ek1) and eh_coz(ek1.cumartesi) is True
-        nedenler = dict(gun_dokumu(ilk, son, cumartesi, True, secili))
+        nedenler = dict(gun_dokumu(ilk, son, basvuru.cumartesi_sayilir, True, secili))
     else:
         bulgular.append(Bulgu(None, "Staj tarihleri kayıtlı değil: tarih denetimi yapılamadı."))
 

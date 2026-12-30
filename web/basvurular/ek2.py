@@ -10,7 +10,8 @@ from .models import Basvuru, Belge, Ek2Formu
 
 
 def ek2_eksigi(basvuru: Basvuru, belgeler: dict[str, Belge]) -> str | None:
-    """K-35: gönderim ve onay için EK-2'de eksik olanın adı; tamamsa (ya da gerekmiyorsa) None.
+    """EK-2'de eksik olanın adı; tamamsa (ya da gerekmiyorsa) None. Yalnız EK2_ENGELLER açıkken
+    (eski K-35) gönderimi ve onayı durdurur; K-38 ile varsayılan kapalı.
 
     Web akışında geçerli bir EK-2 formu, ondan oluşturulmuş EK-2 ve imzalı nüsha birlikte aranır;
     eski PDF akışında (EK-2 formu yok) yalnız imzalı nüsha.

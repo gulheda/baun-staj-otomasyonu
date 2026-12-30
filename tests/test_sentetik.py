@@ -153,7 +153,7 @@ def test_etiketler_kural_sonuclariyla_eslesir(belgeler: list[Path]) -> None:
             assert tc_kimlik_hatasi(a.tc_kimlik) is None
             assert a.uyruk == ""
         if varyant.bozuk_madde == 21:
-            assert tarih_coz(a.baslangic).tarih - yukleme == timedelta(days=14)
+            assert tarih_coz(a.baslangic).tarih - yukleme == timedelta(days=9)
 
 
 def test_ayni_tohum_ayni_icerigi_uretir(belgeler: list[Path], tmp_path: Path) -> None:

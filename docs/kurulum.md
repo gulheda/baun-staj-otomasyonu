@@ -42,9 +42,10 @@ Depo kökünde:
 docker compose -f deploy/compose.yaml up -d --build
 ```
 
-Üç servis açılır: `db` (PostgreSQL), `web` (gunicorn; açılışta `migrate` ve `collectstatic`
-çalışır) ve `isci` (arka plan işleri). Veriler üç kalıcı hacimde durur: `veritabani`, `medya`
-(yüklenen belgeler, yalnız uygulama kullanıcısına açık), `bot-dizini` (soru botu dizini).
+Üç servis açılır: `db` (PostgreSQL), `web` (gunicorn; açılışta `migrate`, `collectstatic` ve
+`bot_dizinle` çalışır) ve `isci` (arka plan işleri). Veriler üç kalıcı hacimde durur:
+`veritabani`, `medya` (yüklenen belgeler, yalnız uygulama kullanıcısına açık), `bot-dizini`
+(soru botu dizini).
 İmaj, PDF'lerin şablondaki gibi çıkması için Arial/Times/Calibri/Cambria ile ölçüsü aynı
 serbest yazı tiplerini (Liberation, Carlito, Caladea) içerir. Uygulama hataları (izlemeyle
 birlikte) `docker compose -f deploy/compose.yaml logs web` içinde görünür.
@@ -88,8 +89,9 @@ sudo systemd-run --pty --wait -p User=staj -p WorkingDirectory=/opt/staj \
   -p EnvironmentFile=/etc/staj/staj.env /opt/staj/.venv/bin/python web/manage.py createsuperuser
 ```
 
-Komisyon üyeleri ve roller `/admin/` üzerinden eklenir. Soru botunun dizini için bir kez
-`manage.py bot_dizinle` çalıştırın (yukarıdaki komutlarda `createsuperuser` yerine).
+Komisyon üyeleri ve roller `/admin/` üzerinden eklenir. Soru botunun dizini (bilgi dosyaları
+ve sık sorulanlar) her açılışta `bot_dizinle` ile yeniden kurulur; elle de çalıştırılabilir
+(yukarıdaki komutlarda `createsuperuser` yerine).
 
 ## Güncelleme
 

@@ -6,6 +6,7 @@
     <header class="form-baslik">
       <h1>EK-2 formu</h1>
       <p class="ikincil">Öğrenci bilgileri ve tarihler {% if basvuru.donem_staji %}EK-1A'dan{% else %}EK-1'den{% endif %} alınır.</p>
+      <p class="ikincil">Staj bitince imzalı EK-2'yi ücret dekontuyla <a href="mailto:{{ buro }}">{{ buro }}</a> adresine gönder.</p>
       {% if uretilen %}<p class="ikincil"><a href="{% url 'belge_indir' uretilen.pk %}">EK-2'yi indir</a></p>{% endif %}
     </header>
     {% if form.errors %}<p role="alert" class="uyari uyari-hata">İşaretli alanları düzeltin.</p>{% endif %}

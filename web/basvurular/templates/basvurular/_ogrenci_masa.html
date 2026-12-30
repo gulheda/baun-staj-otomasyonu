@@ -74,7 +74,8 @@
       </div>
     {% endif %}
 
-    {% if masa.ek2 %}<p class="om-ikinci om-ek2"><span>{{ masa.ek2.etiket }}</span>{% for b in masa.ek2.baglantilar %}<a href="{{ b.adres }}">{{ b.etiket }}</a>{% endfor %}</p>{% endif %}
+    {% if masa.ek2.soru %}<form class="om-ikinci om-ek2" method="post" action="{{ masa.ek2.soru }}">{% csrf_token %}<span>{{ masa.ek2.etiket }}</span><button class="om-ikincil" name="devlet_katkisi" value="E">Evet</button><button class="om-ikincil" name="devlet_katkisi" value="H">Hayır</button></form>
+    {% elif masa.ek2 %}<p class="om-ikinci om-ek2"><span>{{ masa.ek2.etiket }}</span>{% for b in masa.ek2.baglantilar %}<a href="{{ b.adres }}">{{ b.etiket }}</a>{% endfor %}</p>{% endif %}
 
     {# İlerleme: tek satır 7 parçalı çubuk; adım listesi isteyene açılır. #}
     <details class="om-ilerleme{% if ilerleme.sorun %} om-adimlar-sorun{% endif %}">

@@ -18,7 +18,7 @@ Her yaz yüzlerce öğrenci staja başvuruyor. Her başvuru bir EK-1 formu demek
 - Staj 20 iş günü mü?
 - Tarihler akademik takvimle çakışıyor mu?
 - Cumartesi sayılmış mı?
-- Onay tarihi başlangıçtan en az 20 gün önce mi?
+- Başvuru başlangıçtan en az 10 gün önce mi?
 
 Bir hata gözden kaçarsa öğrencinin stajı sonradan sayılmayabiliyor. Bulunan hata ise e-posta trafiğiyle haftalara yayılıyor.
 
@@ -29,7 +29,7 @@ Bu sistem işi ikiye ayırır:
 | Alanlar dolu mu, biçimi doğru mu | İmza ıslak mı, kaşe gerçek mi |
 | İş günü sayımı (resmî tatiller, cumartesi) | Onay tarihinin el yazısı |
 | Akademik takvim ve staj penceresi | Son karar: onay ya da düzeltme |
-| Başvuru süresi, 20 gün kuralı | |
+| Başvuru süresi, 10 gün kuralı | |
 
 İmza ve kaşeye hiçbir yapay zekâ karar vermez. Bunlar her zaman hocanın gözünden geçer.
 
@@ -68,7 +68,7 @@ Komisyon tarafında ise taranmış belge solda, kontrol listesi sağda durur. Ge
 ## Öne çıkanlar
 
 - **Üç staj türü.** Yaz stajı 1, Yaz stajı 2 ve Dönem stajı. Dönem stajının kendi formu (EK-1A) ve kendi kuralları vardır: haftada en az 3 gün, yalnız işaretlenen günler sayılır, başvuru stajdan önceki ayın 10'una kadar yapılır.
-- **Takvim bilen kurallar.** Resmî tatiller ve akademik takvim (güz başlangıcı, finaller, bütünlemeler) hesaba katılır. Cumartesi yalnız komisyon kabul ederse iş günü sayılır.
+- **Takvim bilen kurallar.** Resmî tatiller ve akademik takvim (güz başlangıcı, finaller, bütünlemeler) hesaba katılır. Cumartesi, işyeri çalışıyorsa öğrencinin beyanıyla iş günü sayılır; arife ve 28 Ekim tam gün sayılır (K-38).
 - **Hata kaynağında yakalanır.** Kâğıt formu taratıp yüklemek yerine öğrenci web formunu doldurur. Yanlış bilgi daha form gönderilmeden düzeltilir.
 - **Uçtan uca süreç.** Başvuru, düzeltme turu, büroya toplu gönderim (Excel ve e-posta), kabul belgesi, staj, defter incelemesi, tamamlandı ve aktarım. Her adım durum makinesiyle yönetilir, her değişiklik geçmişe yazılır.
 - **Bildirimler.** Her durum değişiminde öğrenciye e-posta gider.

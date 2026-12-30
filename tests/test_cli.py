@@ -136,7 +136,7 @@ def test_etiket_kipi_kural_kararini_yeniden_hesaplar(tmp_path: Path) -> None:
     etiket["beklenen"].update({"4": "YANLIS", "25": "YANLIS"})
     yol.with_suffix(".etiket.json").write_text(json.dumps(etiket), encoding="utf-8")
     tarihler = tmp_path / "tarihler.csv"
-    tarihler.write_text("belge,tarih\n001,2026-07-20\n", encoding="utf-8")
+    tarihler.write_text("belge,tarih\n001,2026-07-25\n", encoding="utf-8")
     cikti = tmp_path / "cikti"
     cli.main(
         [

@@ -45,10 +45,11 @@ def _excel_satirlari(basvurular: list[Basvuru]) -> Iterator[tuple[object, ...]]:
         ogrenci = basvuru.ogrenci
         ilk = ek1.baslangic or basvuru.baslangic_tarihi
         son = ek1.bitis or basvuru.bitis_tarihi
-        # K-07: Cumartesi onayı kaydedilene kadar cumartesi iş günü sayılmaz.
-        # Dönem stajında yalnız EK-1A'da işaretli günler sayılır.
+        # K-38: cumartesi beyanla sayılır; dönem stajında yalnız EK-1A'da işaretli günler.
         gunler = basvuru.staj_gunleri
-        gun_sayisi = len(is_gunleri(ilk, son, False, staj_gunleri=gunler)) if ilk and son else None
+        gun_sayisi = None
+        if ilk and son:
+            gun_sayisi = len(is_gunleri(ilk, son, basvuru.cumartesi_sayilir, staj_gunleri=gunler))
         yield (
             sira,
             ek1.ogrenci_no or ogrenci.ogrenci_no,

@@ -91,13 +91,11 @@ def ek1_alanlari(form: Ek1Formu) -> Ek1Alanlari:
 
 def form_sonuclari(form: Ek1Formu, bugun: date) -> list[KuralSonucu]:
     alan = ek1_alanlari(form)
-    # K-07: beyanı 13'te ve belgede koru, komisyon onayına kadar 26'da sayma.
-    hesap = alan.model_copy(update={"cumartesi": "H"})
     donem = form.basvuru.donem_staji
     maddeler = [
         alan_maddesi(
             no,
-            hesap if no == 26 else alan,
+            alan,
             yukleme_tarihi=None,
             bugun=bugun,
             donem_staji=donem,

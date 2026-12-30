@@ -36,7 +36,7 @@ Sistem her hatada belgeyi, sayfayı, alanı ve düzeltilecek bilgiyi göstermeli
 9. Çalışan ve mühendis sayısı negatif, kesirli ya da metin olmamalı. Mühendis sayısı çalışan sayısını aşmamalı ve mühendislik alanları yazılmalı. "Sorumlu mühendis yok" beyanı varsa staj yeri koşulu karşılanmaz.
 10. Yetkilinin ad soyadı, unvanı, e-postası ve telefonu kontrol edilir. İmza ve kaşe kendi kutularında aranır.
 11. Başlangıç ve bitiş tarihleri geçerli olmalı, bitiş başlangıçtan sonra olmalı ve başvuru ekranındaki tarihlerle uyuşmalı.
-12. İş günü yeniden hesaplanır. Pazar ve resmî tatiller sayılmaz. Cumartesi, işletme o gün çalışıyorsa ve komisyon onaylıysa sayılır (bkz. K-A2). Yarım günler için o döneme ait kural uygulanır.
+12. İş günü yeniden hesaplanır. Pazar ve resmî tatiller sayılmaz. Cumartesi, işyeri o gün çalışıyorsa sayılır; öğrencinin beyanı yeterlidir (K-38). Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır (K-38).
 13. Staj-I ve Staj-II 20'şer iş günüdür. Yazılan gün sayısı hesaplanan gün sayısıyla eşleşmeli. Fark varsa hangi tarihin sayılmadığı gösterilir.
 14. Dönem içi stajda ders ve sınav günleri sayılmaz. Haftada en az 3 gün koşulu aranır. Takvim verisi eksikse hangi kontrolün yapılamadığı gösterilir.
 15. Cumartesi, ücret ve yurt dışı sorularının her birinde tek cevap olmalı. Yurt dışı seçilirse sigorta akışı açılır.
@@ -90,6 +90,6 @@ Sistem her hatada belgeyi, sayfayı, alanı ve düzeltilecek bilgiyi göstermeli
 3. Yanlış alana yüklenirse "yanlış belge türü" uyarısı verilir ve bu yükleme sigortayı tamamlanmış saymaz.
 
 ## Otomatik ret kuralı yapılmadan önce kesinleştirilecekler
-- **Başvuru süresi.** EK-1 20 gün, el kitabı 15–30 gün diyor; ayrıca başvuru pencereleri var (1 Haziran–15 Temmuz, dönem içi için ayın 10'u). Bunlar ayrı kontroller olmalı.
+- **Başvuru süresi.** K-38 ile kesinleşti: başlangıçtan en az 10 gün önce (formdaki 20 gün notu uygulanmaz). Başvuru pencereleri (yaz için 1 Haziran'dan komisyonun belirlediği son güne, dönem içi için ayın 10'u) ayrı kontroldür ve henüz uygulanmıyor.
 - **Defter son teslim tarihi ve teslim yolu.** Kaynaklar çelişiyor: şablona göre 1 ay içinde sekreterliğe, el kitabına göre 2 ay, 2026 duyurusuna göre 30 Ekim 2026'ya kadar Teams'e. Hangisinin geçerli olduğu dönem kaydında belirlenmeli.
-- **EK-2'nin ilk yüklemede zorunlu olup olmadığı** henüz bilinmiyor. EK-1A ve EK-3 (Excel) alanları da henüz çıkarılmadı.
+- **EK-2** K-38 ile kesinleşti: yalnız işyeri ücretin bir kısmını devletten isteyecekse (kamu kurumu değilse) doldurulur; başvurunun onayını beklemez, staj bitince dekontla mfstaj@balikesir.edu.tr adresine gönderilir. EK-1A ve EK-3 (Excel) alanları henüz çıkarılmadı.

@@ -216,7 +216,7 @@ def test_duzeltme_sonrasi_sure_ilk_gonderime_gore(
     assert _gonder(client, donem, hafta_sonra).status_code == 302
     _duzeltmeye_dondur(donem, komisyon)
 
-    bugunu_sabitle(2026, 10, 20)  # Son gün (10.10) geçti, 20 günden az kaldı.
+    bugunu_sabitle(2026, 10, 20)  # Son gün (10.10) geçti.
     duzeltilmis = hafta_sonra | {"firma_adi": "Düzeltilmiş AŞ"}
     assert _gonder(client, donem, duzeltilmis).status_code == 302
     donem.refresh_from_db()
@@ -229,7 +229,7 @@ def test_duzeltme_sonrasi_sure_ilk_gonderime_gore(
     client.force_login(donem.ogrenci)
     form = client.post(_adres(donem), _DONEM | {"islem": "olustur"}).context["form"]
     (hata,) = form.errors["baslangic"]
-    assert "En az 20 gün" in hata and "10.10.2026" in hata
+    assert "10.10.2026" in hata
 
 
 def test_basvuru_suresi_gecince_gonderilemez(
@@ -246,7 +246,7 @@ def test_basvuru_suresi_gecince_gonderilemez(
     client.force_login(donem.ogrenci)
     form = client.post(_adres(donem), _DONEM | {"islem": "olustur"}).context["form"]
     (hata,) = form.errors["baslangic"]
-    assert hata.startswith("Madde 21 — ") and "10.10.2026" in hata and "20 gün" not in hata
+    assert hata.startswith("Madde 21 — ") and "10.10.2026" in hata and "En az" not in hata
     gonder = reverse("basvuru_gonder", args=[donem.pk])
     assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 400
     donem.refresh_from_db()

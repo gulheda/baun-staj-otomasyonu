@@ -15,6 +15,8 @@ from staj_denetim.takvim import (
 )
 
 GUN_ADLARI = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi")
+# K-38: başvuru staj başlangıcından en az 10 gün önce (formda 20 yazsa da).
+BASVURU_SURESI_GUN = 10
 _AY_ADLARI = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
 
 
@@ -38,10 +40,10 @@ def donem_son_basvuru(baslangic: date) -> date:
 
 
 def sure_eksikleri(basvuru_gunu: date, baslangic: date, donem_staji: bool) -> list[str]:
-    """Tutmayan başvuru süresi şartları; dönem stajında 20 güne ek olarak K-30."""
+    """Tutmayan başvuru süresi şartları; dönem stajında 10 güne (K-38) ek olarak K-30."""
     eksikler = []
-    if (baslangic - basvuru_gunu).days < 20:
-        eksikler.append("En az 20 gün gerekir.")
+    if (baslangic - basvuru_gunu).days < BASVURU_SURESI_GUN:
+        eksikler.append(f"En az {BASVURU_SURESI_GUN} gün gerekir.")
     if donem_staji and basvuru_gunu > (son := donem_son_basvuru(baslangic)):
         eksikler.append(f"Dönem stajında başvuru en geç {son:%d.%m.%Y} günü yapılmalıdır.")
     return eksikler
@@ -129,14 +131,15 @@ def madde_26(
     bitis: str,
     gun_sayisi_alani: str,
     cumartesi_alani: str,
-    yarim_gun_sayilir: bool = False,
+    yarim_gun_sayilir: bool = True,
     donem_staji: bool = False,
     staj_gunleri: Collection[int] | None = None,
 ) -> KuralSonucu:
     """staj_gunleri (dönem stajı, EK-1A): yalnız seçili hafta günleri sayılır, en az 3 gün."""
     ilk, son = tarih_coz(baslangic).tarih, tarih_coz(bitis).tarih
     gunler = sorted(set(staj_gunleri)) if donem_staji and staj_gunleri is not None else None
-    # K-07: dönemde de cumartesi yalnız komisyon kabulüyle (alan "E") ve işaretliyse sayılır.
+    # K-38: cumartesi, öğrenci "işyeri cumartesi çalışıyor" (alan "E") beyan ettiyse sayılır;
+    # dönem stajında ayrıca işaretli olmalı. Komisyon onayı gerekmez.
     cumartesi = eh_coz(cumartesi_alani) is True and (gunler is None or 5 in gunler)
     alan = (gun_sayisi_alani or "").strip()
     alan_dogru = re.fullmatch(r"20(?:\s+(?:gün|iş\s+günü))?", alan, re.IGNORECASE) is not None
@@ -156,11 +159,11 @@ def madde_26(
     haftalik_dogru = True
     if gunler is not None:
         kanit["staj_gunleri"] = gunler
-        # K-32: onaysız cumartesi haftalık 3 güne sayılmaz.
+        # Beyan edilmeyen cumartesi haftalık 3 güne sayılmaz.
         haftalik = len([g for g in gunler if cumartesi or g != 5])
         if haftalik < 3:
             haftalik_dogru = False
-            ek = " (cumartesi komisyon kabul etmeden sayılmaz)" if 5 in gunler else ""
+            ek = " (cumartesi çalışma beyanı yok)" if 5 in gunler else ""
             gerekceler.append(
                 f"Haftada {haftalik} gün sayılıyor{ek}; dönem stajında en az 3 gün."
             )

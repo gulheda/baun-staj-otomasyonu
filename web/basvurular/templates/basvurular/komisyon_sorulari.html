@@ -13,7 +13,7 @@
     {% for kayit, form in bekleyenler %}
       <article class="panel" id="soru-{{ kayit.pk }}">
         <h3>{{ kayit.soru }}</h3>
-        <p class="ipucu">{{ kayit.soran.get_full_name|default:kayit.soran.email }} · {{ kayit.olusturma|date:"d.m.Y H:i" }}{% if kayit.ozet_kullanildi %} · başvuru özeti kullanıldı{% endif %}</p>
+        <p class="ipucu">{% if kayit.soran %}{{ kayit.soran.get_full_name|default:kayit.soran.email }}{% else %}Staj komisyonu{% endif %} · {{ kayit.olusturma|date:"d.m.Y H:i" }}{% if kayit.ozet_kullanildi %} · başvuru özeti kullanıldı{% endif %}</p>
         {{ kayit.yanit|linebreaks }}
         {% if kayit.kaynaklar %}<p class="ipucu">{{ kayit.kaynaklar|join:" · " }}</p>{% endif %}
         {% include "basvurular/_soru_islem.html" %}

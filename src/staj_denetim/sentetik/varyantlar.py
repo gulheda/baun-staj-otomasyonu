@@ -91,7 +91,7 @@ varyantlar = (
         tarihler=(date(2026, 9, 21), date(2026, 10, 13)),
     ),
     Varyant(
-        "21_gec_yukleme", "Belge başlangıçtan 14 gün önce yüklenmiş.", 21, yukleme_kalan_gun=14
+        "21_gec_yukleme", "Belge başlangıçtan 9 gün önce yüklenmiş.", 21, yukleme_kalan_gun=9
     ),
 )
 

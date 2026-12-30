@@ -72,12 +72,13 @@ def gun_dokumu(
     baslangic: date,
     bitis: date,
     cumartesi_sayilir: bool,
-    yarim_gun_sayilir: bool = False,
+    yarim_gun_sayilir: bool = True,
     staj_gunleri: Collection[int] | None = None,
 ) -> Iterator[tuple[date, str | None]]:
     """Her tarih için sayılmama nedenini, iş günleri için None döndürür.
 
     staj_gunleri verilirse (dönem stajı, 0=Pazartesi) yalnız bu hafta günleri sayılır.
+    K-38: arife ve 28 Ekim gibi yarım günler varsayılan olarak tam iş günü sayılır.
     """
     for fark in range((bitis - baslangic).days + 1):
         gun = baslangic + timedelta(days=fark)
@@ -89,7 +90,7 @@ def gun_dokumu(
             if gun.weekday() not in staj_gunleri:
                 neden = "staj günü değil"
             elif gun.weekday() == 5 and not cumartesi_sayilir:
-                neden = "cumartesi"  # K-07: işaretli olsa da komisyon kabulü gerekir
+                neden = "cumartesi"  # işaretli olsa da "cumartesi çalışılıyor" beyanı gerekir
         elif not neden:
             if gun.weekday() == 6:
                 neden = "pazar"
@@ -102,7 +103,7 @@ def is_gunleri(
     baslangic: date,
     bitis: date,
     cumartesi_sayilir: bool,
-    yarim_gun_sayilir: bool = False,
+    yarim_gun_sayilir: bool = True,
     staj_gunleri: Collection[int] | None = None,
 ) -> list[date]:
     dokum = gun_dokumu(baslangic, bitis, cumartesi_sayilir, yarim_gun_sayilir, staj_gunleri)

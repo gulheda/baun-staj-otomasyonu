@@ -59,7 +59,7 @@ _FIRMALAR = (
 )
 # Dönem stajı (EK-1A) örnekleri: biri komisyonda, biri düzeltmede.
 _DONEM_SIRALARI = (2, 7)
-# EK-2 gereken (kamu dışı, ücretli) örnekler: biri komisyonda, biri düzeltmede.
+# EK-2 gereken (kamu dışı, ücretli, devlet katkılı) örnekler: biri komisyonda, biri düzeltmede.
 _EK2_SIRALARI = (2, 7)
 # Uydurma ama algoritmaya uyan değerler (VKN, SGK 26 hane, TR IBAN mod-97).
 _EK2_VERISI = {
@@ -83,7 +83,7 @@ def _donem_tarihleri(gunler: tuple[int, ...]) -> tuple[date, date] | None:
     yil, ay = divmod(bugun.month + 1, 12)
     ilk = date(bugun.year + yil, ay + 1, 1)
     ilk += timedelta(days=-ilk.weekday() % 7)
-    son = is_gunleri(ilk, ilk + timedelta(days=90), False, False, gunler)[19]
+    son = is_gunleri(ilk, ilk + timedelta(days=90), False, staj_gunleri=gunler)[19]
     try:
         acilis, kapanis = donem_staj_penceresi(ilk)
     except KeyError:
@@ -106,7 +106,8 @@ def tanitim_verisi_olustur(komisyon: Kullanici) -> int:
         with transaction.atomic():
             _basvuru_olustur(sira, eposta, hedef, komisyon)
         yeni += 1
-    if not BotSorusu.objects.exists():
+    # Komisyonun yayımladığı SSS (veri göçü) sayılmaz: yalnız tanıtım öğrencilerinin soruları.
+    if not BotSorusu.objects.filter(soran__email__startswith="tanitim-").exists():
         _bot_sorulari(komisyon)
     return yeni
 
@@ -117,12 +118,12 @@ _EK1 = "ek1_denetim_kurallari.md"
 # Sıralar statik tanıtımda gezilen öğrencilerdir: her birinde "Sorularım" dolu görünür.
 _BOT_SORULARI = (
     (2, "Cumartesi çalıştığım günler staj süresine sayılır mı?",
-     "İşletme cumartesi çalışıyorsa ve komisyon onaylarsa sayılır. [1]",
-     "diger_belgeler_analizi.md · İş günü", S.ONAYLANDI, 5, ""),
+     "İşyeri cumartesi çalışıyorsa sayılır; başvuruda bunu beyan etmeniz yeterli. [1]",
+     "staj_kurallari.md · Süre ve sayı", S.ONAYLANDI, 5, ""),
     (7, "EK-1'i firmaya ne zaman teslim etmeliyim?",
-     "Staj başlangıcından en az 20 gün önce. [1]",
-     f"{_EK1} · Teslim süresi", S.DUZENLENDI, 3,
-     "İmzalı EK-1'i staj başlangıcından en az 20 gün önce sisteme yükleyin."),
+     "Staj başlamadan önce, olabildiğince erken. [1]",
+     "staj_kurallari.md · Başvuru", S.DUZENLENDI, 3,
+     "İmzalı EK-1'i staj başlangıcından en az 10 gün önce sisteme yükleyin."),
     (1, "Kaşe imzanın üstüne gelirse sorun olur mu?",
      "Kaşe ve imza kendi kutularında aranır; üst üste binmesi tek başına hata değildir. [1]",
      f"{_EK1} · Kaşe", S.BEKLIYOR, None, ""),
@@ -303,7 +304,7 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
             "islem": "olustur",
         }
         | ({"staj_gunleri": varyant.staj_gunleri, "ders_yok_beyani": "on"} if donem else {})
-        | ({"kamu_kurumu": "H"} if ek2 else {}),
+        | ({"kamu_kurumu": "H", "devlet_katkisi": "E"} if ek2 else {}),
     )
     _isi_yurut(basvuru, DenetimIsi.Tur.EK1_URETIM)
     _yukle(ogrenci, basvuru, Belge.Tur.EK1_IMZALI, _imzali_ek1(alan, varyant, rastgele))

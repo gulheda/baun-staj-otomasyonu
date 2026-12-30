@@ -1,7 +1,9 @@
 """W-25: statik tanıtım dışa aktarımı (GitHub Pages)."""
 
+import json
 import re
 import zipfile
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -24,6 +26,7 @@ from django.core.management import CommandError, call_command
 from PIL import Image
 
 from staj_denetim.pdf_yapisi import sayfa_goruntusu
+from staj_denetim.takvim import is_gunleri
 
 D = Basvuru.Durum
 
@@ -63,6 +66,12 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
     assert " disabled" not in acik and "action=" not in acik and "csrfmiddlewaretoken" not in acik
     assert '<form method="dialog"' in acik  # JS'siz de hiçbir yere gönderilmez
     assert 'id="tanitim-sonuc"' in yeni and 'src="../static/basvurular/tanitim_yeni.js"' in yeni
+    # K-38: tarayıcıdaki hesap sunucuyla aynı (yarım gün tam, cumartesi beyana göre).
+    gomulu = json.loads(re.search(r'id="tanitim-is-gunleri">(.*?)</script>', yeni)[1])
+    for cevap in "EH":
+        beklenen = is_gunleri(date(2026, 12, 26), date(2028, 12, 25), cevap == "E")
+        assert gomulu[cevap] == [g.isoformat() for g in beklenen]
+    assert "2027-10-28" in gomulu["H"] and "2027-01-02" in gomulu["E"]
     assert all(
         'href="../ogrenci-yeni/basvuru.html"' in m
         for ad, m in sayfalar.items()

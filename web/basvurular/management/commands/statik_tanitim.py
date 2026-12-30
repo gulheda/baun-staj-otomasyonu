@@ -37,14 +37,14 @@ from staj_denetim.pdf_yapisi import sayfa_goruntusu
 from staj_denetim.takvim import is_gunleri
 
 from ...belgeler import pdf_kucuk_resim
-from ...models import Basvuru, Kullanici
+from ...models import STAJ_BURO_EPOSTA, Basvuru, Kullanici
 
 # Statik sürümde gezilen görünümler; diğer iç bağlantılar (çıkış, yönetim…) başa döner.
 SAYFALAR = {
     "anasayfa", "ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_basvuru_ayrinti",
     "defter_incele", "basvurularim", "basvuru_ayrinti", "ek1_formu", "ek2_formu",
     "aydinlatma_metni", "soru_sor", "basvuru_duzenle", "komisyon_sorulari", "sorularim",
-    "soru_ayrinti", "sss",
+    "soru_ayrinti", "sss", "bilgi",
 }
 DOSYALAR = {"belge_indir", "defter_sayfa", "buro_paket_indir", "aktar_paket_indir"}
 # Masada farklı aşamalar görünsün; dönem stajı (EK-1A) olan öne alınır.
@@ -56,6 +56,7 @@ OGRENCI_DURUMLARI = (
     Basvuru.Durum.TAMAMLANDI,
 )
 YENI = "ogrenci-yeni/basvuru.html"  # tanıtımda açık tek form: yeni başvuru (W-30)
+BILGI = "bilgi.html"  # girişsiz "Staj bilgileri" sayfası (K-38)
 SUZGEC = "data-tanitim-suzgec"  # komisyon listesi süzgeci: statikte tarayıcıda çalışır
 ACIK = "data-tanitim-acik"  # bu işaretli form kapatılmaz; gönderimi tarayıcıda canlandırılır
 ISARET = ".nojekyll"  # GitHub Pages Jekyll'i atlasın; aynı zamanda "bu klasörü biz yazdık" işareti
@@ -70,6 +71,8 @@ _TC = re.compile(r"(?<![0-9A-Za-z])[1-9]\d{10}(?![0-9A-Za-z])")
 # Sabit ya da cep telefonu (0532 123 45 67, 05321234567, 216 555 46 21); PDF'te satır kırılabilir.
 _TEL = re.compile(r"(?<![\d•])0?[2-5]\d{2}\s?\d{3}\s?\d{2}\s?\d{2}(?!\d)")
 DOSYA_UZANTILARI = {".pdf", ".docx", ".png"}  # başka tür (xlsx, zip…) yayımlanmaz
+# Bilgi sayfasındaki resmî üniversite bağlantıları (belge, takvim, bölüm sitesi): yalnız bağlantı.
+RESMI = re.compile(r"https://([\w-]+\.)*balikesir\.edu\.tr(/|$)")
 _DIS = ("#", "mailto:", "tel:", "data:", "javascript:")
 KAPALI = ""  # hedef bulucunun "bu adres dışa aktarılmadı" yanıtı
 NOT = "Tanıtımda kapalı"
@@ -147,7 +150,7 @@ def gecisleri_bagla(cikti: Path, adresler: dict[str, str]) -> None:
         dosya = yol.relative_to(cikti).as_posix()
         metin = yol.read_text(encoding="utf-8")
         gorunum = {"komisyon": "komisyon", ".": "bas"}.get(dosya.split("/")[0], "ogrenci")
-        if dosya == "index.html":
+        if dosya in ("index.html", BILGI):
             gorunum = "bas"
         for ad, hedef in adresler.items():
             goreli = posixpath.relpath(hedef, posixpath.dirname(dosya) or ".")
@@ -376,7 +379,11 @@ def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
     )
     bugun = timezone.localdate()
     # shortcut: iş günleri dışa aktarım gününden 2 yıl ileriye kadar; sonrası sayılmaz.
-    gunler = [g.isoformat() for g in is_gunleri(bugun, bugun + timedelta(days=730), False)]
+    son = bugun + timedelta(days=730)
+    # K-38: sunucuyla aynı hesap; cumartesi beyanına göre JS iki listeden birini seçer.
+    gunler = {
+        cevap: [g.isoformat() for g in is_gunleri(bugun, son, cevap == "E")] for cevap in "EH"
+    }
     goreli = posixpath.relpath(sonraki, posixpath.dirname(YENI))
     sonuc = render_to_string(
         "basvurular/_tanitim_yeni_sonuc.html",
@@ -422,7 +429,7 @@ def baglantilari_denetle(cikti: Path) -> list[str]:
         adresler = [html.unescape(d) for _, d in _BAGLANTI.findall(metin)]
         adresler += _CSS_URL.findall(metin)
         for adres in adresler:
-            if adres.startswith(_DIS):
+            if adres.startswith(_DIS) or RESMI.match(adres):
                 continue
             govde = adres.split("#")[0]
             hedef = (yol.parent / govde).resolve()
@@ -460,7 +467,7 @@ def gizli_denetle(cikti: Path, yasaklar: list[str]) -> list[str]:
                 sorunlar.append(f"{ad}: {bulgu}")
             sorunlar += [
                 f"{ad}: e-posta {alan}"
-                for alan in set(_EPOSTA.findall(metin))
+                for alan in {m[1] for m in _EPOSTA.finditer(metin) if m[0] != STAJ_BURO_EPOSTA}
                 if not alan.endswith((".test", ".invalid"))
             ]
     return sorunlar
@@ -524,14 +531,17 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
         },
     )
     statik = urlsplit(settings.STATIC_URL).path
-    gezgin._yaz(
-        "index.html",
-        yeniden_yaz(
-            formlari_kapat(giris),
-            "index.html",
-            lambda a: "static/" + a.removeprefix(statik) if a.startswith(statik) else None,
-        ).encode(),
-    )
+    koktekiler = {reverse("giris"): "index.html", reverse("bilgi"): BILGI}
+
+    def kok_hedef(adres: str) -> str | None:
+        if adres.startswith(statik):
+            return "static/" + adres.removeprefix(statik)
+        return koktekiler.get(adres)
+
+    # Girişsiz bilgi sayfası giriş sayfasının yanında, kökte.
+    bilgi = Client(HTTP_HOST="localhost").get(reverse("bilgi")).content.decode()
+    gezgin._yaz(BILGI, yeniden_yaz(formlari_kapat(bilgi), BILGI, kok_hedef).encode())
+    gezgin._yaz("index.html", yeniden_yaz(formlari_kapat(giris), "index.html", kok_hedef).encode())
     gecisleri_bagla(cikti, {
         "komisyon": komisyon_adresi,
         "ogrenci": ogrenciler[0]["adres"] if ogrenciler else "index.html",

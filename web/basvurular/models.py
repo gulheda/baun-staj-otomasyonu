@@ -28,12 +28,14 @@ from django_fsm import (
 from simple_history.models import HistoricalRecords
 from simple_history.signals import pre_create_historical_record
 
+from staj_denetim.dogrulayicilar import eh_coz
 from staj_denetim.sonuc import Karar
 from staj_denetim.sonuc import KararTuru as MotorKararTuru
 
-# K-35: EK-2 gereken başvuru imzalı EK-2 yüklenmeden gönderilemez ve onaylanamaz.
-# False yapılırsa akış durmaz, yalnız "EK-2 eksik" uyarısı kalır.
-EK2_ENGELLER = True
+# K-38: EK-2 staj bitince dekontla e-postayla gönderilir; başvuru onayını engellemez.
+# True yapılırsa (eski K-35) imzalı EK-2 yüklenmeden başvuru gönderilemez ve onaylanamaz.
+EK2_ENGELLER = False
+STAJ_BURO_EPOSTA = "mfstaj@balikesir.edu.tr"
 
 
 class KullaniciYoneticisi(BaseUserManager):
@@ -209,7 +211,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     aydinlatma_okuma_zamani = models.DateTimeField(
         "aydınlatma metninin okunma zamanı", null=True, blank=True, editable=False
     )
-    # EK-1 formundaki ücret ve kamu kurumu yanıtlarından hesaplanır (W-33, K-35).
+    # EK-1 formundaki ücret, kamu kurumu ve devlet katkısı yanıtlarından hesaplanır (K-38).
     ek2_gerekli = models.BooleanField("EK-2 gerekli", default=False, editable=False)
     sicil_fisi_geldi_tarihi = models.DateTimeField(
         "sicil fişinin geldiği zaman", null=True, blank=True, editable=False
@@ -262,6 +264,13 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         ek1 = getattr(self, "ek1_formu", None)
         return ek1.staj_gunleri if ek1 else []
 
+    @property
+    def cumartesi_sayilir(self) -> bool:
+        """K-38: "işyeri cumartesi çalışıyor" beyanı yeterli; komisyon onayı gerekmez.
+        Kural motoruyla (madde 26) aynı çözüm: eski kayıtlardaki "Evet" gibi yazımlar da sayılır."""
+        ek1 = getattr(self, "ek1_formu", None)
+        return bool(ek1) and eh_coz(ek1.cumartesi) is True
+
     def ilk_gonderim_gunu(self, baslangic: date | None) -> date | None:
         """K-34: başlangıç ilk gönderimdekiyle aynıysa o günü verir; yoksa None (bugün esas)."""
         ilk = (
@@ -270,6 +279,25 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             .last()
         )
         return timezone.localdate(ilk[0]) if ilk and ilk[1] == baslangic else None
+
+    @property
+    def ek2_acik(self) -> bool:
+        """Öğrenci EK-2 formunu doldurabilir mi (K-38: staj bitince gider, tamamlanana dek açık)."""
+        if not self.ek2_gerekli or self.model_akisi:
+            return False
+        if EK2_ENGELLER:
+            return self.ogrenci_duzenleyebilir
+        return self.durum not in {self.Durum.TAMAMLANDI, self.Durum.AKTARILDI}
+
+    @property
+    def devlet_katkisi_sorulmadi(self) -> bool:
+        """K-38 öncesi ücretli, kamu dışı başvuru: yanıtlanana kadar EK-2 gerekli sayılmaz."""
+        ek1 = getattr(self, "ek1_formu", None)
+        if ek1 is None or (ek1.ucret, ek1.kamu_kurumu, ek1.devlet_katkisi) != ("E", "H", ""):
+            return False
+        if EK2_ENGELLER:
+            return self.ogrenci_duzenleyebilir
+        return self.durum not in {self.Durum.TAMAMLANDI, self.Durum.AKTARILDI}
 
     @property
     def model_akisi(self) -> bool:
@@ -593,7 +621,10 @@ class BotSorusu(models.Model):
     YER_TUTUCULAR = (BILGI_YOK, MODEL_YOK)
     YANIT_SINIRI = 4000
 
-    soran = models.ForeignKey(Kullanici, on_delete=models.PROTECT, related_name="bot_sorulari")
+    # Boşsa komisyonun yayımladığı sık sorulan soru (K-38, göç 0019): öğrenci sorusu değil.
+    soran = models.ForeignKey(
+        Kullanici, on_delete=models.PROTECT, related_name="bot_sorulari", null=True, blank=True
+    )
     soru = models.TextField("soru (maskeli)")
     yanit = models.TextField("yapay zekâ yanıtı")
     kaynaklar = models.JSONField("kaynaklar", default=list, blank=True)
@@ -777,6 +808,9 @@ class Ek1Formu(models.Model):
     cumartesi = models.CharField("cumartesi çalışma", max_length=5, blank=True)
     ucret = models.CharField("ücret alıyor musunuz?", max_length=5, blank=True)
     kamu_kurumu = models.CharField("staj yeri kamu kurumu mu?", max_length=5, blank=True)
+    devlet_katkisi = models.CharField(
+        "işyeri ücretin bir kısmını devletten isteyecek mi?", max_length=5, blank=True
+    )
     # Yalnız dönem stajı (EK-1A, Madde 6-c): haftanın staj günleri, 0=Pazartesi … 5=Cumartesi.
     staj_gunleri = models.JSONField("staj günleri", default=list, blank=True)
     ders_yok_beyani = models.BooleanField(

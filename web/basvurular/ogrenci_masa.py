@@ -14,7 +14,7 @@ from django.utils import formats, timezone
 from .ek2 import ek2_eksigi
 from .forms import _DOSYA_KURALLARI
 from .komisyon import _ust_kagit
-from .models import EK2_ENGELLER, Basvuru, Belge, DenetimIsi, HocaKontrolu
+from .models import EK2_ENGELLER, STAJ_BURO_EPOSTA, Basvuru, Belge, DenetimIsi, HocaKontrolu
 from .templatetags.arayuz import _TAMAMLANAN, adimlar
 
 D = Basvuru.Durum
@@ -207,7 +207,7 @@ def _ek1_isi(
 
 
 def _ek2_isi(basvuru: Basvuru, belgeler: dict) -> dict:
-    """K-35: imzalı EK-1'den sonra, gönderimden önce EK-2 doldurulur ve imzalı yüklenir."""
+    """EK2_ENGELLER açıkken (eski K-35): imzalı EK-1'den sonra EK-2 doldurulup imzalı yüklenir."""
     form_adresi = reverse("ek2_formu", args=[basvuru.pk])
     uretilen = belgeler.get(Belge.Tur.EK2_URETILEN)
     uretim = (
@@ -232,7 +232,7 @@ def _ek2_isi(basvuru: Basvuru, belgeler: dict) -> dict:
     if not uretilen:
         return {
             "baslik": "Sırada EK-2 var",
-            "aciklama": "Ücretli stajda EK-2 zorunlu. Firma ve banka bilgilerini yaz.",
+            "aciklama": "Firma ve banka bilgilerini yaz.",
             "eylem": _baglanti("EK-2 formunu doldur", form_adresi),
             "hayalet": "EK-2",
         }
@@ -378,13 +378,20 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     if basvuru.ek2_gerekli and masa["hayalet"] not in ("EK-2", "İmzalı EK-2"):
         # Tek satır: EK-2 durumu ve varsa bağlantılar.
         baglantilar = []
-        if basvuru.ogrenci_duzenleyebilir and not basvuru.model_akisi:
+        if basvuru.ek2_acik:
             baglantilar.append(_baglanti("EK-2 formu", reverse("ek2_formu", args=[basvuru.pk])))
         if ek2 := belgeler.get(Belge.Tur.EK2_URETILEN):
             baglantilar.append(_baglanti("EK-2'yi indir", reverse("belge_indir", args=[ek2.pk])))
-        eksik = ek2_eksigi(basvuru, belgeler)
-        masa["ek2"] = {"etiket": "EK-2 eksik" if eksik else "EK-2 yüklendi",
-                       "baglantilar": baglantilar}
+        if EK2_ENGELLER:
+            etiket = "EK-2 eksik" if ek2_eksigi(basvuru, belgeler) else "EK-2 yüklendi"
+        else:  # K-38: onayı beklemez, staj bitince e-postayla gider.
+            etiket = f"EK-2'yi staj bitince dekontla {STAJ_BURO_EPOSTA} adresine gönder."
+        masa["ek2"] = {"etiket": etiket, "baglantilar": baglantilar}
+    elif basvuru.devlet_katkisi_sorulmadi:
+        masa["ek2"] = {
+            "etiket": "İşyeri ücretin bir kısmını devletten isteyecek mi?",
+            "soru": reverse("devlet_katkisi", args=[basvuru.pk]),
+        }
 
     if masa["baslik"] == _BEKLE:
         masa["baslik"] = _SIRA.get(durum, _BEKLE)

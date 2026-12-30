@@ -437,9 +437,9 @@ Kurallar formdaki bölümlerin sırasıyla verilmiştir. Madde numaraları, belg
 
 - Öğrenci onayı kısmına tarih yazılmıştır ve tarih biçimine uyar.
 - Onay tarihi, belgenin yükleme tarihinden sonra değildir.
-- Belgenin yükleme tarihi, staj başlangıcından en az 20 gün öncedir.
+- Belgenin yükleme tarihi, staj başlangıcından en az 10 gün öncedir.
 
-**Not:** Formdaki notta "staj başlangıç tarihinden yirmi (20) gün önce teslim eder" yazar; kural kâğıttaki bu ifadeye göre uygulanır. "Teslim" belgenin sisteme yüklenmesi olarak yorumlanır; bütün belgelerin yükleme tarihi bilinmektedir.
+**Not:** Formdaki notta "staj başlangıç tarihinden yirmi (20) gün önce teslim eder" yazar; staj komisyonunun güncel kuralına göre (K-38) 10 gün uygulanır. "Teslim" belgenin sisteme yüklenmesi olarak yorumlanır; bütün belgelerin yükleme tarihi bilinmektedir.
 
 <a id="m22"></a>
 
@@ -482,8 +482,8 @@ Kurallar formdaki bölümlerin sırasıyla verilmiştir. Madde numaraları, belg
 
 - "Yapacağı Staj Türü ve Gün Sayısı" alanında 20 gün yazar. Yaz stajı her zaman 20 iş günüdür.
 - Başlama ve bitiş tarihleri arasındaki iş günü sayısı tam 20'dir.
-- Resmî ve dinî bayramlar iş günü sayılmaz.
-- Cumartesi alanı "E" ise cumartesiler de iş günü sayılır.
+- Resmî ve dinî bayramlar iş günü sayılmaz. Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır.
+- Cumartesi alanı "E" ise (öğrencinin "işyeri cumartesi çalışıyor" beyanı) cumartesiler de iş günü sayılır; ayrıca komisyon onayı gerekmez.
 - Staj, bahar dönemi bütünleme sınavları bittikten sonra başlar ve sonraki güz yarıyılı başlamadan biter. Böylece sınav ve bütünleme dönemleriyle çakışmaz. Tarihler aşağıdaki akademik takvimden alınır.
 
 * **Doğru** 03.08–28.08.2026: 20 iş günü; 30 Ağustos pazara denk geliyor.
