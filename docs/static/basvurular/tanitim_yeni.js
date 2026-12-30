@@ -10,6 +10,7 @@
     var form = document.querySelector("form[data-tanitim-acik]");
     var sonuc = document.getElementById("tanitim-sonuc");
     if (!form || !sonuc) return;
+    // Sunucuyla aynı hesap (K-38): yarım günler tam sayılır, cumartesi beyan edilirse sayılır.
     var isGunleri = JSON.parse(document.getElementById("tanitim-is-gunleri").textContent);
     ZORUNLU.forEach(function (ad) { if (form.elements[ad]) form.elements[ad].required = true; });
     // Canlıdaki "Kontrol et" burada tek gönderim düğmesi olur.
@@ -43,11 +44,12 @@
         hatalar.push(hata("bitis", "Bitiş başlangıçtan sonra olmalı."));
       } else if (bas && bit) {
         var ilk = form.elements.baslangic.value, son = form.elements.bitis.value;
-        var sayi = isGunleri.filter(function (g) { return g >= ilk && g <= son; }).length;
+        var cumartesi = form.elements.cumartesi && form.elements.cumartesi.value === "E";
+        var sayi = isGunleri[cumartesi ? "E" : "H"].filter(function (g) { return g >= ilk && g <= son; }).length;
         if (sayi < 20) hatalar.push(hata("bitis", "Staj en az 20 iş günü olmalı (şu an " + sayi + ")."));
       }
-      // Madde 21: başvuru staj başlangıcından en az 20 gün önce.
-      if (bas && Math.round((bas - bugun) / GUN) < 20) hatalar.push(hata("baslangic", "Başlangıç bugünden en az 20 gün sonra olmalı."));
+      // Madde 21 (K-38): başvuru staj başlangıcından en az 10 gün önce.
+      if (bas && Math.round((bas - bugun) / GUN) < 10) hatalar.push(hata("baslangic", "Başlangıç bugünden en az 10 gün sonra olmalı."));
       if (hatalar.length) {
         var girdi = hatalar[0].querySelector("input");
         if (girdi) girdi.focus();

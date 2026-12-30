@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="tr" data-tema="koyu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <link rel="icon" href="data:,">
+  
+  <title>Staj bilgileri</title>
+  <link rel="preload" href="../static/basvurular/fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../static/basvurular/site.css">
+  <script src="../static/basvurular/tema.js"></script>
+  <script src="../static/basvurular/hareket.js"></script>
+<script src="../static/basvurular/tanitim.js" defer></script></head>
+<body class="">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 5l1.4 1.4M17.6 17.6 19 19M3 12h2M19 12h2M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9v10h14V9M10 19v-5h4v5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+    <symbol id="i-uyari" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-soru" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="i-bilgi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
+  </svg>
+  <a class="atla" href="#icerik">İçeriğe geç</a>
+  <div class="kabuk">
+    <p role="note" class="tanitim"><strong>TANITIM MODU</strong> <span class="tanitim-not">Statik tanıtım — sentetik veri, işlemler kapalı</span><span class="tanitim-gecis" role="navigation" aria-label="Tanıtım görünümü"><a href="../komisyon/komisyon-masa.html">Komisyon <span>görünümü</span></a><a href="../ogrenci-1/basvurularim.html" aria-current="true">Öğrenci <span>görünümü</span></a><a href="../index.html">Başa dön</a></span></p>
+
+    <header class="cubuk">
+      
+      <a href="basvurularim.html" class="marka">
+        <b>Staj Başvurum</b>
+        <span>Bilgisayar Mühendisliği</span>
+      </a>
+      
+        <button type="button" class="menu-dugmesi" aria-controls="cubuk-panel" aria-expanded="false" data-acilir hidden>
+          <svg class="i"><use href="#i-menu"/></svg><span>Menü</span>
+        </button>
+        <div class="cubuk-panel" id="cubuk-panel">
+          <nav class="ust-gezinme" aria-label="Ana gezinme">
+            <ul>
+              
+                <li><a href="basvurularim.html"><svg class="i"><use href="#i-file"/></svg>Başvurularım</a></li>
+                <li><a href="../ogrenci-yeni/basvuru.html"><svg class="i"><use href="#i-plus"/></svg>Yeni başvuru</a></li>
+                <li><a href="bilgi.html" aria-current="page"><svg class="i"><use href="#i-bilgi"/></svg>Staj bilgileri</a></li>
+              
+            </ul>
+          </nav>
+          <div class="cubuk-sag">
+            <button type="button" class="tema-dugmesi" data-tema-dugmesi hidden>
+              <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
+            </button>
+            <div class="kisi">
+              <button type="button" class="kim-harf" aria-controls="kisi-menu" aria-expanded="false" aria-label="Hesap: Derya Kurgu" data-acilir hidden>DK</button>
+              <div class="kisi-menu" id="kisi-menu">
+                <p class="kim-metin">
+                  <span class="kim-ad">Derya Kurgu</span>
+                  <span class="kim-rol">Öğrenci</span>
+                </p>
+                <ul>
+                  <li><a href="soru.html">Soru sor</a></li>
+                  
+                  <li><a href="aydinlatma.html">Aydınlatma metni</a></li>
+                </ul>
+                <a class="yan-dugme" href="../index.html"><svg class="i"><use href="#i-exit"/></svg>Çıkış yap</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+    </header>
+    <div class="sayfa-govde">
+      <div class="ust"><div class="ust-sol"></div></div>
+      <main id="icerik" class="icerik icerik-genis">
+        
+        
+  <div class="bilgi">
+    <header class="bilgi-bas">
+      <h1>Staj <em>bilgileri</em></h1>
+      <p class="ikincil">Başvurudan sonuca kurallar ve adımlar.</p>
+      
+        <a class="dugme dugme-birincil" href="../ogrenci-yeni/basvuru.html">Staj başvurusu yap</a>
+      
+    </header>
+
+    <ul class="bilgi-sayilar">
+      <li><b>20 iş günü</b><span>Her staj. Staj I ve II toplam 40 iş günü.</span></li>
+      <li><b>10 gün önce</b><span>Başvuru, staj başlangıcından en az bu kadar önce.</span></li>
+      <li><b>30 gün içinde</b><span>Belgeler: yazın güz başlayınca, dönem içinde staj bitince.</span></li>
+    </ul>
+
+    <section aria-labelledby="b-zaman">
+      <h2 id="b-zaman">Ne zaman başvurulur?</h2>
+      <div class="bilgi-iki">
+        <div class="panel">
+          <h3>2027 yaz stajı</h3>
+          <p class="bilgi-tarih">1 Haziran – 15 Temmuz</p>
+          <p class="ikincil">Staj 3 Temmuz – güz yarıyılı başlangıcı arasında yapılır.</p>
+        </div>
+        <div class="panel">
+          <h3>Dönem içi staj</h3>
+          <p class="bilgi-tarih">Her ayın 10'una kadar</p>
+          <p class="ikincil">Haftada en az 3 gün; o günlerde devamı zorunlu dersin olmamalı.</p>
+        </div>
+      </div>
+      <p class="ikincil">Pazar ve bayramlar sayılmaz; işyeri cumartesi çalışıyorsa cumartesi sayılır.</p>
+    </section>
+
+    <section aria-labelledby="b-surec">
+      <h2 id="b-surec">Staj süreci</h2>
+      <ol class="giris-adimlar bilgi-adimlar">
+        <li><span>Staj yerini bul</span><small>Yazılım ya da donanım işi ve sorumlu bir mühendis olmalı.</small></li>
+        <li><span>Başvurunu hazırla</span><small>Bilgileri gir, kabul formunu indir; sen ve işyeri ıslak imzalayın.</small></li>
+        <li><span>Formu yükleyip gönder</span><small>Başlangıçtan en az 10 gün önce. Karar e-postayla gelir.</small></li>
+        <li><span>Aslını teslim et</span><small>Onaydan sonra ıslak imzalı aslı bölüm sekreterliğine.</small></li>
+        <li><span>Sigortana bak</span><small>Başlangıca 3 gün kala e-Devlet'te SGK girişini kontrol et.</small></li>
+        <li><span>Stajını yap</span><small>Her gün için deftere en az bir imzalı, kaşeli sayfa.</small></li>
+        <li><span>Belgeleri teslim et</span><small>Defter tek PDF olarak sisteme; sicil fişi kapalı zarfla elden.</small></li>
+        <li><span>Sonucu gör</span><small>İtiraz 5 iş günü içinde bölüm başkanlığına dilekçeyle.</small></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="b-kurallar">
+      <h2 id="b-kurallar">Bütün kurallar</h2>
+      <div class="bilgi-konular">
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Süre ve sayı</h3></summary>
+          <ul class="bilgi-maddeler"><li>Zorunlu staj toplam 40 iş günüdür: Staj I 20 iş günü, Staj II 20 iş günü.</li><li>Staj I&#x27;i bu sistemden önce yapıp kabul ettiren öğrenci Staj I için yeniden başvurmaz; bunu Staj II başvurusundan önce komisyona bildirir, komisyon eski kayda bakar.</li><li>Bölümde gönüllü staj yoktur.</li><li>Pazar günleri ile resmî ve dinî bayramlar iş günü sayılmaz. Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır.</li><li>Hafta beş iş günüdür. İşyeri cumartesi çalışıyorsa cumartesi de iş günü sayılır: öğrencinin başvuruda beyan etmesi yeterlidir, ayrıca komisyon onayı gerekmez. İşyeri bunu sicil fişinde de belirtir.</li><li>Başlangıç ile bitiş arasında tam 20 iş günü olmalıdır; kabul formunda yazandan fazla staj yapılamaz.</li><li>Bitiş tarihini öğrenci yazar; sistem aradaki iş günlerini sayar, 20 tutmuyorsa uyarır.</li><li>Stajın pazartesi başlaması beklenir; başka bir günde başlayacaksanız gerekçesi komisyona bildirilir.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Ne zaman yapılır?</h3></summary>
+          <ul class="bilgi-maddeler"><li>Staj yazın ya da dönem içinde yapılabilir. En erken zaman, eğitime başlanan yılın bahar yarıyılı sınavlarının bitişidir.</li><li>Yaz stajı bahar bütünleme sınavları bittikten sonra başlar, güz yarıyılı başlamadan biter. Başvurular 1 Haziran&#x27;da açılır; son başvuru gününü komisyon her yıl belirler.</li><li>Dönem içi staj güz ya da bahar yarıyılında, haftada en az üç gün yapılır. Başvuru her ayın 10&#x27;una kadar (10&#x27;u dahil) yapılır.</li><li>Staj I için en uygun zaman 2. sınıftan, Staj II için 3. sınıftan sonraki yazdır. Bu bir öneridir; şartları sağlayan dönem içinde ya da 4. sınıftan sonra da yapabilir.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Dönem içi staj</h3></summary>
+          <ul class="bilgi-maddeler"><li>Güz ve bahar yarıyılında haftada en az üç gün staj yapılır; cumartesi de seçilebilir.</li><li>Staj günlerinde devam zorunluluğu olan ders bulunmamalıdır. Devam zorunluluğu olmayan ders engel değildir.</li><li>Mezun durumdaki öğrenci transkriptini, diğer öğrenciler ders programını (OBS&#x27;den) komisyona iletir; staj günlerinde devamı zorunlu ders olmadığını başvuruda beyan eder.</li><li>Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir.</li><li>Bütün derslerini almış, yalnız devam zorunluluğu olmayan FF&#x27;li dersleri kalmış öğrenci sınav dönemleri dışında staj yapabilir.</li><li>Dersleri devam eden öğrenci bütünleme döneminde staj yapamaz.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>İşyeri</h3></summary>
+          <ul class="bilgi-maddeler"><li>Staj yerini öğrenci bulur; sorumluluk öğrencidedir.</li><li>İşyerinde yazılım ya da donanım alanında bilgisayar mühendisliği faaliyeti yürütülmelidir.</li><li>İşyerinde bilgisayar ya da yazılım mühendisi veya bu alanda çalışan başka daldan bir sorumlu mühendis bulunmalıdır; yoksa orada staj yapılamaz.</li><li>İşyerinin uygunluğuna staj komisyonu karar verir; belirli bir firma için önceden onay verilmez.</li><li>İşyeri isterse stajın zorunlu olduğunu gösteren belge verilir (Belgeler bölümünde).</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Başvuru</h3></summary>
+          <ul class="bilgi-maddeler"><li>Başvuru yalnız bu sistemden yapılır.</li><li>Bilgileri ekrana girin, sistemin doldurduğu kabul formunu indirin, imzalayın; işyeri imzalayıp kaşelesin. Taranmış formu yükleyip başvuruyu gönderin.</li><li>Yaz stajının formu EK-1 (KDYS.FR.0296), dönem içi stajın formu EK-1A&#x27;dır.</li><li>İmza ve kaşe ıslak olmalıdır; resim olarak yapıştırılmış imza ve kaşe kabul edilmez.</li><li>Başvuru staj başlangıcından en az 10 gün önce yapılır. Formun altında 20 gün yazsa da 10 gün uygulanır. Geç gönderilen başvuruda staj geçersiz sayılabilir.</li><li>Yaz stajı başvurusu 1 Haziran&#x27;da açılır, o yılın son başvuru gününün sonunda kapanır.</li><li>Dönem içi staj başvurusu her ayın 10&#x27;una kadar (10&#x27;u dahil) yapılır.</li><li>Gönderdikten sonra bir değişiklik gerekirse komisyona bildirin; komisyon düzeltme isterse başvuru yeniden açılır.</li><li>Komisyon başvuruyu onaylar ya da düzeltme ister. Sonuç sistemde görünür ve e-postayla bildirilir. Onay olmadan staja başlanmaz.</li><li>Onaydan sonra kabul formunun ıslak imzalı ve kaşeli aslını bölüm sekreterliğine verin.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Değişiklik ve iptal</h3></summary>
+          <ul class="bilgi-maddeler"><li>Onaylanan stajın tarihini ya da işyerini değiştirmek veya stajı iptal etmek için çok geçerli bir sebep gerekir (işyerinden kaynaklı, sağlık ve benzeri); kararı komisyon verir.</li><li>Tarih değişikliği ve vazgeçme stajdan en az 5 gün önce dilekçeyle fakülteye de bildirilir: mfstaj@balikesir.edu.tr</li><li>Değişiklik kabul edilirse komisyonun istediği yeni form imzalatılır; yeni onay olmadan staja başlanmaz.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Sağlık raporu</h3></summary>
+          <ul class="bilgi-maddeler"><li>Staj sırasında rapor alırsanız rapor tarihlerini ve dosyasını aynı gün staj komisyonuna bildirin; raporu staj bürosuna da e-postayla iletin: mfstaj@balikesir.edu.tr</li><li>Komisyonun onayladığı raporun staj gününe denk gelen iş günleri sayılmaz; eksik günler sonra tamamlanır.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>SGK</h3></summary>
+          <ul class="bilgi-maddeler"><li>Staj süresince SGK primlerini fakülte yatırır.</li><li>Başlangıca 3 gün kala e-Devlet&#x27;teki &quot;4A İşe Giriş Çıkış Bildirimi&quot; sayfasından girişinize bakın. Giriş yoksa staja başlamayın, komisyona hemen haber verin.</li><li>SGK işlemleri için: mfstaj@balikesir.edu.tr</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Yurt dışı staj</h3></summary>
+          <ul class="bilgi-maddeler"><li>Yurt içi stajın kuralları geçerlidir. SGK girişi istenmez, bölüm onayı yeterlidir.</li><li>Fakültenin kaza sigortası yurt dışında geçmez; sigortanızı kendiniz yaptırırsınız.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Ücretli staj (EK-2)</h3></summary>
+          <ul class="bilgi-maddeler"><li>EK-2 (KDYS.FR.0298, İşsizlik Fonu Katkısı Bilgi Formu) yalnız işyeri ücret ödeyecek ve ücretin bir kısmını devletten isteyecekse doldurulur. Başvuruda bu soruyu yanıtlarsınız.</li><li>Kamu kurumlarında staj yapanlar EK-2 doldurmaz.</li><li>EK-2&#x27;yi sistem bilgilerinizle doldurur. Staj bitince EK-2&#x27;yi ücretin ödendiğini gösteren banka dekontuyla mfstaj@balikesir.edu.tr adresine gönderin. Dekont gönderilmezse işyerine ödeme yapılmaz.</li><li>EK-2 başvurunun onayını beklemez; onay EK-2&#x27;ye bağlı değildir.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>OBS</h3></summary>
+          <ul class="bilgi-maddeler"><li>Sigorta girişi oluştuktan sonra staj bilgilerini OBS&#x27;deki staj bölümüne girin. OBS&#x27;de onayın görünmemesi staja başlamayı engellemez.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Staj defteri</h3></summary>
+          <ul class="bilgi-maddeler"><li>Bölümün kapak ve sayfa şablonlarını kullanın (Belgeler bölümünde).</li><li>Her staj günü için en az bir sayfa yazılır; her sayfayı işyeri sorumlusu imzalar ve kaşeler.</li><li>12 punto Arial, Calibri, Tahoma ya da Times New Roman kullanın. Fotoğraf, ekran görüntüsü ve kod eklenebilir.</li><li>Defteri eksiksiz ve okunaklı tarayıp tek PDF olarak sisteme yükleyin. Kâğıt defter yalnız istenirse verilir.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Sicil fişi</h3></summary>
+          <ul class="bilgi-maddeler"><li>Staj bitince işyeri doldurur, zarfa koyar ve zarfı kaşe ya da mühürle kapatır.</li><li>Zarfın üstüne ad soyad, öğrenci numarası, bölüm, staj yeri ve staj tarihleri yazılır; kapalı zarf elden teslim edilir.</li><li>Defter teslim edilmeden sicil fişi kabul edilmez.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Teslim süresi</h3></summary>
+          <ul class="bilgi-maddeler"><li>Yaz stajı: güz yarıyılı başladıktan sonraki 30 gün içinde.</li><li>Dönem içi staj: staj bittikten sonraki 30 gün içinde.</li><li>İki staj birlikte teslim edilebilir. Mezun durumdaki öğrenci defterini staj biter bitmez teslim edip hızlı değerlendirme isteyebilir.</li></ul>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Değerlendirme ve itiraz</h3></summary>
+          <ul class="bilgi-maddeler"><li>Komisyon defteri ve sicil fişini inceler; stajı kabul eder, bir kısmını kabul edip eksik günlerin tamamlanmasını ister ya da reddeder. Defterde düzeltme de isteyebilir.</li><li>Eksik günler tamamlanırken en az 10 günlük staj şartı aranmaz.</li><li>Sonuca, ilan edildikten sonraki 5 iş günü içinde bölüm başkanlığına dilekçeyle itiraz edilir.</li><li>Yatay ve dikey geçişle gelenlerin önceki stajlarını bölüm değerlendirir.</li><li>Belgede tahrifat yapan ya da çalışmadan defter düzenleyen öğrenci hakkında disiplin soruşturması açılır.</li></ul>
+        </details>
+      
+      </div>
+    </section>
+
+    <section aria-labelledby="b-belgeler">
+      <h2 id="b-belgeler">Belgeler</h2>
+      <p class="ikincil">EK-1, EK-1A ve EK-2'yi indirmen gerekmez; sistem bilgilerinle doldurur.</p>
+      <ul class="panel bilgi-belgeler">
+        
+          <li><a href="https://kalite.balikesir.edu.tr/formlar"><b>Boş formlar</b><span>Fakültenin kalite sayfası</span></a></li>
+        
+          <li><a href="https://oidb.balikesir.edu.tr/akademik-takvim"><b>Akademik takvim</b><span>Yılın kesin tarihleri</span></a></li>
+        
+          <li><a href="https://baunwebapi.balikesir.edu.tr/uploads/1737451599930.pdf"><b>Staj zorunluluk belgesi</b><span>İşyeri isterse verilir · PDF</span></a></li>
+        
+          <li><a href="https://baunwebapi.balikesir.edu.tr/uploads/1737451725959.docx"><b>Staj defteri kapağı</b><span>Defterin ilk sayfası · Word</span></a></li>
+        
+          <li><a href="https://baunwebapi.balikesir.edu.tr/uploads/1737451849741.docx"><b>Staj defteri sayfası</b><span>Her staj günü için en az bir tane · Word</span></a></li>
+        
+          <li><a href="https://baunwebapi.balikesir.edu.tr/uploads/1737451671710.docx"><b>Staj sicil fişi</b><span>Staj bitince işyeri doldurur · Word</span></a></li>
+        
+          <li><a href="https://baunwebapi.balikesir.edu.tr/uploads/1737451478850.pdf"><b>Staj Yönergesi</b><span>Fakültenin yönergesi · PDF</span></a></li>
+        
+      </ul>
+    </section>
+
+    <section aria-labelledby="b-sss">
+      <h2 id="b-sss">Sık sorulanlar</h2>
+      <div class="bilgi-konular">
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Staj defterini teslim etmek zorunda mıyım, nasıl teslim ederim?</h3></summary>
+          <p>Evet, defteri teslim etmeniz gerekir. Defteri eksiksiz ve okunaklı tarayıp tek PDF olarak sisteme yükleyin; kâğıt defteri yalnız istenirse verirsiniz. Süre yaz stajında güz yarıyılı başladıktan sonraki 30 gün, dönem içi stajda staj bittikten sonraki 30 gündür. Defter teslim edilmeden sicil fişi kabul edilmez.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Sicil fişi zarfına imza ve kaşe gerekir mi?</h3></summary>
+          <p>Zarfın kapandığı yere işyerinin kaşesi ya da mührü vurulmalı; yalnız imza yetmez. Böylece zarfın açılmadığı anlaşılır.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Erasmus stajımı zorunlu staja saydırabilir miyim?</h3></summary>
+          <p>Evet. Önce Erasmus stajınızın bilgilerini staj komisyonuna bildirip onay alın. Staj defterini ve sicil fişini normal stajdaki gibi doldurup teslim edin.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Tarama uygulamasının sayfaya eklediği logo sorun olur mu?</h3></summary>
+          <p>Belgenin okunmasını engellemiyorsa sorun olmaz.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Belgeleri tarayıcıyla mı taratmalıyım, fotoğrafını mı çekmeliyim?</h3></summary>
+          <p>Fark etmez; önemli olan belgenin okunaklı yüklenmesidir.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Yalnız stajı kalmış öğrenci ne zaman staj yapabilir?</h3></summary>
+          <p>Mezuniyet şartlarını tamamlamış, yalnız stajı kalmış öğrenci yıl boyunca istediği zaman staj yapabilir. Ders seçmesi gerekmez.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Sicil fişi zarfını öğrenci işleri mi mühürler?</h3></summary>
+          <p>Hayır, zarfı işyeri kaşeler ya da mühürler.</p>
+        </details>
+      
+        <details class="panel om-detay bilgi-konu">
+          <summary><h3>Haftada iki günüm boş; dönem içi staj yapabilir miyim?</h3></summary>
+          <p>Hayır. Dönem içi staj haftada en az üç gün yapılır.</p>
+        </details>
+      
+      </div>
+    </section>
+
+    <section aria-labelledby="b-iletisim">
+      <h2 id="b-iletisim">İletişim</h2>
+      <dl class="panel bilgi-iletisim">
+        <div><dt>Kurallar ve başvurular</dt><dd><a href="soru.html">Soru sor</a></dd></div>
+        <div><dt>SGK ve EK-2</dt><dd><a href="mailto:mfstaj@balikesir.edu.tr">mfstaj@balikesir.edu.tr</a></dd></div>
+        <div><dt>Bölüm</dt><dd><a href="tel:+902666121400">(0266) 612 14 00</a> · Çağış Yerleşkesi, 10145 Balıkesir · <a href="https://ceng.balikesir.edu.tr">ceng.balikesir.edu.tr</a></dd></div>
+      </dl>
+    </section>
+  </div>
+
+      </main>
+    </div>
+  </div>
+  
+</body>
+</html>
