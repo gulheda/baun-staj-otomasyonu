@@ -204,9 +204,10 @@ def calistir(kok: str, goruntu: Path | None) -> list[str]:
             bekle_baslik(akis, ogr, "düzeltme")
             expect(ogr.locator(".om-not")).to_contain_text("Firma kaşesi okunmuyor")
             akis.cek(ogr, "6-ogrenci-duzeltme")
-            # K-39: form değişmediyse eski imzalı nüsha geçerli; masa doğrudan gönderim sunar.
-            if ogr.locator(".om-sec").count():
-                sec_ve_yukle(ogr, ozel["pdf"])
+            # K-39 eki: kaşe "uygun değil" işaretlendi; yeni (farklı) imzalı nüsha yüklenir.
+            yeni = gecici / "ek1-imzali-yeni.pdf"
+            yeni.write_bytes(ozel["pdf"].read_bytes() + b"\n%yeni")
+            sec_ve_yukle(ogr, yeni)
             ogr.locator('input[name="aydinlatma_okundu"]').check()
             ogr.get_by_role("button", name="Yeniden gönder").click()
             bekle_baslik(akis, ogr, "komisyon")

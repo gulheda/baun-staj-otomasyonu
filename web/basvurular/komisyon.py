@@ -483,6 +483,14 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                         basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=True).update(
                             etkin=False
                         )
+                    if any(
+                        getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
+                        for alan in HocaKontrolu.MADDELER
+                    ):
+                        # K-39 eki: imza/kaşe reddedildiyse form değişmese de yeni nüsha şart.
+                        basvuru.belgeler.filter(tur=Belge.Tur.EK1_IMZALI, etkin=True).update(
+                            etkin=False
+                        )
                     basvuru.duzeltme_iste(request.user, not_metni=kontrol.duzeltme_notu)
                     basvuru.save(update_fields=["durum"])
                 return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)

@@ -404,3 +404,34 @@ def test_yonetimde_basvuru_tarih_ve_firmasi_salt_okunur() -> None:
     from basvurular.admin import BasvuruAdmin
 
     assert {"baslangic_tarihi", "bitis_tarihi", "firma_adi"} <= set(BasvuruAdmin.readonly_fields)
+
+
+# --- K-39 eki (1): imza/kaşe reddedilen nüsha form değişmese de yenilenir -------------------
+
+
+def test_kase_reddedilince_eski_nushayla_yeniden_gonderilemez(
+    client: Client, basvuru: Basvuru, ogrenci: Kullanici, komisyon: Kullanici  # noqa: F811
+) -> None:
+    from test_basvuru_belgeleri import _yukle
+
+    _ek1_kaydet(client, basvuru, {})
+    _komisyona_gonder(client, basvuru)
+    client.force_login(komisyon)
+    adres = reverse("komisyon_basvuru_ayrinti", args=[basvuru.pk])
+    surum = client.get(adres).context["form"]["surum"].value()
+    uygun = dict.fromkeys(
+        ("yetkili_imzasi", "onay_tarihi", "ogrenci_imzasi", "ayni_nusha"), "UYGUN"
+    )
+    veri = uygun | {"firma_kasesi": "UYGUN_DEGIL", "surum": surum, "islem": "duzeltme_iste"}
+    veri["duzeltme_notu"] = "Firma kaşesi okunmuyor, yeniden yükleyin."
+    assert client.post(adres, veri).status_code == 302
+
+    client.force_login(ogrenci)
+    sayfa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).text
+    assert "Yeniden gönder" not in sayfa and 'value="EK1_IMZALI"' in sayfa
+    gonder = reverse("basvuru_gonder", args=[basvuru.pk])
+    assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 400
+    # Reddedilen dosyanın aynısı geri yüklenemez; yenisi kabul edilir.
+    assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "a.pdf", PDF).status_code == 400
+    assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "b.pdf", PDF + b"\n%2").status_code == 302
+    assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 302

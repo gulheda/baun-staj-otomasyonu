@@ -50,12 +50,15 @@ from .models import (
     Ek1Formu,
     Ek2Formu,
     GonderimPaketi,
+    HocaKontrolu,
     Itiraz,
     Kullanici,
     MaddeSonucu,
     OtomatikIslem,
 )
 from .ogrenci_masa import ogrenci_masasi
+
+YENI_NUSHA = "Yeni imzalı nüshayı yükleyin."
 
 
 def _rol_sayfasi(kullanici: Kullanici) -> str:
@@ -507,6 +510,12 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 and not basvuru.belgeler.filter(tur=Belge.Tur.EK1_URETILEN, etkin=True).exists()
             ):
                 form.add_error(None, f"Önce güncel {basvuru.form_adi} formunu oluşturun.")
+            elif belge.tur == Belge.Tur.EK1_IMZALI and _reddedilen_ek1_mi(
+                basvuru, form.cleaned_data["dosya"]
+            ):
+                form.add_error(
+                    None, f"Bu {basvuru.form_adi} nüshası geçersiz sayıldı. {YENI_NUSHA}"
+                )
             elif belge.tur == Belge.Tur.EK2_PDF and (hata := _ek2_yukleme_hatasi(
                 basvuru, form.cleaned_data["dosya"]
             )):
@@ -525,14 +534,35 @@ def _ek2_yukleme_hatasi(basvuru: Basvuru, dosya: UploadedFile) -> str | None:
         and basvuru.belgeler.filter(tur=Belge.Tur.EK2_URETILEN, etkin=True).exists()
     ):
         return "Önce EK-2 formunu doldurup EK-2'yi oluşturun."
+    if _dusen_nusha_mi(basvuru, Belge.Tur.EK2_PDF, dosya):
+        return f"Bu EK-2 nüshası geçersiz sayıldı. {YENI_NUSHA}"
+    return None
+
+
+def _dusen_nusha_mi(
+    basvuru: Basvuru, tur: str, dosya: UploadedFile, yuklenme_siniri: object = None
+) -> bool:
+    """Geçersiz sayılıp düşürülen nüshanın aynısı mı (aynı dosya yeniden yüklenemez)."""
     ozet = sha256()
     for parca in dosya.chunks():
         ozet.update(parca)
     dosya.seek(0)
-    eski = basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=False, sha256=ozet.hexdigest())
-    if eski.exists():
-        return "Bu EK-2 nüshası geçersiz sayıldı; yeni imzalı nüshayı yükleyin."
-    return None
+    eski = basvuru.belgeler.filter(tur=tur, etkin=False, sha256=ozet.hexdigest())
+    if yuklenme_siniri is not None:
+        eski = eski.filter(yukleme_zamani__lte=yuklenme_siniri)
+    return eski.exists()
+
+
+def _reddedilen_ek1_mi(basvuru: Basvuru, dosya: UploadedFile) -> bool:
+    """K-39 eki: komisyonun son kontrolde imza/kaşe için reddettiği nüsha geri yüklenemez.
+    (Form değişince düşen nüsha engellenmez; o yeni EK-1 ile zaten uyuşmaz, komisyon görür.)"""
+    kontrol = basvuru.hoca_kontrolleri.first()
+    if kontrol is None or not any(
+        getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
+        for alan in HocaKontrolu.MADDELER
+    ):
+        return False
+    return _dusen_nusha_mi(basvuru, Belge.Tur.EK1_IMZALI, dosya, kontrol.olusturma)
 
 
 def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
