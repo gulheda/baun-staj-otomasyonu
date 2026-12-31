@@ -14,7 +14,7 @@ register = template.Library()
 _KISA_GUNLER = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt")
 
 ADIMLAR = (
-    "EK-1 gönderildi",
+    "EK-1 gönderimi",
     "Komisyon incelemesi",
     "Komisyon onayı",
     "Büroya gönderim",
@@ -75,17 +75,22 @@ _SORUNLU = {D.DUZELTME_BEKLIYOR, D.DEFTER_DUZELTME, D.REDDEDILDI, D.IPTAL}
 @register.simple_tag
 def adimlar(basvuru: Basvuru) -> dict[str, object]:
     biten = _TAMAMLANAN.get(basvuru.durum, 0)
+    # W-41 UX2: reddedilen/iptal edilen başvuruda "şimdi" adımı yoktur; süreç durmuştur.
+    kapali = basvuru.durum in (D.REDDEDILDI, D.IPTAL)
+    form = basvuru.form_adi
     return {
         "biten": biten,
+        "kapali": kapali,
         "toplam": len(ADIMLAR),
         "oran": round(biten / len(ADIMLAR) * 100),
         "sorun": basvuru.durum in _SORUNLU,
         "metin": _SIMDI.get(basvuru.durum, ""),
         "liste": [
             {
-                "ad": ad,
-                "hal": "bitti" if i < biten else "simdi" if i == biten else "sirada",
-                "aciklama": _ADIM_ACIKLAMA[i],
+                # Dönem stajında kâğıt EK-1A'dır.
+                "ad": ad.replace("EK-1", form),
+                "hal": "bitti" if i < biten else "simdi" if i == biten and not kapali else "sirada",
+                "aciklama": _ADIM_ACIKLAMA[i].replace("EK-1", form),
             }
             for i, ad in enumerate(ADIMLAR)
         ],

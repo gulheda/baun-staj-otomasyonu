@@ -346,3 +346,17 @@ def test_onay_epostasi_islak_imzali_asli_hatirlatir(basvuru: Basvuru) -> None:  
         {"basvuru_id": 1, "durum": "Onaylandı", "sonraki": _SONRAKI[Basvuru.Durum.ONAYLANDI]},
     )
     assert "sekreterliğine" in metin
+
+
+def test_kapali_basvuruda_suren_adim_yok_taslakta_gonderim_adi() -> None:
+    """W-41 UX2/UX3: ret/iptalde "şimdi" adımı yok; ilk adım "EK-1 gönderimi" (dönemde EK-1A)."""
+    from basvurular.templatetags.arayuz import adimlar
+
+    ret = adimlar(Basvuru(durum=Basvuru.Durum.REDDEDILDI))
+    assert ret["kapali"] and all(a["hal"] != "simdi" for a in ret["liste"])
+    taslak = adimlar(Basvuru(durum=Basvuru.Durum.TASLAK))
+    assert taslak["liste"][0] == {
+        "ad": "EK-1 gönderimi", "hal": "simdi", "aciklama": taslak["liste"][0]["aciklama"]
+    }
+    donem = adimlar(Basvuru(durum=Basvuru.Durum.TASLAK, staj_turu=Basvuru.StajTuru.DONEM))
+    assert donem["liste"][0]["ad"] == "EK-1A gönderimi"

@@ -113,9 +113,9 @@
             {% csrf_token %}
             {% include "basvurular/_alanlar.html" with form=belge_formu %}
             {% if model_akisi %}
-              <p class="ipucu">EK-1 PDF ve EK-1 Excel zorunludur. EK-2 PDF isteğe bağlıdır.</p>
+              <p class="ipucu">EK-1 PDF ve EK-1 Excel zorunludur.{% if basvuru.ek2_gerekli %} EK-2 PDF isteğe bağlıdır.{% endif %}</p>
             {% else %}
-              <p class="ipucu">İmzalı {{ basvuru.form_adi }} PDF en fazla 10 MB olabilir. EK-2 PDF isteğe bağlıdır.</p>
+              <p class="ipucu">İmzalı {{ basvuru.form_adi }} PDF en fazla 10 MB olabilir.{% if basvuru.ek2_gerekli %} EK-2 PDF isteğe bağlıdır.{% endif %}</p>
             {% endif %}
             <div class="eylemler"><button type="submit" class="dugme">Belge yükle</button></div>
           </form>

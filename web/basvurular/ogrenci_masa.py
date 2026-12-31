@@ -479,7 +479,9 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     masa.update(
         {
             "adim": min(biten + 1, ilerleme["toplam"]),
-            "adim_adi": ilerleme["liste"][min(biten, ilerleme["toplam"] - 1)]["ad"],
+            "adim_adi": basvuru.get_durum_display()
+            if ilerleme["kapali"]
+            else ilerleme["liste"][min(biten, ilerleme["toplam"] - 1)]["ad"],
             "toplam": ilerleme["toplam"],
             "ilerleme": ilerleme,
             "sorun": ilerleme["sorun"],
