@@ -93,7 +93,7 @@ def test_form_kontrolu_ve_uretim_isi(client: Client, basvuru: Basvuru, settings)
     assert sayfa.count('type="date"') == 2
     # 5 evet/hayır sorusu (W-33: kamu kurumu, K-38: devlet katkısı eklendi)
     assert sayfa.count('type="radio"') == 10
-    assert sayfa.count('type="checkbox"') == 2
+    assert sayfa.count('type="checkbox"') == 3  # K-39: başka dal seçeneği
 
     yanit = client.post(adres, _GIRDI | {"islem": "kontrol"})
     assert not yanit.context["form"].errors

@@ -139,8 +139,12 @@ def madde_10(
         if _normallestir(alan) in _KABUL_ALANLARI:
             gerekce = f"Mühendis sayısı {muhendis_sayisi_deger}, {alan!r} kabul listesinde."
             return sonuc(10, Karar.DOGRU, gerekce, kanit)
-    gerekce = f"Belirtilen mühendislik alanları ({', '.join(alanlar)}) kabul listesinde yok."
-    return sonuc(10, Karar.YANLIS, gerekce, kanit)
+    # K-39: bu alanda çalışan başka daldan sorumlu mühendis de kabul; bunu komisyon görür.
+    gerekce = (
+        f"Belirtilen alanlar ({', '.join(alanlar)}) bilgisayar/yazılım değil. "
+        "Sorumlu mühendis bu alanda çalışıyorsa kabul edilir; komisyon bakar."
+    )
+    return sonuc(10, Karar.BELIRSIZ, gerekce, kanit)
 
 
 def madde_25(baslik_kutusu: BaslikKutusu, donem_staji: bool = False) -> KuralSonucu:
