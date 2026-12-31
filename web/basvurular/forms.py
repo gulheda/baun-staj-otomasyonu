@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 from django import forms
 from django.conf import settings
+from django.contrib.auth import password_validation
 from django.core.files.uploadedfile import UploadedFile
 from django.forms.boundfield import BoundWidget
 from django.utils import timezone
@@ -22,7 +23,16 @@ from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
-from .models import Basvuru, Belge, Ek1Formu, Ek2Formu, GonderimPaketi, HocaKontrolu, Talep
+from .models import (
+    Basvuru,
+    Belge,
+    Ek1Formu,
+    Ek2Formu,
+    GonderimPaketi,
+    HocaKontrolu,
+    Kullanici,
+    Talep,
+)
 
 _PDF = (".pdf", b"%PDF-", 10)
 _DOSYA_KURALLARI = {
@@ -52,13 +62,73 @@ def _dosya_denetle(tur: str, dosya: UploadedFile) -> UploadedFile:
     return dosya
 
 
-class TanitimGirisFormu(forms.Form):
-    ogrenci_no = forms.RegexField(
+def _ogrenci_no_alani() -> forms.RegexField:
+    return forms.RegexField(
         r"^[0-9]{6,12}$",
         label="Öğrenci numarası",
         error_messages={"invalid": "Öğrenci numarası 6–12 rakam olmalıdır."},
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
     )
+
+
+class TanitimGirisFormu(forms.Form):
+    ogrenci_no = _ogrenci_no_alani()
+
+
+class UyeOlFormu(forms.Form):
+    """W-40: öğrencinin kendi hesabı. Rol ve yetki alanı yoktur; görünüm hep OGRENCI açar."""
+
+    ad_soyad = forms.CharField(
+        label="Ad soyad", max_length=150, widget=forms.TextInput(attrs={"autocomplete": "name"})
+    )
+    ogrenci_no = _ogrenci_no_alani()
+    email = forms.EmailField(
+        label="Okul e-posta adresi",
+        max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+    sifre = forms.CharField(
+        label="Şifre", strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    sifre_tekrar = forms.CharField(
+        label="Şifre (tekrar)", strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    aydinlatma_okundu = forms.BooleanField(
+        label="Aydınlatma metnini okudum",
+        error_messages={"required": "Aydınlatma metnini okuduğunuzu işaretleyin."},
+    )
+
+    def clean_ad_soyad(self) -> str:
+        ad_soyad = " ".join(self.cleaned_data["ad_soyad"].split())
+        if " " not in ad_soyad:
+            raise forms.ValidationError("Adını ve soyadını yaz.")
+        return ad_soyad
+
+    def clean_email(self) -> str:
+        email = Kullanici.objects.normalize_email(self.cleaned_data["email"])
+        if email.rpartition("@")[2] not in settings.OGRENCI_EPOSTA_ALAN_ADLARI:
+            alanlar = ", ".join(f"@{alan}" for alan in settings.OGRENCI_EPOSTA_ALAN_ADLARI)
+            raise forms.ValidationError(f"Okul e-posta adresini kullan ({alanlar}).")
+        return email
+
+    def clean(self) -> dict[str, object]:
+        alanlar = super().clean()
+        sifre, tekrar = alanlar.get("sifre"), alanlar.get("sifre_tekrar")
+        if sifre and tekrar and sifre != tekrar:
+            self.add_error("sifre_tekrar", "Şifreler aynı değil.")
+        elif sifre:
+            ad, _, soyad = (alanlar.get("ad_soyad") or "").rpartition(" ")
+            aday = Kullanici(
+                email=alanlar.get("email") or "", first_name=ad, last_name=soyad,
+                ogrenci_no=alanlar.get("ogrenci_no") or "",
+            )
+            try:
+                password_validation.validate_password(sifre, aday)
+            except forms.ValidationError as hata:
+                self.add_error("sifre", hata)
+        return alanlar
 
 
 # shortcut: eski PDF yükleme (model) akışında staj günleri alınmaz; dönem stajı yalnız web

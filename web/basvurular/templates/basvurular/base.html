@@ -95,6 +95,7 @@
         </div>
       {% else %}
         <a class="cubuk-baglanti" href="{% url 'bilgi' %}"{% if request.resolver_match.url_name == "bilgi" %} aria-current="page"{% endif %}>Staj bilgileri</a>
+        <a class="cubuk-baglanti" href="{% url 'uye_ol' %}"{% if request.resolver_match.url_name == "uye_ol" %} aria-current="page"{% endif %}>Üye ol</a>
         <button type="button" class="tema-dugmesi" data-tema-dugmesi hidden>
           <svg class="i ikon-gunes"><use href="#i-sun"/></svg><svg class="i ikon-ay"><use href="#i-moon"/></svg><span data-tema-metni>Açık tema</span>
         </button>

@@ -34,6 +34,25 @@ Zorunlu olanlar: `SECRET_KEY`, `TC_KIMLIK_ANAHTARI`, `ALLOWED_HOSTS`, `CSRF_TRUS
 > `TC_KIMLIK_ANAHTARI` kaybolursa şifreli T.C. kimlik numaraları geri gelmez. Bir kopyasını
 > yedeklerden ayrı, güvenli bir yerde saklayın. `DEMO_GIRIS` üretimde `0` kalır.
 
+### E-posta, üye olma ve şifre sıfırlama
+
+Öğrenci hesabını kendisi açar (`/uye-ol/`): hesap pasif açılır, e-postadaki bağlantıyla etkinleşir.
+Şifremi unuttum da e-postayla çalışır. Bu yüzden canlıda **SMTP ayarları zorunludur**
+(`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`,
+`DEFAULT_FROM_EMAIL`) ve bağlantılar `SITE_URL` ile kurulur. Hoca ve komisyon hesaplarını yine
+yönetici `/admin/` üzerinden açar.
+
+- `OGRENCI_EPOSTA_ALAN_ADLARI`: üye olunabilecek alan adları, virgülle
+  (varsayılan `ogr.balikesir.edu.tr`). Başka adresle kayıt reddedilir.
+- Bağlantılar 24 saat geçerlidir; kayıt, sıfırlama ve giriş için IP ve e-posta başına 15 dakikalık
+  deneme sınırı vardır (aşılınca 429).
+- Sınır sayaçları üretimde veritabanı önbelleğinde tutulur; böylece gunicorn işçileri (ayrı
+  süreçler) aynı sayacı görür. Tablo açılışta `createcachetable` ile kurulur (Docker ve systemd
+  bunu kendisi yapar).
+- Uygulama nginx arkasında olduğundan istemci IP'si `ISTEMCI_IP_BASLIGI=X-Real-IP` ile okunur;
+  nginx bu başlığı kendisi yazmalıdır (aşağıdaki örnek). Ayarlanmazsa bütün istekler vekilin
+  IP'sinden gelmiş sayılır ve sınır herkes için ortak dolar.
+
 ## Docker ile kurulum
 
 Depo kökünde:
@@ -57,6 +76,7 @@ location / {
     proxy_pass http://127.0.0.1:8000;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;   # istemcinin gönderdiğinin üzerine yazar
+    proxy_set_header X-Real-IP $remote_addr;      # deneme sınırı için gerçek istemci IP'si
     client_max_body_size 50m;
 }
 ```

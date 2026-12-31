@@ -88,6 +88,9 @@ class Kullanici(AbstractUser):
     rol = models.CharField("rol", max_length=8, choices=Rol.choices, default=Rol.OGRENCI)
     ogrenci_no = models.CharField("öğrenci numarası", max_length=32, blank=True)
     bildirim_al = models.BooleanField("komisyon bildirimlerini al", default=True)
+    # W-40: kendi üye olup e-postasını henüz doğrulamamış hesap. Yönetici eliyle kapatılan
+    # hesaptan ayırır: yeniden kayıt yalnız bekleyen hesabı etkinleştirebilir.
+    dogrulama_bekliyor = models.BooleanField("e-posta doğrulaması bekliyor", default=False)
     history = HistoricalRecords(excluded_fields=["password"])
 
     USERNAME_FIELD = "email"

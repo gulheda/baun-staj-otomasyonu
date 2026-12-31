@@ -173,6 +173,23 @@ AUTH_PASSWORD_VALIDATORS = [
     )
 ]
 LOGIN_URL = "giris"
+# W-40: üye olma doğrulama ve şifre sıfırlama bağlantılarının ömrü.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
+OGRENCI_EPOSTA_ALAN_ADLARI = [
+    alan.lower() for alan in _liste("OGRENCI_EPOSTA_ALAN_ADLARI", "ogr.balikesir.edu.tr")
+]
+# Ters vekil arkasında istemci IP'sinin geldiği başlık (ör. X-Real-IP); boşsa REMOTE_ADDR.
+# Vekil bu başlığı kendisi yazmalı; istemciden geleni silmelidir.
+ISTEMCI_IP_BASLIGI = os.environ.get("ISTEMCI_IP_BASLIGI", "").strip()
+# Deneme sınırı sayaçları gunicorn işçileri arasında ortak olsun: üretimde veritabanı önbelleği
+# (tablo açılışta createcachetable ile kurulur). Geliştirmede süreç belleği yeterli.
+if not DEBUG:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "onbellek",
+        }
+    }
 LOGIN_REDIRECT_URL = "anasayfa"
 SIMPLE_HISTORY_REVERT_DISABLED = True
 BOT_BILGI_DOSYALARI = tuple(

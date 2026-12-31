@@ -59,6 +59,8 @@ OGRENCI_DURUMLARI = (
 )
 YENI = "ogrenci-yeni/basvuru.html"  # tanıtımda açık tek form: yeni başvuru (W-30)
 BILGI = "bilgi.html"  # girişsiz "Staj bilgileri" sayfası (K-38)
+# Girişsiz kök sayfalar; üye ol formu statikte işlevsiz örnektir (W-40), veri göndermez.
+KOK_SAYFALAR = {"bilgi": BILGI, "uye_ol": "uye-ol.html", "aydinlatma_metni": "aydinlatma.html"}
 SUZGEC = "data-tanitim-suzgec"  # komisyon listesi süzgeci: statikte tarayıcıda çalışır
 ACIK = "data-tanitim-acik"  # bu işaretli form kapatılmaz; gönderimi tarayıcıda canlandırılır
 ISARET = ".nojekyll"  # GitHub Pages Jekyll'i atlasın; aynı zamanda "bu klasörü biz yazdık" işareti
@@ -152,7 +154,7 @@ def gecisleri_bagla(cikti: Path, adresler: dict[str, str]) -> None:
         dosya = yol.relative_to(cikti).as_posix()
         metin = yol.read_text(encoding="utf-8")
         gorunum = {"komisyon": "komisyon", ".": "bas"}.get(dosya.split("/")[0], "ogrenci")
-        if dosya in ("index.html", BILGI):
+        if dosya == "index.html" or dosya in KOK_SAYFALAR.values():
             gorunum = "bas"
         for ad, hedef in adresler.items():
             goreli = posixpath.relpath(hedef, posixpath.dirname(dosya) or ".")
@@ -536,16 +538,19 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
         },
     )
     statik = urlsplit(settings.STATIC_URL).path
-    koktekiler = {reverse("giris"): "index.html", reverse("bilgi"): BILGI}
+    koktekiler = {reverse("giris"): "index.html"} | {
+        reverse(ad): dosya for ad, dosya in KOK_SAYFALAR.items()
+    }
 
     def kok_hedef(adres: str) -> str | None:
         if adres.startswith(statik):
             return "static/" + adres.removeprefix(statik)
         return koktekiler.get(adres)
 
-    # Girişsiz bilgi sayfası giriş sayfasının yanında, kökte.
-    bilgi = Client(HTTP_HOST="localhost").get(reverse("bilgi")).content.decode()
-    gezgin._yaz(BILGI, yeniden_yaz(formlari_kapat(bilgi), BILGI, kok_hedef).encode())
+    # Girişsiz sayfalar giriş sayfasının yanında, kökte.
+    for ad, dosya in KOK_SAYFALAR.items():
+        sayfa = Client(HTTP_HOST="localhost").get(reverse(ad)).content.decode()
+        gezgin._yaz(dosya, yeniden_yaz(formlari_kapat(sayfa), dosya, kok_hedef).encode())
     gezgin._yaz("index.html", yeniden_yaz(formlari_kapat(giris), "index.html", kok_hedef).encode())
     gecisleri_bagla(cikti, {
         "komisyon": komisyon_adresi,

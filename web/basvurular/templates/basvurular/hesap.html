@@ -1,0 +1,23 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Staj otomasyonu · {{ baslik }}{% endblock %}
+{% block govde_sinifi %}giris-sayfasi{% endblock %}
+{% block icerik %}
+  {# W-40: üye olma, doğrulama ve şifre sıfırlama ekranları: tek başlık, tek cümle, tek eylem. #}
+  <section class="panel hesap" aria-labelledby="hesap-baslik">
+    <h1 id="hesap-baslik">{{ baslik }}</h1>
+    <p class="ikincil">{{ cumle }}</p>
+    {% if form %}
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if hata %}<ul class="errorlist nonfield" role="alert"><li>{{ hata }}</li></ul>{% endif %}
+        {% include "basvurular/_alanlar.html" with form=form %}
+        <button type="submit" class="dugme dugme-birincil dugme-genis">{{ dugme }}</button>
+      </form>
+    {% elif eylem %}
+      <a class="dugme dugme-birincil dugme-genis" href="{{ eylem.0 }}">{{ eylem.1 }}</a>
+    {% endif %}
+    {% if alt_baglantilar %}
+      <p class="hesap-baglantilar">{% for adres, metin in alt_baglantilar %}<a href="{{ adres }}">{{ metin }}</a>{% endfor %}</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -19,9 +19,11 @@
         <h2>Hesabınla gir</h2>
         <form method="post" action="{% url 'giris' %}" class="form">
           {% csrf_token %}
+          {% if hata %}<ul class="errorlist nonfield" role="alert"><li>{{ hata }}</li></ul>{% endif %}
           {% include "basvurular/_alanlar.html" with form=form %}
           <button type="submit" class="dugme dugme-birincil dugme-genis">Giriş yap</button>
         </form>
+        <p class="hesap-baglantilar"><a href="{% url 'sifre_sifirla' %}">Şifremi unuttum</a><a href="{% url 'uye_ol' %}">Üye ol</a></p>
       </section>
       {% if DEMO_GIRIS %}
         <section class="panel panel-ikincil">
