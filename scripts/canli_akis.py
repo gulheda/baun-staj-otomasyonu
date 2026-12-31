@@ -1,12 +1,20 @@
 """Canlı uygulamada uçtan uca akış: öğrenci başvurur, komisyon düzeltme ister, öğrenci düzeltir,
-komisyon onaylar; büro, defter, tamamlama, aktarım, soru, aydınlatma ve çıkış/giriş.
+komisyon onaylar; büro, defter, tamamlama, aktarım, soru, aydınlatma, çıkış/giriş ve (W-40)
+üye olma ile şifre sıfırlama.
 
-Önce: taze veritabanı, `ornek_veri --tanitim`, sunucu `DEBUG=1 DEMO_GIRIS=1`, yanında
-`manage.py denetim_iscisi` (EK-1 üretimi ve ön kontrol kuyruğu). Komisyon hesabının şifresi
-ortamdan verilir:
+Önce (sırayla):
+1. Taze veritabanı: `manage.py migrate`, sonra `manage.py ornek_veri --tanitim`. EK-1/EK-2
+   PDF'leri için LibreOffice (`soffice`) ya da Microsoft Word gerekir; Word ile birkaç dakika
+   sürer. Komut sonunda yazdığı komisyon şifresini not edin (KOMISYON_SIFRE).
+2. `manage.py bot_dizinle`: dizin yoksa soru botu "Bilgi dizini şu an kullanılamıyor" der.
+3. Sunucu `DEBUG=1 DEMO_GIRIS=1 manage.py runserver`; yanında `manage.py denetim_iscisi`
+   (EK-1 üretimi, ön kontrol ve e-posta kuyruğu).
 
-KOMISYON_SIFRE=... env -u VIRTUAL_ENV uv run --with playwright \
+KOMISYON_SIFRE=... [EPOSTA_KLASORU=web/epostalar] env -u VIRTUAL_ENV uv run --with playwright \
     python scripts/canli_akis.py http://127.0.0.1:8000 [görüntü klasörü]
+
+EPOSTA_KLASORU verilirse (DEBUG'da e-postalar oraya dosya olarak düşer) üyelik bağlantısı
+açılıp hesap etkinleştirilir; verilmezse yalnız üye olma ve sıfırlama istekleri denenir.
 
 Her adımda 4xx/5xx yanıt, konsol hatası, yatay taşma ve beklenen eylemin yokluğu sayılır;
 sonunda "0 hata" yazmazsa 1 döner. Tanıtım verisindeki 21 numaralı öğrenci (tamamlanmış
@@ -19,6 +27,7 @@ import sys
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
@@ -267,6 +276,42 @@ def calistir(kok: str, goruntu: Path | None) -> list[str]:
                 expect(sayfa).to_have_url(re.compile(r"/giris/$"))
             ogrenci_girisi(akis, ogr)
 
+        def uyelik_ve_sifre_sifirlama() -> None:
+            yeni = akis.oturum()
+            numara = "202313709977"
+            eposta, sifre = f"{numara}@ogr.balikesir.edu.tr", "Akis-sifre-2027!"
+            akis.git(yeni, "/uye-ol/")
+            for ad, deger in {
+                "ad_soyad": "Ece Akış", "ogrenci_no": numara, "email": eposta,
+                "sifre": sifre, "sifre_tekrar": sifre,
+            }.items():
+                yeni.fill(f'[name="{ad}"]', deger)
+            yeni.locator('input[name="aydinlatma_okundu"]').check()
+            yeni.locator("form button[type=submit]").last.click()
+            expect(yeni).to_have_url(re.compile(r"/uye-ol/gonderildi/$"))
+            if klasor := os.environ.get("EPOSTA_KLASORU"):
+                desen = re.compile(r"https?://\S+/uye-ol/dogrula/\S+/")
+                for _ in range(60):  # işçi kuyruktaki e-postayı birkaç saniyede gönderir
+                    bulunan = [
+                        m[0] for d in sorted(Path(klasor).glob("*.log"))
+                        if eposta in (metin := d.read_text(encoding="utf-8"))
+                        for m in [desen.search(metin)] if m
+                    ]
+                    if bulunan:
+                        break
+                    yeni.wait_for_timeout(1000)
+                else:
+                    raise AssertionError("üyelik e-postası gelmedi")
+                akis.git(yeni, urlsplit(bulunan[-1]).path)  # SITE_URL başka kök olabilir
+                yeni.fill('[name="sifre"]', sifre)
+                yeni.locator("form button[type=submit]").last.click()
+                expect(yeni).to_have_url(re.compile(r"/basvurularim/$"))
+            unutan = akis.oturum()
+            akis.git(unutan, "/sifremi-unuttum/")
+            unutan.fill('[name="email"]', eposta)
+            unutan.locator("form button[type=submit]").last.click()
+            expect(unutan).to_have_url(re.compile(r"/sifremi-unuttum/gonderildi/$"))
+
         def telefon() -> None:
             dar = akis.oturum(390)
             ogrenci_girisi(akis, dar)
@@ -288,6 +333,7 @@ def calistir(kok: str, goruntu: Path | None) -> list[str]:
             ("defter incelenir, staj tamamlanır", defter_tamamla),
             ("aktarım", aktarim),
             ("soru, aydınlatma, çıkış/giriş", soru_aydinlatma_cikis),
+            ("üye olma ve şifre sıfırlama", uyelik_ve_sifre_sifirlama),
             ("telefon genişliği", telefon),
         ]:
             akis.adimla(ad, is_)
