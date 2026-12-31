@@ -700,7 +700,7 @@ p.om-hata { margin-top: 16px; }
 .giris-formlar .panel-ikincil { background: none; }
 /* W-40: üye olma ve şifre ekranları; giriş panelinin altındaki bağlantılar. */
 .hesap { width: 100%; max-width: 440px; margin: 0 auto; }
-.hesap > h1 { margin-bottom: 0; }
+.hesap > h1 { margin-bottom: 0; font-size: clamp(36px, 4vw, 48px); line-height: 1; }
 .hesap-baglantilar { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .hesap-baglantilar a { display: inline-flex; align-items: center; min-height: 44px; color: var(--acc-line); font-weight: 500; text-decoration: none; }
 .hesap-baglantilar a:hover { text-decoration: underline; }
