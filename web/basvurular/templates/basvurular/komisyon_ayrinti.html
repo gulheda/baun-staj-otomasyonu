@@ -133,7 +133,7 @@
               <button name="islem" value="onayla" id="onayla"{% if not guncel_kontrol.tumu_uygun %} disabled{% endif %} class="dugme dugme-onay">Onayla</button>
             {% endif %}
             <button name="islem" value="duzeltme_iste" class="dugme">Düzeltme iste</button>
-            <button name="islem" value="reddet" class="dugme">Reddet</button>
+            <button name="islem" value="reddet" class="dugme" data-onay="Başvuru kalıcı olarak reddedilecek. Emin misiniz?">Reddet</button>
           </div>
         </form>
       {% elif guncel_kontrol %}

@@ -18,3 +18,9 @@
     bagla("id_eski_staj1", "id_staj_turu", yazStaji2);
   });
 })();
+
+// Geri dönüşsüz işlemler (ret, iptal kabulü) için onay adımı.
+document.addEventListener("click", (olay) => {
+  const dugme = olay.target.closest("[data-onay]");
+  if (dugme && !dugme.disabled && !window.confirm(dugme.dataset.onay)) olay.preventDefault();
+});

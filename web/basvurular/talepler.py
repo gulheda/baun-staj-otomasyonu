@@ -1,5 +1,6 @@
 """W-39 (K-38): geri çekme, değişiklik/iptal talebi, sağlık raporu ve eski Staj I günü."""
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -11,12 +12,17 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from django_fsm import can_proceed
 
 from .belgeler import belge_islemi, belge_kaydet
-from .bildirimler import talep_bildirimi
+from .bildirimler import buro_adresi_izinli, buro_degisiklik_bildirimi, talep_bildirimi
 from .forms import EskiStajFormu, RaporFormu, TalepFormu, TalepKararFormu
 from .komisyon import komisyon_uyesi_gerekli
-from .models import STAJ_BURO_EPOSTA, Basvuru, Belge, Talep
+from .models import STAJ_BURO_EPOSTA, Basvuru, Belge, Bildirim, DenetimIsi, Talep
 from .ogrenci_masa import DEGISIKLIK_NOTU
-from .views import _ogrenci_basvurulari
+from .views import _belgeleri_dusur, _ogrenci_basvurulari
+
+# Büro listesine girmiş başvurular: iptal ya da değişiklik büroya da bildirilir (Ö4).
+BURO_SONRASI = (
+    Basvuru.Durum.BUROYA_GONDERILDI, Basvuru.Durum.KABUL_BELGESI_YUKLENDI, Basvuru.Durum.STAJDA,
+)
 
 
 @login_required
@@ -30,6 +36,10 @@ def geri_cek(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             raise PermissionDenied("Komisyon incelemeye aldıktan sonra geri çekilemez.")
         basvuru.geri_cek(request.user)
         basvuru.save(update_fields=["durum"])
+        # Henüz gitmemiş "inceleme bekliyor" e-postası komisyona boşuna gitmesin.
+        Bildirim.objects.filter(
+            basvuru=basvuru, komisyon_bildirimi=True, durum=Bildirim.Durum.BEKLIYOR
+        ).update(durum=Bildirim.Durum.IPTAL)
     return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
 
 
@@ -63,8 +73,6 @@ def talep_ac(request: HttpRequest, basvuru_id: int, rapor: bool = False) -> Http
         if yaz and form.is_valid():
             alanlar = form.cleaned_data
             if dosya := alanlar.get("dosya"):
-                # Önceki talebin belgesi indirilebilir kalır; yalnız "etkin" yenisidir.
-                basvuru.belgeler.filter(tur=belge.tur, etkin=True).update(etkin=False)
                 belge.basvuru = basvuru
                 belge_kaydet(belge, dosya)
             talep = Talep(
@@ -137,9 +145,27 @@ def talep_karar(request: HttpRequest, talep_id: int) -> HttpResponse:
             talep.karar_zamani = timezone.now()
             talep.save()
             if gecis:
+                buroda = basvuru.durum in BURO_SONRASI
                 # Durum geçişi kendi e-postasını yazar (düzeltme bekliyor / iptal).
                 gecis(request.user, not_metni=notu)
                 basvuru.save(update_fields=["durum"])
+                if talep.tur == Talep.Tur.IPTAL:
+                    # İptal edilen başvurunun açık raporu karara kalmaz.
+                    basvuru.talepler.filter(durum=Talep.Durum.BEKLIYOR).update(
+                        durum=Talep.Durum.RET, karar_veren=request.user,
+                        karar_zamani=talep.karar_zamani,
+                    )
+                else:
+                    # Ö1: eski form ve kabul belgesi geçersiz; yeni form imzalatılıp yüklenir.
+                    _belgeleri_dusur(
+                        basvuru, [DenetimIsi.Tur.EK1_URETIM, DenetimIsi.Tur.EK2_URETIM],
+                        [
+                            Belge.Tur.EK1_URETILEN, Belge.Tur.EK1_IMZALI, Belge.Tur.EK2_URETILEN,
+                            Belge.Tur.EK2_PDF, Belge.Tur.KABUL_BELGESI,
+                        ],
+                    )
+                if buroda:
+                    buro_degisiklik_bildirimi(basvuru, talep)
             else:
                 talep_bildirimi(talep)
             return redirect("komisyon_talepleri")
@@ -147,7 +173,8 @@ def talep_karar(request: HttpRequest, talep_id: int) -> HttpResponse:
         request,
         "basvurular/talep_karar.html",
         {"talep": talep, "basvuru": basvuru, "ek1": getattr(basvuru, "ek1_formu", None),
-         "form": form},
+         "form": form, "buroda": basvuru.durum in BURO_SONRASI and talep.tur != Talep.Tur.RAPOR,
+         "buro_adresi": buro_adresi_izinli(settings.BURO_EPOSTA)},
         status=400 if form.errors else 200,
     )
 
@@ -160,6 +187,8 @@ def eski_staj1_gun(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         basvuru = get_object_or_404(Basvuru.objects.select_for_update(), pk=basvuru_id)
         if not basvuru.eski_staj1:
             raise Http404
+        if basvuru.durum in (Basvuru.Durum.REDDEDILDI, Basvuru.Durum.IPTAL):
+            return HttpResponse("Kapanmış başvuru değiştirilemez.", status=409)
         form = EskiStajFormu(request.POST, instance=basvuru)
         if not form.is_valid():
             return HttpResponseBadRequest(" ".join(form.errors.get("eski_staj1_gun", [])))

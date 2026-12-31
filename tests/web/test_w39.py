@@ -4,8 +4,19 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from basvurular.models import Basvuru, Belge, Bildirim, DenetimIsi, Ek1Formu, Kullanici, Talep
+from basvurular.models import (
+    Basvuru,
+    Belge,
+    Bildirim,
+    DenetimIsi,
+    Ek1Formu,
+    GonderimPaketi,
+    HocaKontrolu,
+    Kullanici,
+    Talep,
+)
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
 from test_basvuru_belgeleri import PDF, _yukle
@@ -73,7 +84,7 @@ def test_pazartesi_disi_baslangic_gerekce_ister(
 # 2. Geri çekme
 
 
-@pytest.mark.parametrize("durum", [D.ON_KONTROLDE, D.DUZELTME_BEKLIYOR])
+@pytest.mark.parametrize("durum", [D.ON_KONTROLDE, D.DUZELTME_BEKLIYOR, D.INCELEMEDE])
 def test_geri_cekme_incelemeden_once(client: Client, ogrenci: Kullanici, durum: str) -> None:
     kayit = _kayit(ogrenci, durum)
     client.force_login(ogrenci)
@@ -88,9 +99,14 @@ def test_geri_cekme_incelemeden_once(client: Client, ogrenci: Kullanici, durum: 
 
 @pytest.mark.parametrize("durum", [D.INCELEMEDE, D.ONAYLANDI, D.REDDEDILDI, D.IPTAL])
 def test_geri_cekme_incelemeye_alindiktan_sonra_yok(
-    client: Client, ogrenci: Kullanici, baska: Kullanici, durum: str
+    client: Client, ogrenci: Kullanici, baska: Kullanici, komisyon: Kullanici, durum: str
 ) -> None:
     kayit = _kayit(ogrenci, durum)
+    if durum == D.INCELEMEDE:
+        # Komisyon bu tur için kontrol kaydetti: inceleme başladı.
+        HocaKontrolu.objects.create(
+            basvuru=kayit, inceleme_id=kayit.guncel_inceleme_id(), yapan=komisyon
+        )
     client.force_login(ogrenci)
     assert "geri çek" not in client.get(
         reverse("basvuru_ayrinti", args=[kayit.pk])
@@ -398,3 +414,171 @@ def test_donem_ders_programi_olmadan_gonderilemez(
 def test_yaz_stajinda_ders_programi_secenegi_yok(client: Client, basvuru: Basvuru) -> None:
     assert _yukle(client, basvuru, Belge.Tur.DERS_PROGRAMI, "ders.pdf", PDF).status_code == 400
     assert not basvuru.belgeler.exists()
+
+
+# Düzeltme turu (W-39 inceleme bulguları)
+
+
+def test_incelemede_geri_cekme_komisyonu_gormeden_ve_eposta_iptal(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    Kullanici.objects.filter(pk=komisyon.pk).update(bildirim_al=True)
+    _ek1_kaydet(client, basvuru, {})
+    _komisyona_gonder(client, basvuru)
+    komisyona = Bildirim.objects.get(basvuru=basvuru, komisyon_bildirimi=True)
+    # Komisyonun sayfayı yalnız açması inceleme sayılmaz.
+    client.force_login(komisyon)
+    assert client.get(reverse("komisyon_basvuru_ayrinti", args=[basvuru.pk])).status_code == 200
+    client.force_login(basvuru.ogrenci)
+    assert "Başvuruyu geri çek" in client.get(
+        reverse("basvuru_ayrinti", args=[basvuru.pk])
+    ).content.decode()
+    assert client.post(reverse("basvuru_geri_cek", args=[basvuru.pk])).status_code == 302
+    basvuru.refresh_from_db()
+    komisyona.refresh_from_db()
+    assert basvuru.durum == D.TASLAK and komisyona.durum == Bildirim.Durum.IPTAL
+    # Eski komisyon sekmesindeki karar artık işlemez.
+    client.force_login(komisyon)
+    yanit = client.post(
+        reverse("komisyon_basvuru_ayrinti", args=[basvuru.pk]),
+        {"islem": "duzeltme_iste", "duzeltme_notu": "Geç kalan bir düzeltme notu"},
+    )
+    assert yanit.status_code == 409
+
+
+def test_degisiklik_kabulu_eski_formu_dusurur_ve_buroya_bildirir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, settings
+) -> None:
+    settings.BURO_EPOSTA = "buro@balikesir.edu.tr"
+    settings.BURO_IZINLI_ALAN_ADI = "balikesir.edu.tr"
+    _ek1_kaydet(client, basvuru, {})
+    _komisyona_gonder(client, basvuru)
+    Basvuru.objects.filter(pk=basvuru.pk).update(durum=D.STAJDA)
+    assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "x.pdf", PDF).status_code == 403
+    assert _talep(client, basvuru, "ISYERI").status_code == 302
+    client.force_login(komisyon)
+    talep = basvuru.talepler.get()
+    assert "Kabul edilirse büroya e-posta gider" in client.get(
+        reverse("komisyon_talep", args=[talep.pk])
+    ).content.decode()
+    assert _karar(client, talep, "kabul").status_code == 302
+    etkin = set(basvuru.belgeler.filter(etkin=True).values_list("tur", flat=True))
+    assert not etkin & {Belge.Tur.EK1_URETILEN, Belge.Tur.EK1_IMZALI, Belge.Tur.KABUL_BELGESI}
+    buro = Bildirim.objects.get(basvuru=basvuru, alici_eposta=settings.BURO_EPOSTA)
+    assert "İşyeri değişikliği kabul edildi" in buro.metin and "T.C." not in buro.metin
+    # Yeni form oluşturulup imzalanmadan yeniden gönderilemez.
+    client.force_login(basvuru.ogrenci)
+    yanit = client.post(reverse("basvuru_gonder", args=[basvuru.pk]), {"aydinlatma_okundu": "on"})
+    assert yanit.status_code == 400
+    basvuru.refresh_from_db()
+    assert basvuru.durum == D.DUZELTME_BEKLIYOR
+    _ek1_kaydet(client, basvuru, {"firma_adi": "Yeni Firma"})
+    _komisyona_gonder(client, basvuru)
+
+
+def test_iptal_buroya_bildirilir_adres_yoksa_yazilmaz(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings
+) -> None:
+    settings.BURO_EPOSTA = ""
+    kayit = _kayit(ogrenci, D.STAJDA)
+    client.force_login(ogrenci)
+    rapor = reverse("rapor_bildir", args=[kayit.pk])
+    veri = {"rapor_baslangic": "2026-07-14", "rapor_bitis": "2026-07-16", "dosya": _dosya()}
+    assert client.post(rapor, veri).status_code == 302
+    assert _talep(client, kayit, "IPTAL").status_code == 302
+    client.force_login(komisyon)
+    iptal = kayit.talepler.get(tur=Talep.Tur.IPTAL)
+    assert "büroya ayrıca bildirin" in client.get(
+        reverse("komisyon_talep", args=[iptal.pk])
+    ).content.decode()
+    assert _karar(client, iptal, "kabul").status_code == 302
+    # Açık rapor da kapanır; iptal edilmiş başvuruda gün gösterilmez.
+    assert kayit.talepler.get(tur=Talep.Tur.RAPOR).durum == Talep.Durum.RET
+    assert not Talep.objects.filter(durum=Talep.Durum.BEKLIYOR).exists()
+    assert not Bildirim.objects.filter(basvuru=kayit, konu__startswith="Staj iptal").exists()
+    client.force_login(ogrenci)
+    assert "Tamamlanacak gün" not in client.get(
+        reverse("basvuru_ayrinti", args=[kayit.pk])
+    ).content.decode()
+
+
+def test_paketten_sonra_degisen_basvuru_paketi_elle_isaretlenemez(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings
+) -> None:
+    from test_buro import _ek1_formu, _indir, _sec
+
+    settings.BURO_EPOSTA = ""
+    kayit = _kayit(ogrenci, D.ONAYLANDI)
+    _ek1_formu(kayit)
+    client.force_login(komisyon)
+    assert _sec(client, "excel", kayit).status_code == 302
+    paket = GonderimPaketi.objects.get()
+    _indir(client, paket)
+    # Paketten sonra değişiklik kabul edildi ve başvuru yeniden onaylandı.
+    kayit.degisiklik_kabul(komisyon)
+    kayit.save(update_fields=["durum"])
+    Basvuru.objects.filter(pk=kayit.pk).update(durum=D.ONAYLANDI)
+    assert client.post(reverse("buro_elle_isaretle", args=[paket.pk])).status_code == 409
+    paket.refresh_from_db()
+    assert paket.durum == GonderimPaketi.Durum.HAZIR
+
+
+def test_tarihsiz_basvuruda_rapor_karar_sayfasi_acilir(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    kayit = _kayit(ogrenci, D.STAJDA)
+    talep = Talep.objects.create(
+        basvuru=kayit, tur=Talep.Tur.RAPOR, rapor_baslangic=date(2026, 7, 14),
+        rapor_bitis=date(2026, 7, 16),
+    )
+    Basvuru.objects.filter(pk=kayit.pk).update(baslangic_tarihi=None, bitis_tarihi=None)
+    client.force_login(komisyon)
+    yanit = client.get(reverse("komisyon_talep", args=[talep.pk]))
+    assert yanit.status_code == 200 and yanit.context["talep"].gun_sayisi == 0
+
+
+def test_saglik_raporu_yalniz_sahibi_ve_komisyon_acar(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, baska: Kullanici
+) -> None:
+    yonetici = Kullanici.objects.create_user("yonetici@ornek.test", rol=Kullanici.Rol.YONETICI)
+    kayit = _kayit(ogrenci, D.STAJDA)
+    client.force_login(ogrenci)
+    veri = {"rapor_baslangic": "2026-07-14", "rapor_bitis": "2026-07-16", "dosya": _dosya()}
+    assert client.post(reverse("rapor_bildir", args=[kayit.pk]), veri).status_code == 302
+    assert _talep(client, kayit, "TARIH", dosya=_dosya("yazi.pdf")).status_code == 302
+    rapor = kayit.talepler.get(tur=Talep.Tur.RAPOR)
+    ek = kayit.talepler.get(tur=Talep.Tur.TARIH).belge
+    for kim, raporu, eki in ((ogrenci, 200, 200), (komisyon, 200, 200), (yonetici, 404, 200),
+                             (baska, 404, 404)):
+        client.force_login(kim)
+        assert client.get(reverse("belge_indir", args=[rapor.belge.pk])).status_code == raporu
+        assert client.get(reverse("belge_indir", args=[ek.pk])).status_code == eki
+    client.force_login(yonetici)
+    assert _karar(client, rapor, "kabul").status_code == 403
+    assert "Sağlık raporu özel nitelikli" in client.get(
+        reverse("aydinlatma_metni")
+    ).content.decode()
+
+
+def test_eski_staj1_beyani_kalkinca_gun_duser(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici
+) -> None:
+    kayit = _kayit(ogrenci, D.TASLAK, staj_turu=Basvuru.StajTuru.ZORUNLU_2, eski_staj1=True,
+                   eski_staj1_gun=18)
+    client.force_login(ogrenci)
+    client.post(reverse("basvuru_duzenle", args=[kayit.pk]), {"staj_turu": "ZORUNLU_2"})
+    kayit.refresh_from_db()
+    assert kayit.eski_staj1 is False and kayit.eski_staj1_gun is None
+    kapali = _kayit(ogrenci, D.REDDEDILDI, staj_turu=Basvuru.StajTuru.ZORUNLU_2, eski_staj1=True)
+    client.force_login(komisyon)
+    yanit = client.post(reverse("eski_staj1_gun", args=[kapali.pk]), {"eski_staj1_gun": "10"})
+    assert yanit.status_code == 409
+
+
+def test_ayni_anda_iki_acik_talep_veritabaninda_engellenir(ogrenci: Kullanici) -> None:
+    kayit = _kayit(ogrenci, D.STAJDA)
+    Talep.objects.create(basvuru=kayit, tur=Talep.Tur.TARIH, gerekce="a")
+    Talep.objects.create(basvuru=kayit, tur=Talep.Tur.RAPOR)  # ayrı kısıt
+    for tur in (Talep.Tur.IPTAL, Talep.Tur.RAPOR):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            Talep.objects.create(basvuru=kayit, tur=tur)

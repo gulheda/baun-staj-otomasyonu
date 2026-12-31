@@ -16,12 +16,15 @@
       {% if talep.belge %}<div><dt>Belge</dt><dd><a href="{% url 'belge_indir' talep.belge.pk %}?goruntule=1">{{ talep.belge.get_tur_display }}</a></dd></div>{% endif %}
       <div><dt>Gönderim</dt><dd class="sayi">{{ talep.olusturma|date:"d.m.Y H:i" }}</dd></div>
     </dl>
+    {% if talep.durum == "BEKLIYOR" and buroda %}
+      <p class="uyari uyari-bilgi">Başvuru büroya gönderildi. {% if buro_adresi %}Kabul edilirse büroya e-posta gider.{% else %}Kabul edilirse büroya ayrıca bildirin.{% endif %}</p>
+    {% endif %}
     {% if talep.durum == "BEKLIYOR" %}
       <form method="post" class="form panel">
         {% csrf_token %}
         {% include "basvurular/_alanlar.html" with form=form %}
         <div class="eylemler">
-          <button name="islem" value="kabul" class="dugme dugme-onay">Kabul et</button>
+          <button name="islem" value="kabul" class="dugme dugme-onay"{% if talep.tur == "IPTAL" %} data-onay="Başvuru kalıcı olarak iptal edilecek. Emin misiniz?"{% endif %}>Kabul et</button>
           <button name="islem" value="ret" class="dugme">Reddet</button>
         </div>
       </form>

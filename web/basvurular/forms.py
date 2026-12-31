@@ -69,10 +69,12 @@ _MODEL_AKISI_STAJ_TURLERI = [
 ]
 
 
-def _eski_staj1_temizle(alanlar: dict[str, object]) -> dict[str, object]:
-    """K-38: eski Staj I beyanı yalnız Yaz stajı 2'de; tür değişince beyan düşer."""
+def _eski_staj1_temizle(form: forms.ModelForm, alanlar: dict[str, object]) -> dict[str, object]:
+    """K-38: eski Staj I beyanı yalnız Yaz stajı 2'de; beyan düşünce komisyonun günü de düşer."""
     if alanlar.get("staj_turu") != Basvuru.StajTuru.ZORUNLU_2:
         alanlar["eski_staj1"] = False
+    if not alanlar.get("eski_staj1"):
+        form.instance.eski_staj1_gun = None
     return alanlar
 
 
@@ -88,7 +90,7 @@ class BasvuruFormu(forms.ModelForm):
         fields = ("staj_turu", "eski_staj1")
 
     def clean(self) -> dict[str, object]:
-        return _eski_staj1_temizle(super().clean())
+        return _eski_staj1_temizle(self, super().clean())
 
 
 DEVLET_KATKISI_SORUSU = "İşyeri ücretin bir kısmını devletten (İşsizlik Fonu) isteyecek mi?"
@@ -140,7 +142,7 @@ class ModelBasvuruFormu(forms.ModelForm):
             self.initial |= {"ucret": "E", "kamu_kurumu": "H", "devlet_katkisi": "E"}
 
     def clean(self) -> dict[str, object]:
-        alanlar = _eski_staj1_temizle(super().clean())
+        alanlar = _eski_staj1_temizle(self, super().clean())
         _ek2_sorulari_eksik(self, alanlar)
         return alanlar
 

@@ -318,23 +318,26 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             return self.ogrenci_duzenleyebilir
         return self.durum not in self.KAPALI_DURUMLAR
 
-    @property
-    def tamamlanacak_gun(self) -> int:
-        """K-38: onaylı raporların staja denk gelen iş günleri; takvim kendiliğinden uzamaz."""
+    def rapor_gunleri(self, bas: date, bit: date) -> set[date]:
+        """Rapor aralığının staj tarihlerine denk gelen iş günleri; tarih eksikse boş."""
         ek1 = getattr(self, "ek1_formu", None)
         ilk = (ek1 and ek1.baslangic) or self.baslangic_tarihi
         son = (ek1 and ek1.bitis) or self.bitis_tarihi
-        if not (ilk and son):
-            return 0
+        if not (ilk and son and bas and bit):
+            return set()
+        bas, bit = max(bas, ilk), min(bit, son)
+        if bas > bit:
+            return set()
+        return set(is_gunleri(bas, bit, self.cumartesi_sayilir, staj_gunleri=self.staj_gunleri))
+
+    @property
+    def tamamlanacak_gun(self) -> int:
+        """K-38: onaylı raporların staja denk gelen iş günleri; takvim kendiliğinden uzamaz."""
         gunler: set[date] = set()
         for bas, bit in self.talepler.filter(
             tur=Talep.Tur.RAPOR, durum=Talep.Durum.KABUL
         ).values_list("rapor_baslangic", "rapor_bitis"):
-            bas, bit = max(bas, ilk), min(bit, son)
-            if bas <= bit:
-                gunler.update(
-                    is_gunleri(bas, bit, self.cumartesi_sayilir, staj_gunleri=self.staj_gunleri)
-                )
+            gunler |= self.rapor_gunleri(bas, bit)
         return len(gunler)
 
     @property
@@ -501,11 +504,19 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     def yeniden_gonder(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.yeniden_gonder, yapan)
 
+    def komisyon_bakmadi(self) -> bool:
+        """İncelemedeyken komisyon bu tur için henüz kontrol kaydetmedi (yalnız açmak sayılmaz)."""
+        if self.durum != self.Durum.INCELEMEDE:
+            return True
+        tur = self.guncel_inceleme_id()
+        return tur is not None and not self.hoca_kontrolleri.filter(inceleme_id=tur).exists()
+
     @transition(
         field=durum,
-        source=(Durum.ON_KONTROLDE, Durum.DUZELTME_BEKLIYOR),
+        source=(Durum.ON_KONTROLDE, Durum.DUZELTME_BEKLIYOR, Durum.INCELEMEDE),
         target=Durum.TASLAK,
         permission=_kendi_basvurusu,
+        conditions=[komisyon_bakmadi],
     )
     def geri_cek(self, yapan: IslemYapan) -> None:
         """Komisyon incelemeye almadan önce öğrenci başvurusunu taslağa döndürür."""
@@ -1038,13 +1049,7 @@ class Talep(models.Model):
         """Raporun staj günlerine denk gelen iş günü (karar öncesi bilgi için)."""
         if self.tur != self.Tur.RAPOR:
             return None
-        b = self.basvuru
-        ek1 = getattr(b, "ek1_formu", None)
-        ilk = max(self.rapor_baslangic, (ek1 and ek1.baslangic) or b.baslangic_tarihi)
-        son = min(self.rapor_bitis, (ek1 and ek1.bitis) or b.bitis_tarihi)
-        if ilk > son:
-            return 0
-        return len(is_gunleri(ilk, son, b.cumartesi_sayilir, staj_gunleri=b.staj_gunleri))
+        return len(self.basvuru.rapor_gunleri(self.rapor_baslangic, self.rapor_bitis))
 
 
 class DefterSayfaNotu(models.Model):

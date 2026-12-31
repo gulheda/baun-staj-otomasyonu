@@ -10,6 +10,7 @@ import re
 from django.conf import settings
 from django.urls import reverse
 from django.utils import formats, timezone
+from django_fsm import can_proceed
 
 from .ek2 import ek2_eksigi
 from .forms import _DOSYA_KURALLARI
@@ -442,9 +443,10 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
             masa["not_kim"], masa["not_metni"] = "Komisyonun gerekçesi", notu
         masa["eylem"] = _baglanti("Yeni başvuru aç", reverse("basvuru_yeni"))
 
-    masa["geri_cek"] = durum in (D.ON_KONTROLDE, D.DUZELTME_BEKLIYOR)
+    masa["geri_cek"] = can_proceed(basvuru.geri_cek)
     masa["talep"] = _talep_satiri(basvuru)
-    masa["tamamlanacak"] = basvuru.tamamlanacak_gun
+    kapali = durum in (D.REDDEDILDI, D.IPTAL)
+    masa["tamamlanacak"] = 0 if kapali else basvuru.tamamlanacak_gun
 
     # Masanın asıl işi zaten EK-2 ise ayrıca satır gösterilmez.
     if basvuru.ek2_gerekli and masa["hayalet"] not in ("EK-2", "İmzalı EK-2"):

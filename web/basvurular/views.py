@@ -663,6 +663,11 @@ def belge_indir(
         belge = get_object_or_404(
             Belge, pk=belge_id, basvuru__in=_gorulebilen_basvurular(kullanici)
         )
+        # Ö5 (KVKK özel nitelikli veri): sağlık raporunu yalnız sahibi ve komisyon üyesi açar.
+        if belge.tur == Belge.Tur.SAGLIK_RAPORU and not (
+            kullanici.rol == Kullanici.Rol.KOMISYON or kullanici.pk == belge.basvuru.ogrenci_id
+        ):
+            raise Http404
         erisim = BelgeErisimKaydi(belge=belge, kullanici=kullanici)
         dosya_alani, ad, content_type = belge.dosya, belge.ozgun_ad, "application/pdf"
         if belge.tur == Belge.Tur.EK1_EXCEL:

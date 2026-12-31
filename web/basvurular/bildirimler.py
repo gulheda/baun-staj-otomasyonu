@@ -182,6 +182,39 @@ def talep_bildirimi(talep: Talep) -> None:
     )
 
 
+def buro_degisiklik_bildirimi(basvuru: Basvuru, talep: Talep) -> bool:
+    """Ö4: büroya gitmiş başvurunun kabul edilen iptali/değişikliği büroya da e-postayla gider.
+
+    Yalnız büronun zaten aldığı bilgiler (ad, numara, tarihler); adres izinli değilse yazılmaz.
+    """
+    adres = settings.BURO_EPOSTA
+    if not buro_adresi_izinli(adres):
+        return False
+    ek1 = getattr(basvuru, "ek1_formu", None)
+    ogrenci = basvuru.ogrenci
+    ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
+    son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
+    sonuc = (
+        "iptal edildi; SGK girişi yapılmamalı."
+        if talep.tur == Talep.Tur.IPTAL
+        else "yeniden onaya döndü; güncel bilgiler onaydan sonra yeni listeyle gelecek."
+    )
+    satirlar = [
+        f"Öğrenci: {(ek1 and ek1.ad_soyad) or ogrenci.get_full_name()}",
+        f"Öğrenci no: {(ek1 and ek1.ogrenci_no) or ogrenci.ogrenci_no}",
+        f"Evrak no: {basvuru.evrak_no}",
+        f"Eski staj tarihleri: {ilk:%d.%m.%Y} – {son:%d.%m.%Y}" if ilk and son else "",
+        f"{talep.get_tur_display()} kabul edildi: başvuru {sonuc}",
+    ]
+    Bildirim.objects.create(
+        basvuru=basvuru,
+        alici_eposta=adres,
+        konu=f"Staj {talep.get_tur_display().lower()}: {basvuru.evrak_no}",
+        metin="\n".join(filter(None, satirlar)),
+    )
+    return True
+
+
 def _bekleyen_bildirimi_al() -> Bildirim | None:
     simdi = timezone.now()
     zaman_asimi = simdi - timedelta(seconds=settings.BILDIRIM_IS_ZAMAN_ASIMI_SANIYE)
