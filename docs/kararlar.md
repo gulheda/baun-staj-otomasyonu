@@ -98,6 +98,13 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - EK-2: yalnız işyeri ücret ödeyecek **ve** ücretin bir kısmını devletten (İşsizlik Fonu) isteyecekse doldurulur; kamu kurumları doldurmaz. EK-2 staj bitince dekontla birlikte mfstaj@balikesir.edu.tr'ye gönderilir, bu yüzden **başvuru onayını engellemez**.
 - Bilgi sayfasındaki 8 sık sorulan soru komisyonun yayımladığı yanıtlar olarak kabul edilir.
 
+**K-39 (31.12.2026) Denetim sonrası kurallar.** Kullanıcı kararları:
+- Aktarım/büro Excel'inde kabul edilen gün = staj iş günleri − komisyonun onayladığı rapor günleri; eski Staj I'in kabul edilen günü ayrı sütunda.
+- Aynı staj türünde paralel açık başvuru sınırsız kalır.
+- Komisyon; taslak, düzeltme bekliyor ve defter düzeltmede kalan başvuruyu gerekçe yazarak kapatabilir (iptal), öğrenciye e-posta gider.
+- Sicil fişine fotoğraf ve öğrenci işleri mührü **gerekmez**; işyeri doldurur, zarfı kaşe/mühürle kapatır.
+Ana oturumun K-38 kapsamında verdiği uygulama kararları: başka daldan sorumlu mühendis kabul edilir (komisyon sitesi); yönerge ile komisyon sitesi çelişirse site geçerlidir (defter biçimi, teslim süreleri); defterde vlog/QR şartı yoktur; 2027 yaz başvuru penceresi 1 Haziran–15 Temmuz; EK-1A için K-33 (KDYS.FR.0398) sürer, 0297 de kabul edilir; komisyonun düzeltme istediği başvuruda EK-1 alanları değiştiyse yeni imzalı nüsha zorunludur, değişmediyse eski nüsha geçerlidir.
+
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
 
 **K-22 (22.12.2026) EK-1 web formuyla doldurulur.** Kullanıcı kararı: öğrenci EK-1'i kâğıttan taratıp yüklemez; web formunda doldurur. Sistem bilgileri EK-1 şablonuna (KDYS.FR.0296) yerleştirip PDF üretir. Öğrenci PDF'i yazdırır, firmaya imzalatıp kaşeletir, imzalı nüshayı taratıp yükler.
