@@ -46,3 +46,27 @@ def test_akademik_takvimdeki_yillar_ve_yayimlanmayan_tarihler() -> None:
     assert set(pencereler) == set(range(2023, 2028))
     assert pencereler[2027]["bitis"] is None
     assert pencereler[2027]["aciklama"] == "Bitiş, 2027-28 takvimine bağlı"
+
+
+def test_k39_ornekleri_kural_islevleriyle_ayni(kurallar: list[dict[str, Any]]) -> None:
+    """W-41 inceleme Ö2: kural belgesi (yaml ve md) madde 7/10/18'in K-39 davranışını anlatır."""
+    from pathlib import Path
+
+    from staj_denetim.kurallar.firma import madde_7
+    from staj_denetim.kurallar.kase import KaseOkumasi
+    from staj_denetim.kurallar.model_maddeleri import madde_10
+    from staj_denetim.kurallar.yetkili import madde_18
+    from staj_denetim.sonuc import Karar
+
+    ornekler = {k["madde"]: k["ornekler"] for k in kurallar}
+    assert {"karar": "BELIRSIZ", "metin": "10 Elektronik, 20 Makine (bilgisayar/yazılım yok; "
+            "komisyon bakar)"} in ornekler[10]
+    baska_dal = madde_10("10 Elektronik, 20 Makine", 30, ["Elektronik", "Makine"])
+    assert baska_dal.karar == Karar.BELIRSIZ
+    yok = KaseOkumasi.yok()
+    assert any("+49 30 1234567" in o["metin"] for o in ornekler[7])
+    assert madde_7("+49 30 1234567", yok, "E").karar == Karar.DOGRU
+    assert madde_18("+49 30 1234567", yok, None, yok, "E").karar == Karar.DOGRU
+    belge = Path(__file__).parents[1] / "docs" / "kurallar" / "ek1_denetim_kurallari.md"
+    metin = belge.read_text(encoding="utf-8")
+    assert metin.count("ülke kodlu yabancı numara") == 2 and "**Belirsiz** `10 Elektronik" in metin
