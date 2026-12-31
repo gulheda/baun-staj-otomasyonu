@@ -88,6 +88,9 @@ class Kullanici(AbstractUser):
     rol = models.CharField("rol", max_length=8, choices=Rol.choices, default=Rol.OGRENCI)
     ogrenci_no = models.CharField("öğrenci numarası", max_length=32, blank=True)
     bildirim_al = models.BooleanField("komisyon bildirimlerini al", default=True)
+    # W-40: kendi üye olup e-postasını henüz doğrulamamış hesap. Yönetici eliyle kapatılan
+    # hesaptan ayırır: yeniden kayıt yalnız bekleyen hesabı etkinleştirebilir.
+    dogrulama_bekliyor = models.BooleanField("e-posta doğrulaması bekliyor", default=False)
     history = HistoricalRecords(excluded_fields=["password"])
 
     USERNAME_FIELD = "email"
@@ -111,6 +114,12 @@ class Kullanici(AbstractUser):
     ) -> None:
         self.email = self.__class__.objects.normalize_email(self.email)
         alanlar = None if update_fields is None else frozenset(update_fields)
+        # W-40 (Ö5): bir kez etkinleşen hesap bir daha "doğrulama bekliyor" olamaz; yönetici
+        # sonradan kapatsa da üye olma yolu yalnız hiç etkinleşmemiş bekleyen hesabı açar.
+        if self.is_active and self.dogrulama_bekliyor:
+            self.dogrulama_bekliyor = False
+            if alanlar is not None:
+                alanlar |= {"dogrulama_bekliyor"}
         if alanlar is not None and alanlar.isdisjoint({"rol", "is_staff"}):
             super().save(using=using, update_fields=alanlar, **kwargs)
             return

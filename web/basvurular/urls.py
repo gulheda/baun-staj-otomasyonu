@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import aktar, bilgi, bot, buro, defter, komisyon, talepler, views
+from . import aktar, bilgi, bot, buro, defter, hesap, komisyon, talepler, views
 from .models import GonderimPaketi
 
 urlpatterns = [
@@ -9,6 +9,16 @@ urlpatterns = [
     path("giris/", views.GirisView.as_view(), name="giris"),
     path("giris/tanitim/", views.tanitim_giris, name="tanitim_giris"),
     path("cikis/", LogoutView.as_view(next_page="giris"), name="cikis"),
+    path("uye-ol/", hesap.uye_ol, name="uye_ol"),
+    path("uye-ol/gonderildi/", hesap.uye_ol_gonderildi, name="uye_ol_gonderildi"),
+    path("uye-ol/dogrula/<uidb64>/<token>/", hesap.hesap_dogrula, name="hesap_dogrula"),
+    path("sifremi-unuttum/", hesap.sifre_sifirla, name="sifre_sifirla"),
+    path(
+        "sifremi-unuttum/gonderildi/", hesap.sifre_sifirla_gonderildi,
+        name="sifre_sifirla_gonderildi",
+    ),
+    path("sifre/<uidb64>/<token>/", hesap.sifre_yenile, name="sifre_yenile"),
+    path("sifre/yenilendi/", hesap.sifre_yenilendi, name="sifre_yenilendi"),
     path("soru/", bot.soru_sor, name="soru_sor"),
     path("soru/sorularim/", bot.sorularim, name="sorularim"),
     path("soru/<int:soru_id>/", bot.soru_ayrinti, name="soru_ayrinti"),

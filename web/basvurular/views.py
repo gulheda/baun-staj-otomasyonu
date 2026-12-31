@@ -7,7 +7,6 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import LoginView
-from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
@@ -39,6 +38,7 @@ from .forms import (
     ModelBasvuruFormu,
     TanitimGirisFormu,
 )
+from .hesap import COK_DENEME, istemci_ip, say, sayaci_artir, sinirda
 from .models import (
     EK2_ENGELLER,
     STAJ_BURO_EPOSTA,
@@ -102,17 +102,25 @@ class GirisView(LoginView):
     def get_context_data(self, **ek: object) -> dict[str, object]:
         return super().get_context_data(tanitim_formu=TanitimGirisFormu(), **ek)
 
+    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+        # W-40: sınır dolunca şifre hiç denetlenmez (doğru şifre de aynı yanıtı alır).
+        if sinirda("giris", request, request.POST.get("username", "")):
+            return self.render_to_response(
+                self.get_context_data(form=self.form_class(request), hata=COK_DENEME), status=429
+            )
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form: AuthenticationForm) -> HttpResponse:
+        say("giris", self.request, self.request.POST.get("username", ""))
+        return super().form_invalid(form)
+
 
 def tanitim_modu(request: HttpRequest) -> dict[str, bool]:
     return {"DEMO_GIRIS": settings.DEMO_GIRIS}
 
 
 def _sinir_asildi(request: HttpRequest) -> bool:
-    # shortcut: sayaç süreç belleğinde ve REMOTE_ADDR'a göre; çok süreçli veya
-    # vekil arkasında yayında ortak önbellek ve gerçek istemci IP'si gerekir.
-    anahtar = f"tanitim-giris:{request.META.get('REMOTE_ADDR')}"
-    cache.add(anahtar, 0, 60)
-    return cache.incr(anahtar) > 10
+    return sayaci_artir(f"tanitim-giris:{istemci_ip(request)}", 60) > 10
 
 
 def _tanitim_hesabi(ogrenci_no: str) -> Kullanici | None:
@@ -638,7 +646,7 @@ def itiraz_birak(request: HttpRequest, basvuru_id: int, madde_id: int) -> HttpRe
     return _ayrintiyi_goster(request, basvuru, itiraz_formu=form, durum_kodu=400)
 
 
-@login_required
+# W-40: üye olurken okunur; girişsiz açılır.
 @require_safe
 def aydinlatma_metni(request: HttpRequest) -> HttpResponse:
     return render(request, "basvurular/aydinlatma.html")

@@ -185,3 +185,17 @@ def test_eszamanli_iki_isci_tek_isi_bir_kez_alir() -> None:
         sonuclar = [f.result(timeout=30) for f in [havuz.submit(isci), havuz.submit(isci)]]
     assert sorted(sonuclar, key=str) == sorted([is_.pk, None], key=str)
     assert DenetimIsi.objects.get().deneme_sayisi == 1
+
+
+def test_uretimde_deneme_sayaclari_isciler_arasinda_ortak() -> None:
+    # W-40: gunicorn işçileri ayrı süreç; süreç belleğindeki sayaç sınırı işçi sayısıyla çarpardı.
+    sonuc = _ayarlari_yukle(DEBUG="0", SECRET_KEY="x" * 50, TC_KIMLIK_ANAHTARI=_ANAHTAR)
+    assert sonuc["CACHES"]["default"]["BACKEND"] == "django.core.cache.backends.db.DatabaseCache"
+    assert sonuc["OGRENCI_EPOSTA_ALAN_ADLARI"] == ["ogr.balikesir.edu.tr"]
+    assert "createcachetable" in (_DEPLOY / "Dockerfile").read_text()
+    assert "createcachetable" in (_DEPLOY / "systemd/staj-web.service").read_text()
+    sonuc = _ayarlari_yukle(
+        DEBUG="0", SECRET_KEY="x" * 50, TC_KIMLIK_ANAHTARI=_ANAHTAR,
+        OGRENCI_EPOSTA_ALAN_ADLARI=" Ogr.Balikesir.edu.tr , ogr.ornek.edu.tr",
+    )
+    assert sonuc["OGRENCI_EPOSTA_ALAN_ADLARI"] == ["ogr.balikesir.edu.tr", "ogr.ornek.edu.tr"]

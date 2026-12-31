@@ -78,6 +78,13 @@ def test_kucuk_cikti_goreli_baglantilar_ve_kapali_formlar(
         if ad.startswith("ogrenci-") and not ad.startswith("ogrenci-yeni")
     )
     assert 'href="komisyon/komisyon-masa.html"' in index
+    # W-40: üye ol sayfası kökte, işlevsiz örnek: form hiçbir yere gönderilmez.
+    assert 'href="uye-ol.html"' in index
+    uye = sayfalar["uye-ol.html"]
+    form = re.search(r"<form\b[^>]*>.*?</form>", uye, re.S)[0]
+    assert 'onsubmit="return false"' in form and "action=" not in form
+    assert "csrfmiddlewaretoken" not in form and "<button disabled" in form
+    assert 'href="aydinlatma.html"' in uye and "aydinlatma.html" in sayfalar
     assert index.count('class="durum"') == 3
     assert any("Dönem stajı" in m for ad, m in sayfalar.items() if ad.startswith("ogrenci-1/"))
     for ad, metin in sayfalar.items():

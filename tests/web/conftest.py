@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from basvurular.models import Kullanici
+from django.core.cache import cache
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
@@ -18,6 +19,12 @@ def test_islemindeki_baglantiyi_kapatma(monkeypatch: pytest.MonkeyPatch) -> None
             gercek(self)
 
     monkeypatch.setattr(BaseDatabaseWrapper, "close_if_unusable_or_obsolete", kapat)
+
+
+@pytest.fixture(autouse=True)
+def deneme_sayaclarini_sifirla() -> None:
+    # Giriş/üye olma sınır sayaçları süreç belleğinde; testler birbirini etkilemesin.
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)

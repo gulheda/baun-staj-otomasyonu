@@ -11,6 +11,8 @@ Group=staj
 WorkingDirectory=/opt/staj
 EnvironmentFile=/etc/staj/staj.env
 ExecStartPre=/opt/staj/.venv/bin/python web/manage.py migrate --noinput
+# Deneme sınırı sayaçları (giriş, üye olma, şifre sıfırlama) bu tabloda tutulur.
+ExecStartPre=/opt/staj/.venv/bin/python web/manage.py createcachetable
 ExecStartPre=/opt/staj/.venv/bin/python web/manage.py collectstatic --noinput
 # Soru botu dizini (bilgi dosyaları + sık sorulanlar); kurulamazsa site yine açılır.
 ExecStartPre=-/opt/staj/.venv/bin/python web/manage.py bot_dizinle

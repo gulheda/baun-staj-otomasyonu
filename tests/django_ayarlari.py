@@ -18,3 +18,5 @@ STORAGES = STORAGES | {  # noqa: F405
 }
 # Yerelde uretim grubu kuruluysa da testler aynı ara katmanlarla çalışsın.
 MIDDLEWARE = [m for m in MIDDLEWARE if not m.startswith("whitenoise.")]  # noqa: F405
+# Testler önbellek tablosu olmadan da (veritabanısız testlerde) çalışsın.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}

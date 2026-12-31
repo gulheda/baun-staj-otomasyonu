@@ -698,6 +698,12 @@ p.om-hata { margin-top: 16px; }
 .giris-formlar { display: flex; flex-direction: column; gap: 12px; }
 .giris-formlar .panel { padding: 24px; }
 .giris-formlar .panel-ikincil { background: none; }
+/* W-40: üye olma ve şifre ekranları; giriş panelinin altındaki bağlantılar. */
+.hesap { width: 100%; max-width: 440px; margin: 0 auto; }
+.hesap > h1 { margin-bottom: 0; font-size: clamp(36px, 4vw, 48px); line-height: 1; }
+.hesap-baglantilar { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.hesap-baglantilar a { display: inline-flex; align-items: center; min-height: 44px; color: var(--acc-line); font-weight: 500; text-decoration: none; }
+.hesap-baglantilar a:hover { text-decoration: underline; }
 /* ── Vitrin: yalnız statik tanıtımın giriş sayfası. Ana masanın kimliği (hep koyu: yukarıdaki :has). ── */
 .vitrin { --isik-x: 50%; --isik-y: 8%; --isik-w: 70%; --isik-h: 70%; }
 .vitrin .tema-dugmesi { display: none !important; }
@@ -917,6 +923,7 @@ h1 .vt-ad { view-transition-name: ogrenci; }
 .cubuk > .cubuk-baglanti { margin-left: auto; color: var(--t2); text-decoration: none; white-space: nowrap; }
 .cubuk > .cubuk-baglanti:hover, .cubuk > .cubuk-baglanti[aria-current="page"] { color: var(--t1); }
 .cubuk > .cubuk-baglanti + .tema-dugmesi { margin-left: 0; }
+.cubuk > .cubuk-baglanti + .cubuk-baglanti { margin-left: 0; }
 .bilgi { max-width: 1136px; margin-inline: auto; display: flex; flex-direction: column; gap: 56px; }
 .bilgi-bas .ikincil, .bilgi section > .ikincil { max-width: 62ch; }
 /* Uzun listeler iki sütunda; açılan madde kendi sütununda uzar. */

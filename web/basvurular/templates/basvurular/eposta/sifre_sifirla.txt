@@ -1,0 +1,7 @@
+{% autoescape off %}Merhaba,
+
+Şifreni yenilemek için bağlantıyı aç:
+{{ site }}{% url 'sifre_yenile' uidb64=uid token=token %}
+
+Bağlantı {{ saat }} saat geçerlidir ve bir kez kullanılabilir. Bu isteği sen yapmadıysan bu e-postayı yok say.
+{% endautoescape %}
