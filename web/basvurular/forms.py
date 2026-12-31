@@ -333,7 +333,8 @@ class Ek1GirisFormu(forms.ModelForm):
             if madde.karar == Karar.YANLIS:
                 for alan in MADDE_ALANLARI[madde.madde]:
                     self.add_error(alan, f"Madde {madde.madde} — {madde.gerekce}")
-            elif madde.karar == Karar.BELIRSIZ:
+            elif madde.karar == Karar.BELIRSIZ and not madde.kanit.get("takvim_eksik"):
+                # Y1: yayımlanmamış takvim başvuruyu engellemez; komisyon maddede görür.
                 self.add_error(None, f"Madde {madde.madde} — {madde.gerekce} Bölüme bildirin.")
         baslangic = self.instance.baslangic
         if self.instance.basvuru.donem_staji and baslangic:

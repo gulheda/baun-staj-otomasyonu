@@ -507,3 +507,21 @@ def test_pdf_donusturucu_secimi_ve_gecici_dosyalar(
     assert [komut[0] for komut in komutlar] == ([arac] if arac else [])
     if arac:
         assert not Path(komutlar[0][-1 if arac == "soffice" else -3]).parent.exists()
+
+
+def test_2027_bitisi_yayimlanmamis_takvim_basvuruyu_engellemez(
+    client: Client, basvuru: Basvuru
+) -> None:
+    """W-41 Y1 (K-39): 2027 yaz penceresinin bitişi henüz yok; EK-1 yine de üretilir."""
+    from staj_denetim.takvim import is_gunleri
+
+    bas = date(2027, 7, 5)
+    son = is_gunleri(bas, date(2027, 9, 30), False)[19]
+    girdi = _GIRDI | {"baslangic": bas.isoformat(), "bitis": son.isoformat()}
+    yanit = client.post(reverse("ek1_formu", args=[basvuru.pk]), girdi | {"islem": "olustur"})
+
+    assert yanit.status_code == 302
+    assert DenetimIsi.objects.exists()
+    sayfa = client.get(reverse("ek1_formu", args=[basvuru.pk]))
+    madde = next(m for m in sayfa.context["maddeler"] if m.madde == 26)
+    assert madde.karar == Karar.BELIRSIZ and madde.kanit["takvim_eksik"]

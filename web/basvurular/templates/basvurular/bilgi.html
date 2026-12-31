@@ -24,7 +24,7 @@
       <div class="bilgi-iki">
         <div class="panel">
           <h3>{{ yaz.yil }} yaz stajı</h3>
-          <p class="bilgi-tarih">{{ yaz.acilis|date:"j F" }} – {{ yaz.kapanis|date:"j F" }}</p>
+          <p class="bilgi-tarih">{% if yaz.acilis and yaz.kapanis %}{{ yaz.acilis|date:"j F" }} – {{ yaz.kapanis|date:"j F" }}{% else %}Başvuru günlerini komisyon duyurur{% endif %}</p>
           <p class="ikincil">{% if yaz.ilk %}Staj {{ yaz.ilk|date:"j F" }} – {% if yaz.son %}{{ yaz.son|date:"j F" }}{% else %}güz yarıyılı başlangıcı{% endif %} arasında yapılır.{% else %}Staj bahar bütünlemeleri bitince başlar, güz yarıyılı başlamadan biter.{% endif %}</p>
         </div>
         <div class="panel">

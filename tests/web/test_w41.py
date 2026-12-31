@@ -311,3 +311,14 @@ def test_sss_ham_soruyu_yayimlamaz_ad_ve_numara_maskelenir(
 def test_csp_basligi(client: Client) -> None:
     politika = client.get(reverse("giris")).headers["Content-Security-Policy"]
     assert "default-src 'self'" in politika and "object-src 'none'" in politika
+
+
+def test_bilgi_yaz_basvuru_gunleri_takvimden() -> None:
+    """W-41 E3: başvuru günleri akademik takvimden; girilmemiş yıl için komisyon duyurur."""
+    from basvurular.bilgi import _yaz_staji
+
+    assert _yaz_staji(date(2027, 3, 1))["kapanis"] == date(2027, 7, 15)
+    assert _yaz_staji(date(2026, 12, 31))["acilis"] == date(2027, 6, 1)
+    assert _yaz_staji(date(2026, 3, 1))["acilis"] is None
+    sonraki = _yaz_staji(date(2027, 7, 16))
+    assert sonraki["yil"] == 2028 and sonraki["acilis"] is None

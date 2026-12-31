@@ -9,10 +9,14 @@ import yaml
 type _Pencereler = dict[int, tuple[date, date | None]]
 
 
-def _staj_pencerelerini_yukle() -> tuple[_Pencereler, _Pencereler]:
+def _staj_pencerelerini_yukle() -> tuple[_Pencereler, _Pencereler, _Pencereler]:
     kaynak = files("staj_denetim").joinpath("veri", "akademik_takvim.yaml")
     with kaynak.open(encoding="utf-8") as dosya:
         takvim = yaml.safe_load(dosya)
+    basvuru = {
+        yil: (veri["baslangic"], veri["bitis"])
+        for yil, veri in takvim["yaz_basvuru_penceresi"].items()
+    }
     yaz = {
         yil: (veri["baslangic"], veri["bitis"])
         for yil, veri in takvim["yaz_staj_penceresi"].items()
@@ -26,10 +30,15 @@ def _staj_pencerelerini_yukle() -> tuple[_Pencereler, _Pencereler]:
         if veri.get("guz_baslangic"):
             sonraki = yillar.get(f"{yil}-{(yil + 1) % 100:02d}")
             donem[yil] = (veri["guz_baslangic"], sonraki and sonraki["bahar_final"]["bitis"])
-    return yaz, donem
+    return yaz, donem, basvuru
 
 
-_STAJ_PENCERELERI, _DONEM_PENCERELERI = _staj_pencerelerini_yukle()
+_STAJ_PENCERELERI, _DONEM_PENCERELERI, _BASVURU_PENCERELERI = _staj_pencerelerini_yukle()
+
+
+def yaz_basvuru_penceresi(yil: int) -> tuple[date, date | None]:
+    """Komisyonun duyurduğu yaz stajı başvuru günleri; yıl girilmemişse KeyError."""
+    return _BASVURU_PENCERELERI[yil]
 
 
 def staj_penceresi(yil: int) -> tuple[date, date | None]:

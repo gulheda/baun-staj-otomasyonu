@@ -90,6 +90,9 @@ def madde_21(
 
 
 # K-31: ders/sınav günleri için otomatik karar yok; öğrenci beyanı ve hocanın elle kontrolü.
+BITIS_BILINMIYOR = "Staj döneminin bitişi bilinmiyor, takvim henüz yayımlanmadı."
+
+
 def _pencere_karari(
     ilk: date | None, son: date | None, donem_staji: bool = False
 ) -> tuple[Karar, str]:
@@ -107,7 +110,7 @@ def _pencere_karari(
     if son is None:
         return Karar.BELIRSIZ, "Bitiş tarihi okunamadı."
     if kapanis is None:
-        return Karar.BELIRSIZ, "Staj döneminin bitişi bilinmiyor, takvim henüz yayımlanmadı."
+        return Karar.BELIRSIZ, BITIS_BILINMIYOR
     if son > kapanis and donem_staji:
         sinir = f"{kapanis:%d.%m.%Y} bahar finalleri sonundan"
         return Karar.YANLIS, f"Dönem stajı {sinir} sonra bitemez."
@@ -156,6 +159,8 @@ def madde_26(
         "is_gunu_cumartesisiz": None,
         "pencere_karari": pencere,
         "donem_staji": donem_staji,
+        # W-41 Y1: yayımlanmamış takvim bitişi başvuruyu engellemez; komisyon maddede görür.
+        "takvim_eksik": aciklama == BITIS_BILINMIYOR,
     }
     haftalik_dogru = True
     if gunler is not None:

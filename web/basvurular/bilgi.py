@@ -9,13 +9,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from staj_denetim.kurallar.tarihler import BASVURU_SURESI_GUN
-from staj_denetim.takvim import staj_penceresi
+from staj_denetim.takvim import staj_penceresi, yaz_basvuru_penceresi
 
 from .models import STAJ_BURO_EPOSTA, BotSorusu
 
 KURALLAR = settings.BASE_DIR / "bilgi" / "staj_kurallari.md"
-# Yaz stajı başvuru penceresi (K-06): 1 Haziran – 15 Temmuz; staj tarihleri akademik takvimden.
-YAZ_BASVURU = ((6, 1), (7, 15))
 BOLUM_SITESI = "https://ceng.balikesir.edu.tr"
 _UPLOADS = "https://baunwebapi.balikesir.edu.tr/uploads/"
 BELGELER = (
@@ -41,19 +39,26 @@ def konular(metin: str) -> list[tuple[str, list[str]]]:
     return sonuc
 
 
+def _basvuru_gunleri(yil: int) -> tuple[date | None, date | None]:
+    try:
+        return yaz_basvuru_penceresi(yil)
+    except KeyError:
+        return None, None
+
+
 def _yaz_staji(bugun: date) -> dict[str, object]:
-    yil = bugun.year + (bugun > date(bugun.year, *YAZ_BASVURU[1]))
+    """Başvuru ve staj günleri akademik takvimden; girilmemişse "komisyon duyurur" (W-41 E3)."""
+    yil = bugun.year
+    acilis, kapanis = _basvuru_gunleri(yil)
+    # Yıl girilmemişse temmuz ortasından sonra gelecek yılın yaz stajı gösterilir.
+    if bugun > (kapanis or date(yil, 7, 15)):
+        yil += 1
+        acilis, kapanis = _basvuru_gunleri(yil)
     try:
         ilk, son = staj_penceresi(yil)
     except KeyError:
         ilk = son = None
-    return {
-        "yil": yil,
-        "acilis": date(yil, *YAZ_BASVURU[0]),
-        "kapanis": date(yil, *YAZ_BASVURU[1]),
-        "ilk": ilk,
-        "son": son,
-    }
+    return {"yil": yil, "acilis": acilis, "kapanis": kapanis, "ilk": ilk, "son": son}
 
 
 @require_safe
