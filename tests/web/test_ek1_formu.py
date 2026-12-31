@@ -525,3 +525,16 @@ def test_2027_bitisi_yayimlanmamis_takvim_basvuruyu_engellemez(
     sayfa = client.get(reverse("ek1_formu", args=[basvuru.pk]))
     madde = next(m for m in sayfa.context["maddeler"] if m.madde == 26)
     assert madde.karar == Karar.BELIRSIZ and madde.kanit["takvim_eksik"]
+
+
+def test_yurt_disi_stajinda_yabanci_telefonla_ek1_uretilir(
+    client: Client, basvuru: Basvuru
+) -> None:
+    """W-41 Y2: yurt dışındaki firma ve yetkili ülke koduyla yazılır, form engellemez."""
+    girdi = _GIRDI | {
+        "yurt_disi": "E",
+        "firma_telefonu": "+49 30 1234567",
+        "yetkili_telefon": "+49 30 7654321",
+    }
+    yanit = client.post(reverse("ek1_formu", args=[basvuru.pk]), girdi | {"islem": "olustur"})
+    assert yanit.status_code == 302 and DenetimIsi.objects.exists()

@@ -117,6 +117,12 @@ def telefon_turu(deger: str | None) -> Literal["cep", "sabit", "850", "444", "ge
     return "gecersiz"
 
 
+def yabanci_telefon_mu(deger: str | None) -> bool:
+    """+49 30 123456 ya da 0049…: Türkiye (+90) dışı uluslararası numara (yurt dışı stajı)."""
+    numara = re.sub(r"[\s().-]", "", deger or "")
+    return re.fullmatch(r"(?:\+|00)(?!90)[1-9][0-9]{6,14}", numara) is not None
+
+
 def telefonlari_ayir(deger: str | None) -> list[str]:
     parcalar = re.split(r"[/,;]|\b(?:veya|ve)\b", deger or "", flags=re.IGNORECASE)
     return [parca for parca in map(str.strip, parcalar) if parca]

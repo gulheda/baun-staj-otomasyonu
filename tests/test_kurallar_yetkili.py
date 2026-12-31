@@ -195,3 +195,11 @@ def test_madde_18(
     assert sonuc.kanit["deger"] == deger
     assert sonuc.kanit["kase_istisnasi"] is istisna
     assert gerekce.casefold() in sonuc.gerekce.casefold()
+
+
+def test_madde_18_yurt_disi_stajinda_yabanci_numara_kabul() -> None:
+    """W-41 Y2: yetkili telefonu +1 … de olabilir; dahili için yabancı firma numarası yeter."""
+    yok = KaseOkumasi.yok()
+    assert madde_18("+1 212 555 0100", yok, None, yok, "E").karar == Karar.DOGRU
+    assert madde_18("+1 212 555 0100", yok, None, yok, "H").karar == Karar.YANLIS
+    assert madde_18("1234", yok, "+49 30 1234567", yok, "E").karar == Karar.DOGRU

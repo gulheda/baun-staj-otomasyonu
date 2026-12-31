@@ -33,7 +33,7 @@ _ALAN_MADDELERI: dict[int, tuple[Callable[..., KuralSonucu], tuple[str, ...]]] =
     4: (ogrenci.madde_4, ("eposta", "telefon")),
     5: (firma.madde_5, ("firma_adi",)),
     6: (firma.madde_6, ("faaliyet_alani",)),
-    7: (firma.madde_7, ("firma_telefonu", "firma_kasesi")),
+    7: (firma.madde_7, ("firma_telefonu", "firma_kasesi", "yurt_disi")),
     8: (firma.madde_8, ("firma_epostasi", "firma_kasesi")),
     9: (model_maddeleri.madde_9, ("calisan_sayisi", "calisan_sayisi_deger")),
     10: (
@@ -49,7 +49,7 @@ _ALAN_MADDELERI: dict[int, tuple[Callable[..., KuralSonucu], tuple[str, ...]]] =
     17: (yetkili.madde_17, ("yetkili_eposta", "yetkili_kasesi")),
     18: (
         yetkili.madde_18,
-        ("yetkili_telefon", "yetkili_kasesi", "firma_telefonu", "firma_kasesi"),
+        ("yetkili_telefon", "yetkili_kasesi", "firma_telefonu", "firma_kasesi", "yurt_disi"),
     ),
     21: (tarihler.madde_21, ("onay_tarihi", "yukleme_tarihi", "baslangic")),
     25: (model_maddeleri.madde_25, ("baslik_kutusu",)),
@@ -104,6 +104,8 @@ def alan_maddesi(
         tc = alan.tc_kimlik or ""
         if not tc.lstrip().startswith("99") or tc_kimlik_hatasi(tc) is not None:
             okunamayan.remove("uyruk")
+    if madde in (7, 18) and "yurt_disi" in okunamayan:
+        okunamayan.remove("yurt_disi")  # okunamayan seçim Türkiye numarası beklenir demektir
     if madde == 18 and "firma_telefonu" in okunamayan and not _firma_telefonu_gerekli(alan):
         okunamayan.remove("firma_telefonu")
     if madde == 25:

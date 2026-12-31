@@ -2,7 +2,7 @@ from staj_denetim.dogrulayicilar import (
     ad_soyad_gecerli,
     bos_mu,
     dahili_mi,
-    telefon_turu,
+    eh_coz,
     telefonlari_ayir,
 )
 from staj_denetim.kurallar.firma import dolu_alan_sonucu
@@ -12,6 +12,7 @@ from staj_denetim.kurallar.kase import (
     bos_iletisim_sonucu,
     eposta_sonucu,
     ilk_gecerli_telefon,
+    telefon_gecerli,
 )
 from staj_denetim.kurallar.temel import sonuc
 from staj_denetim.sonuc import Karar, KuralSonucu
@@ -35,7 +36,9 @@ def madde_18(
     yetkili_kasesi: KaseOkumasi,
     firma_telefonu: str | None,
     firma_kasesi: KaseOkumasi,
+    yurt_disi: str | None = None,
 ) -> KuralSonucu:
+    yabanci = eh_coz(yurt_disi) is True
     if bos_mu(yetkili_telefonu):
         return bos_iletisim_sonucu(18, yetkili_telefonu, "yetkili", "telefon", yetkili_kasesi)
 
@@ -44,7 +47,7 @@ def madde_18(
         gerekce = "Yetkili telefon alanında numara bulunamadı."
         return alan_sonucu(18, yetkili_telefonu, Karar.YANLIS, gerekce)
 
-    bicime_uymayanlar = [numara for numara in numaralar if telefon_turu(numara) == "gecersiz"]
+    bicime_uymayanlar = [numara for numara in numaralar if not telefon_gecerli(numara, yabanci)]
     if not bicime_uymayanlar:
         gerekce = "Yazılan her numara telefon biçimine uyuyor."
         return alan_sonucu(18, yetkili_telefonu, Karar.DOGRU, gerekce)
@@ -57,14 +60,16 @@ def madde_18(
             )
             return alan_sonucu(18, yetkili_telefonu, Karar.YANLIS, gerekce)
 
-    firma_numarasi = ilk_gecerli_telefon(telefonlari_ayir(firma_telefonu))
+    firma_numarasi = ilk_gecerli_telefon(telefonlari_ayir(firma_telefonu), yabanci)
     if firma_numarasi is not None:
         gerekce = (
             f"Firma telefon alanında geçerli numara var ({firma_numarasi}), dahili kabul edildi."
         )
         return alan_sonucu(18, yetkili_telefonu, Karar.DOGRU, gerekce)
 
-    kase_numarasi = ilk_gecerli_telefon(firma_kasesi.telefonlar) if firma_kasesi.var else None
+    kase_numarasi = (
+        ilk_gecerli_telefon(firma_kasesi.telefonlar, yabanci) if firma_kasesi.var else None
+    )
     if kase_numarasi is not None:
         gerekce = f"Firma kaşesinde geçerli numara var ({kase_numarasi}), dahili kabul edildi."
         return alan_sonucu(18, yetkili_telefonu, Karar.DOGRU, gerekce)
