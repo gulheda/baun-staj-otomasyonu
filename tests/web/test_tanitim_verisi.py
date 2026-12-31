@@ -59,6 +59,10 @@ def test_tanitim_verisi_dagilimi_tekrari_ve_ana_masa(
         b.belgeler.get(tur="EK1_URETILEN", etkin=True).ozgun_ad == "EK-1A.docx" for b in donemler
     )
 
+    # K-39 eki: kaşesi reddedilen tanıtım başvurusunda eski imzalı nüsha geçersiz.
+    for duzeltme in Basvuru.objects.filter(durum="DUZELTME_BEKLIYOR"):
+        assert not duzeltme.belgeler.filter(tur="EK1_IMZALI", etkin=True).exists()
+
     client.force_login(Kullanici.objects.get(rol=Kullanici.Rol.KOMISYON))
     masa = client.get(reverse("ana_masa"))
     assert masa.context["bekleyen_sayisi"] == 6

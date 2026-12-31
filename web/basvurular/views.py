@@ -558,10 +558,7 @@ def _reddedilen_ek1_mi(basvuru: Basvuru, dosya: UploadedFile) -> bool:
     """K-39 eki: komisyonun son kontrolde imza/kaşe için reddettiği nüsha geri yüklenemez.
     (Form değişince düşen nüsha engellenmez; o yeni EK-1 ile zaten uyuşmaz, komisyon görür.)"""
     kontrol = basvuru.hoca_kontrolleri.first()
-    if kontrol is None or not any(
-        getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
-        for alan in HocaKontrolu.MADDELER
-    ):
+    if kontrol is None or not kontrol.reddedildi(HocaKontrolu.MADDELER):
         return False
     return _dusen_nusha_mi(basvuru, Belge.Tur.EK1_IMZALI, dosya, kontrol.olusturma)
 

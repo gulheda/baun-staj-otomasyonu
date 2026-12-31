@@ -486,22 +486,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     basvuru.reddet(request.user, not_metni=form.cleaned_data["duzeltme_notu"])
                     basvuru.save(update_fields=["durum", "ret_gerekcesi"])
                 elif islem == "duzeltme_iste":
-                    if any(
-                        getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
-                        for alan in HocaKontrolu.EK2_MADDELERI
-                    ):
-                        # Reddedilen imzalı EK-2 düşer; aynı dosya yeniden yüklenemez (views).
-                        basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=True).update(
-                            etkin=False
-                        )
-                    if any(
-                        getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
-                        for alan in HocaKontrolu.MADDELER
-                    ):
-                        # K-39 eki: imza/kaşe reddedildiyse form değişmese de yeni nüsha şart.
-                        basvuru.belgeler.filter(tur=Belge.Tur.EK1_IMZALI, etkin=True).update(
-                            etkin=False
-                        )
+                    kontrol.reddedilen_nushalari_dusur()
                     basvuru.duzeltme_iste(request.user, not_metni=kontrol.duzeltme_notu)
                     basvuru.save(update_fields=["durum"])
                 return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)

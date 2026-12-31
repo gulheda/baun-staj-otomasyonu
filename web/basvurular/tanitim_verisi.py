@@ -390,6 +390,7 @@ def _ilerlet(
             "Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin."
         )
         kontrol.save()
+        kontrol.reddedilen_nushalari_dusur()  # komisyon ekranındaki gibi
         gec("duzeltme_iste", not_metni=kontrol.duzeltme_notu)
         return
 

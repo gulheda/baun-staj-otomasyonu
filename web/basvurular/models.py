@@ -1391,6 +1391,22 @@ class HocaKontrolu(models.Model):
             for alan in self.maddeler
         ]
 
+    def reddedildi(self, alanlar: Iterable[str]) -> bool:
+        return any(getattr(self, alan) == self.Secim.UYGUN_DEGIL for alan in alanlar)
+
+    def reddedilen_nushalari_dusur(self) -> None:
+        """Düzeltme isterken: reddedilen imzalı EK-2 ve (K-39 eki) imza/kaşesi reddedilen EK-1
+        düşer, form değişmese de yeni nüsha şarttır; aynı dosya geri yüklenemez (views)."""
+        turler = [
+            tur
+            for tur, alanlar in (
+                (Belge.Tur.EK2_PDF, self.EK2_MADDELERI), (Belge.Tur.EK1_IMZALI, self.MADDELER)
+            )
+            if self.reddedildi(alanlar)
+        ]
+        if turler:
+            self.basvuru.belgeler.filter(tur__in=turler, etkin=True).update(etkin=False)
+
     def duzeltme_metni(self, not_metni: str) -> str:
         uygun_olmayanlar = [
             str(self._meta.get_field(alan).verbose_name)
