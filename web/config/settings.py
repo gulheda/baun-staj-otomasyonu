@@ -188,6 +188,8 @@ if not DEBUG:
         "default": {
             "BACKEND": "django.core.cache.backends.db.DatabaseCache",
             "LOCATION": "onbellek",
+            # Varsayılan 300 kayıtta eleme başlar ve sınır sayaçları silinebilirdi.
+            "OPTIONS": {"MAX_ENTRIES": 10000},
         }
     }
 LOGIN_REDIRECT_URL = "anasayfa"

@@ -1,4 +1,4 @@
-{% autoescape off %}Merhaba {{ user.first_name }},
+{% autoescape off %}Merhaba,
 
 Şifreni yenilemek için bağlantıyı aç:
 {{ site }}{% url 'sifre_yenile' uidb64=uid token=token %}

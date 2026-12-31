@@ -7,7 +7,6 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import LoginView
-from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
@@ -39,7 +38,7 @@ from .forms import (
     ModelBasvuruFormu,
     TanitimGirisFormu,
 )
-from .hesap import COK_DENEME, istemci_ip, say, sinirda
+from .hesap import COK_DENEME, istemci_ip, say, sayaci_artir, sinirda
 from .models import (
     EK2_ENGELLER,
     STAJ_BURO_EPOSTA,
@@ -121,9 +120,7 @@ def tanitim_modu(request: HttpRequest) -> dict[str, bool]:
 
 
 def _sinir_asildi(request: HttpRequest) -> bool:
-    anahtar = f"tanitim-giris:{istemci_ip(request)}"
-    cache.add(anahtar, 0, 60)
-    return cache.incr(anahtar) > 10
+    return sayaci_artir(f"tanitim-giris:{istemci_ip(request)}", 60) > 10
 
 
 def _tanitim_hesabi(ogrenci_no: str) -> Kullanici | None:

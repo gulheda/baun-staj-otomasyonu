@@ -1,15 +1,16 @@
 """W-40: öğrencinin üye olması, e-posta doğrulaması, şifre sıfırlama ve deneme sınırı."""
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from basvurular import hesap
 from basvurular.models import Kullanici
 from django.contrib.auth import SESSION_KEY
 from django.core.mail import EmailMessage
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -144,7 +145,7 @@ def test_kayitli_ve_kayitsiz_adres_icin_kayit_ve_sifirlama_yaniti_ayni(
     )
     yeni = "202313709002@ogr.balikesir.edu.tr"
 
-    kayitli = _sayfa(client, _uye_ol(client, ogrenci_no="202313709009"))
+    kayitli = _sayfa(client, _uye_ol(client))
     kayitsiz = _sayfa(client, _uye_ol(client, email=yeni, ogrenci_no="202313709002"))
     kapali = _sayfa(client, _uye_ol(
         client, email="kapali@ogr.balikesir.edu.tr", ogrenci_no="202313709008"
@@ -178,14 +179,19 @@ def test_dogrulanmamis_adresle_yeniden_kayit_yeni_baglanti_gonderir(
     assert Kullanici.objects.get().is_active
 
 
-def test_ogrenci_numarasi_tekil_mesaj_genel(
+def test_kullanilan_ve_bos_numara_icin_yanit_ayni(
     client: Client, mailoutbox: list[EmailMessage]
 ) -> None:
+    # Ö3: etkin hesaptaki numara yanıttan anlaşılmaz; yalnız girilen adrese e-posta gider.
     Kullanici.objects.create_user("eski@ogr.balikesir.edu.tr", ogrenci_no="202313709001")
-    yanit = _uye_ol(client)
-    assert yanit.status_code == 400
-    assert yanit.context["form"].errors["ogrenci_no"] == [hesap.NUMARA_KULLANILAMAZ]
-    assert Kullanici.objects.count() == 1 and not mailoutbox
+    kullanilan = _sayfa(client, _uye_ol(client))
+    bos = _sayfa(client, _uye_ol(
+        client, email="202313709002@ogr.balikesir.edu.tr", ogrenci_no="202313709002"
+    ))
+    assert kullanilan == bos
+    assert not Kullanici.objects.filter(email=ADRES).exists()
+    assert [e.to for e in mailoutbox] == [[ADRES], ["202313709002@ogr.balikesir.edu.tr"]]
+    assert "açılamadı" in mailoutbox[0].subject and "/uye-ol/dogrula/" not in mailoutbox[0].body
 
 
 def test_bekleyen_iki_kayittan_yalniz_biri_etkinlesir(
@@ -323,3 +329,228 @@ def test_eposta_gonderilemese_de_yanit_ayni(
     monkeypatch.setattr(hesap, "send_mail", bozuk)
     yanit = _uye_ol(client)
     assert (yanit.status_code, yanit.url) == (302, reverse("uye_ol_gonderildi"))
+
+
+def test_db_onbelleginde_sinir_penceresi_15_dakika(settings, mailoutbox) -> None:
+    # Ö1: DatabaseCache'in incr'i süreyi varsayılan 300 sn'ye döndürüyordu.
+    from django.core.management import call_command
+    from django.db import connection
+
+    settings.CACHES = {"default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "test_onbellek",
+    }}
+    call_command("createcachetable", verbosity=0)
+    istek = RequestFactory().post("/")
+    for _ in range(hesap.EPOSTA_SINIRI):
+        hesap.say("giris", istek, ADRES)
+    assert hesap.sinirda("giris", istek, ADRES)
+    with connection.cursor() as imlec:
+        imlec.execute("SELECT expires FROM test_onbellek")
+        bitisler = [satir[0] for satir in imlec.fetchall()]
+    en_erken = timezone.now() + timedelta(minutes=14)
+    assert len(bitisler) == 2
+    assert all(
+        (b if timezone.is_aware(b) else timezone.make_aware(b, UTC)) > en_erken
+        for b in bitisler
+    )
+
+
+def test_sinir_penceresi_uzamaz_ve_bitince_acilir(monkeypatch: pytest.MonkeyPatch) -> None:
+    simdi = [1_000_000.0]
+    monkeypatch.setattr(hesap.time, "time", lambda: simdi[0])
+    istek = RequestFactory().post("/")
+    for _ in range(hesap.EPOSTA_SINIRI):
+        hesap.say("giris", istek, ADRES)
+        simdi[0] += 60
+    simdi[0] = 1_000_000.0 + 14 * 60
+    assert hesap.sinirda("giris", istek, ADRES)
+    simdi[0] = 1_000_000.0 + 15 * 60 + 1
+    assert not hesap.sinirda("giris", istek, ADRES)
+
+
+def test_giris_sinirinda_unicode_yazimi_ayni_sayac(client: Client) -> None:
+    # Ö2: tam genişlik "ａ" giriş formunda NFKC ile "a" olur; sayaç da aynı olmalı.
+    Kullanici.objects.create_user("ali@ogr.balikesir.edu.tr", SIFRE)
+    for _ in range(hesap.EPOSTA_SINIRI):
+        client.post(reverse("giris"), {"username": "ali@ogr.balikesir.edu.tr", "password": "x"})
+    for yazim in ("ａli@ogr.balikesir.edu.tr", " ALI@ogr.balikesir.edu.tr "):
+        yanit = client.post(reverse("giris"), {"username": yazim, "password": SIFRE})
+        assert yanit.status_code == 429, yazim
+    assert SESSION_KEY not in client.session
+
+
+def test_etkinlestirme_yeniden_kayit_yarisinda_saldirgan_sifresiyle_acilmaz(
+    client: Client, mailoutbox: list[EmailMessage], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ö4: şifre denetimiyle kayıt arasına yeniden kayıt girerse hesap açılmamalı.
+    _uye_ol(client)
+    yol = _baglanti(mailoutbox[0])
+    gercek = hesap._bekleyen_hesap
+    saldiri = "Saldirgan-Sifre-7733"
+
+    def araya_gir(uidb64: str, kilitli: bool = False):
+        bulunan = gercek(uidb64, kilitli=kilitli) if kilitli else gercek(uidb64)
+        if not kilitli and not getattr(araya_gir, "oldu", False):
+            araya_gir.oldu = True
+            hesap._kaydet({**_veri(sifre=saldiri, sifre_tekrar=saldiri)})
+        return bulunan
+
+    monkeypatch.setattr(hesap, "_bekleyen_hesap", araya_gir)
+    yanit = client.post(yol, {"sifre": SIFRE})
+    kisi = Kullanici.objects.get(email=ADRES)
+    assert yanit.status_code == 400 and not kisi.is_active
+    assert SESSION_KEY not in client.session
+
+
+def test_bir_kez_etkinlesmis_hesap_kayitla_yeniden_acilmaz(
+    client: Client, mailoutbox: list[EmailMessage]
+) -> None:
+    # Ö5: bekleyen hesabı yönetici elle açıp sonra kapatırsa üye olma onu geri açamaz.
+    _uye_ol(client)
+    kisi = Kullanici.objects.get(email=ADRES)
+    kisi.is_active = True
+    kisi.save()
+    kisi.refresh_from_db()
+    assert not kisi.dogrulama_bekliyor
+    kisi.is_active = False
+    kisi.save(update_fields=["is_active"])
+    mailoutbox.clear()
+
+    assert _uye_ol(client).url == reverse("uye_ol_gonderildi")
+    kisi.refresh_from_db()
+    assert not kisi.is_active and not kisi.dogrulama_bekliyor and not mailoutbox
+
+
+def test_yonetici_bekleyen_hesabi_gorur_ve_kapatinca_bayrak_duser(
+    client: Client, mailoutbox: list[EmailMessage]
+) -> None:
+    from basvurular.admin import KullaniciAdmin
+    from django.contrib import admin
+
+    yonetici = Kullanici.objects.create_superuser("yonetici@ornek.test", SIFRE)
+    client.force_login(yonetici)
+    _uye_ol(Client())
+    kisi = Kullanici.objects.get(email=ADRES)
+    sayfa = client.get(reverse("admin:basvurular_kullanici_change", args=[kisi.pk]))
+    assert 'name="dogrulama_bekliyor"' in sayfa.content.decode()
+
+    # Yönetici is_active'i kapatarak kaydederse bayrak da düşer (save'i atlayan eski veri dahil).
+    Kullanici.objects.filter(pk=kisi.pk).update(is_active=True)
+
+    class Form:
+        changed_data = ["is_active"]
+
+    istek = RequestFactory().post("/")
+    istek.user = yonetici
+    kisi.is_active = False
+    KullaniciAdmin(Kullanici, admin.site).save_model(istek, kisi, Form(), True)
+    kisi.refresh_from_db()
+    assert not kisi.is_active and not kisi.dogrulama_bekliyor
+
+
+def test_epostaya_kullanicinin_yazdigi_metin_girmez(
+    client: Client, mailoutbox: list[EmailMessage]
+) -> None:
+    # Ö6: okul göndericisinden kurbana oltalama metni gidemez.
+    _uye_ol(client, ad_soyad="Hesabin kapatilacak http://kotu.example/giris")
+    Kullanici.objects.create_user(
+        "202313709002@ogr.balikesir.edu.tr", SIFRE, first_name="http://kotu.example/x"
+    )
+    client.post(reverse("sifre_sifirla"), {"email": "202313709002@ogr.balikesir.edu.tr"})
+    assert len(mailoutbox) == 2
+    assert all("kotu" not in e.body and "kotu" not in e.subject for e in mailoutbox)
+
+
+def test_kayitli_adreste_de_sifre_ozeti_hesaplanir(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # K1: kayıtlı/kapalı adres dalı da şifre özetini hesaplar; süre farkı küçülür.
+    Kullanici.objects.create_user(ADRES, SIFRE, ogrenci_no="202313709001")
+    cagrilar = []
+    monkeypatch.setattr(hesap, "make_password", lambda s: cagrilar.append(s))
+    _uye_ol(client)
+    assert cagrilar == [SIFRE]
+
+
+def test_ipv6_ayni_64_agi_ayni_sayac(client: Client, settings) -> None:
+    # K2: IPv6'da /64 içinde adres değiştirerek sınır aşılmaz.
+    settings.ISTEMCI_IP_BASLIGI = "X-Real-IP"
+    adres = reverse("sifre_sifirla")
+    for sira in range(hesap.IP_SINIRI):
+        ip = f"2001:db8::{sira + 1}"
+        client.post(adres, {"email": f"k{sira}@ogr.balikesir.edu.tr"}, HTTP_X_REAL_IP=ip)
+    yanit = client.post(
+        adres, {"email": "son@ogr.balikesir.edu.tr"}, HTTP_X_REAL_IP="2001:db8::ffff:1"
+    )
+    assert yanit.status_code == 429
+    assert client.post(
+        adres, {"email": "son@ogr.balikesir.edu.tr"}, HTTP_X_REAL_IP="2001:db8:1::1"
+    ).status_code == 302
+
+
+def test_yonetim_girisi_de_sinirli(client: Client) -> None:
+    # K4: /admin/login/ kaba kuvvete açık kalmasın.
+    Kullanici.objects.create_superuser("yonetici@ornek.test", SIFRE)
+    adres = reverse("admin:login")
+    for _ in range(hesap.EPOSTA_SINIRI):
+        yanit = client.post(adres, {"username": "yonetici@ornek.test", "password": "x"})
+        assert yanit.status_code == 200
+    yanit = client.post(adres, {"username": "yonetici@ornek.test", "password": SIFRE})
+    assert yanit.status_code == 429 and SESSION_KEY not in client.session
+
+
+def test_numarali_adreste_numara_adresle_ayni_olmali(
+    client: Client, mailoutbox: list[EmailMessage]
+) -> None:
+    # K5: başkasının numarasıyla kayıt açıp onun üyeliğini engellemek zorlaşır.
+    yanit = _uye_ol(client, ogrenci_no="202313709099")
+    assert yanit.status_code == 400 and "ogrenci_no" in yanit.context["form"].errors
+    assert _uye_ol(
+        client, email="deniz.kaya@ogr.balikesir.edu.tr", ogrenci_no="202313709099"
+    ).status_code == 302
+
+
+def test_aydinlatma_uyelik_verilerini_anar(client: Client) -> None:
+    # K6
+    metin = client.get(reverse("aydinlatma_metni")).content.decode()
+    assert "ad soyad, öğrenci numarası ve okul e-posta adresin" in metin
+
+
+def test_belirtecler_birbirinin_yolunda_gecmez(
+    client: Client, mailoutbox: list[EmailMessage]
+) -> None:
+    # K7: doğrulama belirteci şifre yenilemede, sıfırlama belirteci doğrulamada geçersiz.
+    _uye_ol(client)
+    dogrula = _baglanti(mailoutbox[0])
+    uid, belirtec = dogrula.strip("/").split("/")[-2:]
+    assert not client.get(f"/sifre/{uid}/{belirtec}/", follow=True).context["validlink"]
+
+    kisi = Kullanici.objects.create_user("202313709002@ogr.balikesir.edu.tr", SIFRE)
+    client.post(reverse("sifre_sifirla"), {"email": kisi.email})
+    uid2, belirtec2 = _baglanti(mailoutbox[1]).strip("/").split("/")[-2:]
+    kisi.is_active, kisi.dogrulama_bekliyor = False, True
+    Kullanici.objects.filter(pk=kisi.pk).update(is_active=False, dogrulama_bekliyor=True)
+    assert client.get(f"/uye-ol/dogrula/{uid2}/{belirtec2}/").status_code == 400
+
+
+def test_sifirlama_baglantisi_suresi_dolunca_gecersiz(
+    client: Client, mailoutbox: list[EmailMessage], monkeypatch: pytest.MonkeyPatch, settings
+) -> None:
+    from django.contrib.auth.tokens import default_token_generator
+
+    Kullanici.objects.create_user(ADRES, SIFRE)
+    client.post(reverse("sifre_sifirla"), {"email": ADRES})
+    sonra = datetime.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT + 60)
+    monkeypatch.setattr(default_token_generator, "_now", lambda: sonra)
+    assert not client.get(_baglanti(mailoutbox[0]), follow=True).context["validlink"]
+
+
+def test_pasif_ve_bekleyen_hesaba_sifirlama_epostasi_gitmez(
+    client: Client, mailoutbox: list[EmailMessage]
+) -> None:
+    _uye_ol(client)  # bekleyen
+    mailoutbox.clear()
+    Kullanici.objects.create_user("kapali@ogr.balikesir.edu.tr", SIFRE, is_active=False)
+    for adres in (ADRES, "kapali@ogr.balikesir.edu.tr"):
+        assert client.post(reverse("sifre_sifirla"), {"email": adres}).status_code == 302
+    assert not mailoutbox

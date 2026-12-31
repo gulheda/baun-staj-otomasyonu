@@ -4,14 +4,18 @@ Hesap numaralandırma yok: kayıt ve sıfırlama, adres kayıtlı olsa da olmasa
 """
 
 import logging
+import time
+import unicodedata
 from functools import partial
 from hashlib import sha256
+from ipaddress import IPv6Address, IPv6Network, ip_address
 from urllib.parse import urlsplit
 
 from django import forms
 from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -53,28 +57,58 @@ def _ozet(deger: str) -> str:
     return sha256(deger.encode()).hexdigest()
 
 
+def sayac_epostasi(eposta: str) -> str:
+    """Giriş formu kullanıcı adını NFKC'ye çevirir: her yazım aynı sayaca düşmeli."""
+    return unicodedata.normalize("NFKC", eposta or "").strip().casefold()
+
+
+def _ip_kovasi(ip: str) -> str:
+    # IPv6'da istemci /64 içinde adres değiştirebilir: sayaç ağ başına tutulur.
+    try:
+        adres = ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(adres, IPv6Address):
+        if adres.ipv4_mapped:
+            return str(adres.ipv4_mapped)
+        return str(IPv6Network(f"{adres}/64", strict=False))
+    return str(adres)
+
+
 def _sayaclar(islem: str, request: HttpRequest, eposta: str) -> list[tuple[str, int]]:
-    sayaclar = [(f"sinir:{islem}:ip:{_ozet(istemci_ip(request))}", IP_SINIRI)]
-    eposta = (eposta or "").strip().lower()
+    sayaclar = [(f"sinir:{islem}:ip:{_ozet(_ip_kovasi(istemci_ip(request)))}", IP_SINIRI)]
+    eposta = sayac_epostasi(eposta)
     if eposta:
         sayaclar.append((f"sinir:{islem}:eposta:{_ozet(eposta)}", EPOSTA_SINIRI))
     return sayaclar
 
 
+def sayac_degeri(anahtar: str) -> int:
+    deger = cache.get(anahtar)
+    return deger[0] if deger and deger[1] > time.time() else 0
+
+
+def sayaci_artir(anahtar: str, sure: int) -> int:
+    """Pencere ilk denemede başlar ve uzamaz. Bitiş değerde tutulur, her yazımda kalan süre
+    verilir: DatabaseCache'in incr'i set ile varsayılan TIMEOUT'a (300 sn) döndürürdü.
+    shortcut: oku-yaz atomik değil; eş zamanlı istekler sınırı birkaç deneme aşabilir."""
+    simdi = time.time()
+    deger = cache.get(anahtar)
+    sayi, bitis = deger if deger and deger[1] > simdi else (0, simdi + sure)
+    cache.set(anahtar, (sayi + 1, bitis), max(1, int(bitis - simdi) + 1))
+    return sayi + 1
+
+
 def sinirda(islem: str, request: HttpRequest, eposta: str = "") -> bool:
     """IP ya da e-posta için 15 dakikalık deneme hakkı dolmuş mu (sayaç artmaz)."""
-    return any(cache.get(anahtar, 0) >= sinir for anahtar, sinir in _sayaclar(
+    return any(sayac_degeri(anahtar) >= sinir for anahtar, sinir in _sayaclar(
         islem, request, eposta
     ))
 
 
 def say(islem: str, request: HttpRequest, eposta: str = "") -> None:
     for anahtar, _ in _sayaclar(islem, request, eposta):
-        if not cache.add(anahtar, 1, SINIR_SURESI):
-            try:
-                cache.incr(anahtar)
-            except ValueError:  # add ile incr arasında süresi doldu
-                cache.add(anahtar, 1, SINIR_SURESI)
+        sayaci_artir(anahtar, SINIR_SURESI)
 
 
 class _DogrulamaBelirteci(PasswordResetTokenGenerator):
@@ -111,11 +145,21 @@ def _dogrulama_epostasi(hesap: Kullanici) -> None:
     ])
     _gonder(
         "Staj otomasyonu: hesabını etkinleştir",
-        f"Merhaba {hesap.first_name},\n\n"
+        "Merhaba,\n\n"
         f"Hesabını etkinleştirmek için bağlantıyı aç:\n{_site()}{yol}\n\n"
         f"Bağlantı {_gecerlilik_saati()} saat geçerlidir. "
         "Bu isteği sen yapmadıysan bu e-postayı yok say.\n",
         hesap.email,
+    )
+
+
+def _numara_kullanilamaz_epostasi(adres: str) -> None:
+    _gonder(
+        "Staj otomasyonu: hesap açılamadı",
+        "Bu adresle yapılan üyelik isteğinde girilen öğrenci numarasıyla hesap açılamıyor.\n"
+        "Numara sana aitse staj komisyonuna yaz.\n\n"
+        "Bu isteği sen yapmadıysan bu e-postayı yok say.\n",
+        adres,
     )
 
 
@@ -130,12 +174,24 @@ def _zaten_var_epostasi(hesap: Kullanici) -> None:
     )
 
 
+def _numara_etkin_hesapta(numara: str, haric: int | None = None) -> bool:
+    return Kullanici.objects.filter(ogrenci_no=numara, is_active=True).exclude(pk=haric).exists()
+
+
 def _kaydet(veri: dict[str, str]) -> None:
+    """Her dal aynı yanıtı verir (görünüm hep aynı sayfaya yönlendirir); fark yalnız e-postada."""
     ad, _, soyad = veri["ad_soyad"].rpartition(" ")
     bilgiler = {"first_name": ad, "last_name": soyad, "ogrenci_no": veri["ogrenci_no"]}
     with transaction.atomic():
         hesap = Kullanici.objects.select_for_update().filter(email=veri["email"]).first()
-        if hesap is None:
+        if hesap is not None and hesap.is_active:
+            make_password(veri["sifre"])  # süre farkı yeni hesapla aynı kalsın
+            gonder = partial(_zaten_var_epostasi, hesap)
+        elif _numara_etkin_hesapta(veri["ogrenci_no"]):
+            # Etkin hesaptaki numara ikinci kez kullanılamaz; yanıt yine aynı (Ö3).
+            make_password(veri["sifre"])
+            gonder = partial(_numara_kullanilamaz_epostasi, veri["email"])
+        elif hesap is None:
             try:
                 with transaction.atomic():
                     hesap = Kullanici.objects.create_user(
@@ -145,8 +201,6 @@ def _kaydet(veri: dict[str, str]) -> None:
             except IntegrityError:  # aynı adres eş zamanlı kaydedildi
                 return
             gonder = partial(_dogrulama_epostasi, hesap)
-        elif hesap.is_active:
-            gonder = partial(_zaten_var_epostasi, hesap)
         elif hesap.dogrulama_bekliyor:
             # Son kayıt geçerli: eski şifre ve bağlantılar (belirteç şifreye bağlı) düşer.
             for alan, deger in bilgiler.items():
@@ -155,6 +209,7 @@ def _kaydet(veri: dict[str, str]) -> None:
             hesap.save(update_fields=[*bilgiler, "password"])
             gonder = partial(_dogrulama_epostasi, hesap)
         else:
+            make_password(veri["sifre"])
             return  # yönetici kapatmış: kayıtla açılmaz, yanıt yine aynı
     # Gönderim işlem dışında: SMTP beklerken satır kilidi tutulmaz.
     gonder()
@@ -187,13 +242,8 @@ def uye_ol(request: HttpRequest) -> HttpResponse:
     say("uye-ol", request, request.POST.get("email", ""))
     form = UyeOlFormu(request.POST)
     if form.is_valid():
-        # Etkin bir hesaptaki numara ikinci kez kullanılamaz (adresten bağımsız: aynı yanıt).
-        numara = form.cleaned_data["ogrenci_no"]
-        if Kullanici.objects.filter(ogrenci_no=numara, is_active=True).exists():
-            form.add_error("ogrenci_no", NUMARA_KULLANILAMAZ)
-        else:
-            _kaydet(form.cleaned_data)
-            return redirect("uye_ol_gonderildi")
+        _kaydet(form.cleaned_data)
+        return redirect("uye_ol_gonderildi")
     return _hesap_sayfasi(request, 400, form=form, **baglam)
 
 
@@ -204,12 +254,22 @@ class _SifreFormu(forms.Form):
     )
 
 
-def _bekleyen_hesap(uidb64: str) -> Kullanici | None:
+def _bekleyen_hesap(uidb64: str, kilitli: bool = False) -> Kullanici | None:
+    hesaplar = Kullanici.objects.filter(is_active=False, dogrulama_bekliyor=True)
+    if kilitli:
+        hesaplar = hesaplar.select_for_update()
     try:
-        pk = urlsafe_base64_decode(uidb64).decode()
-        return Kullanici.objects.filter(pk=pk, is_active=False, dogrulama_bekliyor=True).first()
+        return hesaplar.filter(pk=urlsafe_base64_decode(uidb64).decode()).first()
     except (TypeError, ValueError, OverflowError, UnicodeDecodeError):
         return None
+
+
+def _gecersiz_baglanti(request: HttpRequest) -> HttpResponse:
+    return _hesap_sayfasi(
+        request, 400, baslik="Bağlantı geçersiz",
+        cumle="Bağlantının süresi dolmuş ya da kullanılmış; yeniden üye olarak yenisini iste.",
+        eylem=(reverse("uye_ol"), "Üye ol"),
+    )
 
 
 @sensitive_post_parameters("sifre")
@@ -220,11 +280,7 @@ def hesap_dogrula(request: HttpRequest, uidb64: str, token: str) -> HttpResponse
     Şifre istenir; başkası adına bekleyen kayıt açılmış olsa bile bağlantı tek başına yetmez."""
     hesap = _bekleyen_hesap(uidb64)
     if hesap is None or not dogrulama_belirteci.check_token(hesap, token):
-        return _hesap_sayfasi(
-            request, 400, baslik="Bağlantı geçersiz",
-            cumle="Bağlantının süresi dolmuş ya da kullanılmış; yeniden üye olarak yenisini iste.",
-            eylem=(reverse("uye_ol"), "Üye ol"),
-        )
+        return _gecersiz_baglanti(request)
     baglam = {
         "baslik": "Hesabını etkinleştir",
         "cumle": "Üye olurken belirlediğin şifreyi gir.",
@@ -235,11 +291,18 @@ def hesap_dogrula(request: HttpRequest, uidb64: str, token: str) -> HttpResponse
     if sinirda("dogrula", request, hesap.email):
         return _hesap_sayfasi(request, 429, form=_SifreFormu(), hata=COK_DENEME, **baglam)
     form = _SifreFormu(request.POST)
-    if form.is_valid():
+    if not form.is_valid():
+        return _hesap_sayfasi(request, 400, form=form, **baglam)
+    # Ö4: satır kilitlenip yeniden okunur; belirteç (şifre özetine bağlı) ve şifre kilitli
+    # satırda denetlenir. Arada yeniden kayıt şifreyi değiştirdiyse bağlantı geçersizdir.
+    with transaction.atomic():
+        hesap = _bekleyen_hesap(uidb64, kilitli=True)
+        if hesap is None or not dogrulama_belirteci.check_token(hesap, token):
+            return _gecersiz_baglanti(request)
         if not hesap.check_password(form.cleaned_data["sifre"]):
             say("dogrula", request, hesap.email)
             form.add_error("sifre", "Şifre yanlış.")
-        elif Kullanici.objects.filter(ogrenci_no=hesap.ogrenci_no, is_active=True).exists():
+        elif _numara_etkin_hesapta(hesap.ogrenci_no, haric=hesap.pk):
             form.add_error(None, NUMARA_KULLANILAMAZ)
         else:
             hesap.is_active, hesap.dogrulama_bekliyor = True, False

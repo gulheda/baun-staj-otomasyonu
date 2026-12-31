@@ -77,14 +77,19 @@ class KullaniciAdmin(UserAdmin, SaltOkunurGecmisAdmin):
     form = KullaniciDuzenlemeFormu
     add_form = KullaniciEklemeFormu
     list_display = ("email", "first_name", "last_name", "rol", "is_active")
-    list_filter = ("rol", "is_active", "is_staff")
+    list_filter = ("rol", "is_active", "is_staff", "dogrulama_bekliyor")
     search_fields = ("email", "first_name", "last_name", "ogrenci_no")
     ordering = ("email",)
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (
             "Kimlik bilgileri",
-            {"fields": ("first_name", "last_name", "rol", "ogrenci_no", "bildirim_al")},
+            {
+                "fields": (
+                    "first_name", "last_name", "rol", "ogrenci_no", "bildirim_al",
+                    "dogrulama_bekliyor",
+                )
+            },
         ),
         *UserAdmin.fieldsets[2:],
     )
@@ -106,6 +111,12 @@ class KullaniciAdmin(UserAdmin, SaltOkunurGecmisAdmin):
             },
         ),
     )
+
+    def save_model(self, request: HttpRequest, obj: Kullanici, form, change: bool) -> None:
+        # W-40 (Ö5): yöneticinin kapattığı hesap üye olma bağlantısıyla yeniden açılamaz.
+        if not obj.is_active and "is_active" in form.changed_data:
+            obj.dogrulama_bekliyor = False
+        super().save_model(request, obj, form, change)
 
     def get_urls(self) -> list[URLPattern | URLResolver]:
         return [

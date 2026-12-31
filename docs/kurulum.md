@@ -49,9 +49,14 @@ yönetici `/admin/` üzerinden açar.
 - Sınır sayaçları üretimde veritabanı önbelleğinde tutulur; böylece gunicorn işçileri (ayrı
   süreçler) aynı sayacı görür. Tablo açılışta `createcachetable` ile kurulur (Docker ve systemd
   bunu kendisi yapar).
-- Uygulama nginx arkasında olduğundan istemci IP'si `ISTEMCI_IP_BASLIGI=X-Real-IP` ile okunur;
-  nginx bu başlığı kendisi yazmalıdır (aşağıdaki örnek). Ayarlanmazsa bütün istekler vekilin
-  IP'sinden gelmiş sayılır ve sınır herkes için ortak dolar.
+- Uygulama nginx arkasında olduğundan istemci IP'si `ISTEMCI_IP_BASLIGI=X-Real-IP` ile okunur.
+  **Sıra önemli (mevcut kurulumu güncellerken de):** önce nginx'e
+  `proxy_set_header X-Real-IP $remote_addr;` ekleyip nginx'i yeniden yükleyin, sonra `.env`'e
+  `ISTEMCI_IP_BASLIGI=X-Real-IP` yazın. nginx başlığı yazmadan ayar açılırsa istemcinin gönderdiği
+  değer aynen geçer ve IP sınırı aşılır. Ayar hiç yapılmazsa bütün istekler vekilin IP'sinden
+  gelmiş sayılır: 20 hatalı deneme sitenin tüm girişini 15 dakika kilitler.
+- E-posta başına sınır bilinçli bir ödünleşimdir: başkasının adresiyle 5 hatalı giriş o hesabı
+  15 dakika bekletir. `/admin/login/` da aynı sınıra tabidir.
 
 ## Docker ile kurulum
 

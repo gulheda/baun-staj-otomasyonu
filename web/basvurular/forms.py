@@ -113,6 +113,15 @@ class UyeOlFormu(forms.Form):
             raise forms.ValidationError(f"Okul e-posta adresini kullan ({alanlar}).")
         return email
 
+    def clean_ogrenci_no(self) -> str:
+        numara = self.cleaned_data["ogrenci_no"]
+        # K5: adres numaradan oluşuyorsa numara adresinkiyle aynı olmalı; başkasının
+        # numarasını alıp onun kaydını engellemek zorlaşır.
+        yerel = self.data.get("email", "").strip().rpartition("@")[0]
+        if yerel.isascii() and yerel.isdigit() and yerel != numara:
+            raise forms.ValidationError("Öğrenci numarası e-posta adresindekiyle aynı olmalı.")
+        return numara
+
     def clean(self) -> dict[str, object]:
         alanlar = super().clean()
         sifre, tekrar = alanlar.get("sifre"), alanlar.get("sifre_tekrar")
