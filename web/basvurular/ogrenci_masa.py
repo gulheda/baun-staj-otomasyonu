@@ -458,7 +458,15 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
             baglantilar.append(_baglanti("EK-2 formu", reverse("ek2_formu", args=[basvuru.pk])))
         if ek2 := belgeler.get(Belge.Tur.EK2_URETILEN):
             baglantilar.append(_baglanti("EK-2'yi indir", reverse("belge_indir", args=[ek2.pk])))
-        if EK2_ENGELLER:
+        hazirlaniyor = DenetimIsi.objects.filter(
+            basvuru=basvuru,
+            tur=DenetimIsi.Tur.EK2_URETIM,
+            durum__in=(DenetimIsi.Durum.BEKLIYOR, DenetimIsi.Durum.CALISIYOR),
+        ).exists()
+        if hazirlaniyor:  # W-41 UX1: hazır olunca indirme bağlantısı kendiliğinden gelir
+            etiket = "EK-2 hazırlanıyor; sayfa kendiliğinden yenilenir."
+            masa["yenile"] = True
+        elif EK2_ENGELLER:
             etiket = "EK-2 eksik" if ek2_eksigi(basvuru, belgeler) else "EK-2 yüklendi"
         else:  # K-38: onayı beklemez, staj bitince e-postayla gider.
             etiket = f"EK-2'yi staj bitince dekontla {STAJ_BURO_EPOSTA} adresine gönder."

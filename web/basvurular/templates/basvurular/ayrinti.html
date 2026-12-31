@@ -1,6 +1,6 @@
 {% extends "basvurular/base.html" %}
 {% load arayuz static %}
-{% block bas_ek %}{% if denetim_suruyor or uretim_suruyor %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block bas_ek %}{% if denetim_suruyor or uretim_suruyor or masa.yenile %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block baslik %}{{ basvuru }}{% endblock %}
 {% block geri %}<a class="geri" href="{% url liste %}">Başvuru listesi</a>{% endblock %}
 {% block icerik_sinifi %}{% if masa %}om-sayfa{% else %}icerik{% endif %}{% endblock %}
