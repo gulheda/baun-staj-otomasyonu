@@ -70,6 +70,8 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 ## Açık sorular (kullanıcı kararı bekliyor)
 
+**K-A23 Aydınlatma metninin hukuki gözden geçirilmesi.** Metin taslaktır: veri sorumlusu, saklama süreleri (K-A14), büroya T.C. kimlik numaralı aktarım ve sağlık raporu (özel nitelikli veri) için üniversitenin KVKK birimi ya da hocanın onayı gerekir. Yazılımcı bu metni kesinleştirmez.
+
 **K-A4 Gerçek veri onayı.** Hoca, 19 gerçek belgenin bu Mac'te yerel olarak işlenmesine onay veriyor mu? Bu onay yazılı olursa makalenin etik bölümü için de iyi olur.
 
 **K-A8 Yetkili telefonu (madde 18) belirsizlikleri.**
@@ -103,7 +105,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - Aynı staj türünde paralel açık başvuru sınırsız kalır.
 - Komisyon; taslak, düzeltme bekliyor ve defter düzeltmede kalan başvuruyu gerekçe yazarak kapatabilir (iptal), öğrenciye e-posta gider.
 - Sicil fişine fotoğraf ve öğrenci işleri mührü **gerekmez**; işyeri doldurur, zarfı kaşe/mühürle kapatır.
-Ana oturumun K-38 kapsamında verdiği uygulama kararları: başka daldan sorumlu mühendis kabul edilir (komisyon sitesi); yönerge ile komisyon sitesi çelişirse site geçerlidir (defter biçimi, teslim süreleri); defterde vlog/QR şartı yoktur; 2027 yaz başvuru penceresi 1 Haziran–15 Temmuz; EK-1A için K-33 (KDYS.FR.0398) sürer, 0297 de kabul edilir; komisyonun düzeltme istediği başvuruda EK-1 alanları değiştiyse yeni imzalı nüsha zorunludur, değişmediyse eski nüsha geçerlidir.
+Ana oturumun K-38 kapsamında verdiği uygulama kararları: başka daldan sorumlu mühendis kabul edilir (komisyon sitesi); yönerge ile komisyon sitesi çelişirse site geçerlidir (defter biçimi, teslim süreleri); defterde vlog/QR şartı yoktur; 2027 yaz başvuru penceresi 1 Haziran–15 Temmuz; EK-1A için K-33 (KDYS.FR.0398) sürer, 0297 de kabul edilir; komisyonun düzeltme istediği başvuruda EK-1 alanları değiştiyse yeni imzalı nüsha zorunludur, değişmediyse eski nüsha geçerlidir. Komisyon imza/kaşe için "uygun değil" dediyse form değişmese de yeni imzalı nüsha zorunludur. Yaz başvurusunun son günü (takvimdeki pencere sonu) zorlanır; sonrasında yaz stajı başvurusu gönderilemez (komisyon sitesi). Yalnız stajı kalmış öğrenci beyanla (transkript yükleyerek) yaz/dönem pencerelerinden bağımsız, yıl boyunca başvurabilir; komisyon transkripte elle bakar.
 
 **K-21 (22.12.2026) Ön kontrolde otomatik geri çevirme.** Kullanıcı onayladı: yalnız KURAL türü YANLIS kararlar (ve madde 0 KAPSAM_DISI) başvuruyu DUZELTME_BEKLIYOR'a döndürür. MODEL/MODEL_PDF türü YANLIS ve BELIRSIZ kararlar başvuruyu durdurmaz; "Uyarı"/"Yeniden tara" olarak komisyona gider. Öğrenci 19/20/22 uyarılarına "imza var" itirazı bırakabilir; itiraz durumu değiştirmez.
 
