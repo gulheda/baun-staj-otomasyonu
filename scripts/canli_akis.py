@@ -22,6 +22,7 @@ stajı olan) yeni başvuru açar; aynı veritabanında ikinci kez çalıştırma
 """
 
 import os
+import quopri
 import re
 import sys
 import tempfile
@@ -203,7 +204,9 @@ def calistir(kok: str, goruntu: Path | None) -> list[str]:
             bekle_baslik(akis, ogr, "düzeltme")
             expect(ogr.locator(".om-not")).to_contain_text("Firma kaşesi okunmuyor")
             akis.cek(ogr, "6-ogrenci-duzeltme")
-            sec_ve_yukle(ogr, ozel["pdf"])
+            # K-39: form değişmediyse eski imzalı nüsha geçerli; masa doğrudan gönderim sunar.
+            if ogr.locator(".om-sec").count():
+                sec_ve_yukle(ogr, ozel["pdf"])
             ogr.locator('input[name="aydinlatma_okundu"]').check()
             ogr.get_by_role("button", name="Yeniden gönder").click()
             bekle_baslik(akis, ogr, "komisyon")
@@ -294,7 +297,8 @@ def calistir(kok: str, goruntu: Path | None) -> list[str]:
                 for _ in range(60):  # işçi kuyruktaki e-postayı birkaç saniyede gönderir
                     bulunan = [
                         m[0] for d in sorted(Path(klasor).glob("*.log"))
-                        if eposta in (metin := d.read_text(encoding="utf-8"))
+                        # Gövde quoted-printable: uzun bağlantı satır sonunda "=" ile bölünür.
+                        if eposta in (metin := quopri.decodestring(d.read_bytes()).decode())
                         for m in [desen.search(metin)] if m
                     ]
                     if bulunan:
