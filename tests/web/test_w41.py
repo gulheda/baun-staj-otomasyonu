@@ -360,3 +360,15 @@ def test_kapali_basvuruda_suren_adim_yok_taslakta_gonderim_adi() -> None:
     }
     donem = adimlar(Basvuru(durum=Basvuru.Durum.TASLAK, staj_turu=Basvuru.StajTuru.DONEM))
     assert donem["liste"][0]["ad"] == "EK-1A gönderimi"
+
+
+def test_giris_ve_sifre_yenilemede_sifre_denir(client: Client) -> None:
+    """W-41 UX4: giriş ve şifre yenilemede "Parola" değil "Şifre"."""
+    sayfa = client.get(reverse("giris")).content.decode()
+    assert "Şifre" in sayfa and "Parola" not in sayfa
+    yanit = client.post(reverse("giris"), {"username": "yok@ornek.test", "password": "x"})
+    assert "E-posta adresi ya da şifre yanlış." in yanit.content.decode()
+    from basvurular.forms import YeniSifreFormu
+
+    form = YeniSifreFormu(None)
+    assert [f.label for f in form.fields.values()] == ["Yeni şifre", "Yeni şifre (tekrar)"]

@@ -32,6 +32,7 @@ from .forms import (
     DefterYuklemeFormu,
     Ek1GirisFormu,
     Ek2GirisFormu,
+    GirisFormu,
     GonderimFormu,
     ItirazFormu,
     KabulBelgesiFormu,
@@ -95,6 +96,7 @@ def _duzenlenebilir_basvuru(kullanici: Kullanici, basvuru_id: int, *, kilitle: b
 
 class GirisView(LoginView):
     template_name = "basvurular/giris.html"
+    form_class = GirisFormu
 
     def get_success_url(self) -> str:
         # K3: e-postadaki bağlantı girişten sonra o sayfayı açar (yalnız bu sitedeki adres).
@@ -155,7 +157,7 @@ def tanitim_giris(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "basvurular/giris.html",
-        {"form": AuthenticationForm(request), "tanitim_formu": form},
+        {"form": GirisFormu(request), "tanitim_formu": form},
         status=429 if sinirda else 400,
     )
 

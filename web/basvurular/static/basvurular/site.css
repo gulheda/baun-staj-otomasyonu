@@ -920,7 +920,7 @@ h1 .vt-ad { view-transition-name: ogrenci; }
 @media (max-width: 640px) { .soru-ozet { grid-template-columns: repeat(2, minmax(0, 1fr)); } .soru-islem .puan { margin-left: 0; } }
 
 /* ── Staj bilgileri (W-38): herkese açık kurallar sayfası ── */
-.cubuk > .cubuk-baglanti { margin-left: auto; color: var(--t2); text-decoration: none; white-space: nowrap; }
+.cubuk > .cubuk-baglanti { margin-left: auto; color: var(--t2); text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: 24px; } /* W-41 UX6: dokunma hedefi */
 .cubuk > .cubuk-baglanti:hover, .cubuk > .cubuk-baglanti[aria-current="page"] { color: var(--t1); }
 .cubuk > .cubuk-baglanti + .tema-dugmesi { margin-left: 0; }
 .cubuk > .cubuk-baglanti + .cubuk-baglanti { margin-left: 0; }

@@ -6,6 +6,7 @@ import yaml
 from django import forms
 from django.conf import settings
 from django.contrib.auth import password_validation
+from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
 from django.core.files.uploadedfile import UploadedFile
 from django.forms.boundfield import BoundWidget
 from django.utils import timezone
@@ -69,6 +70,27 @@ def _ogrenci_no_alani() -> forms.RegexField:
         error_messages={"invalid": "Öğrenci numarası 6–12 rakam olmalıdır."},
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
     )
+
+
+class GirisFormu(AuthenticationForm):
+    """W-41 UX4: üyelikteki gibi "şifre" (Django'nun çevirisi "parola" der)."""
+
+    error_messages = AuthenticationForm.error_messages | {
+        "invalid_login": "E-posta adresi ya da şifre yanlış.",
+    }
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["password"].label = "Şifre"
+
+
+class YeniSifreFormu(SetPasswordForm):
+    error_messages = {"password_mismatch": "Şifreler aynı değil."}
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Yeni şifre"
+        self.fields["new_password2"].label = "Yeni şifre (tekrar)"
 
 
 class TanitimGirisFormu(forms.Form):

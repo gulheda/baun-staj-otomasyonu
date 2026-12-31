@@ -30,7 +30,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 from django.views.generic import TemplateView
 
-from .forms import UyeOlFormu
+from .forms import UyeOlFormu, YeniSifreFormu
 from .models import Bildirim, Kullanici
 
 SINIR_SURESI = 15 * 60
@@ -370,6 +370,7 @@ class SifreSifirlama(auth_views.PasswordResetView):
 
 class SifreYenileme(auth_views.PasswordResetConfirmView):
     template_name = HESAP_SAYFASI
+    form_class = YeniSifreFormu
     success_url = reverse_lazy("sifre_yenilendi")
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
