@@ -3,7 +3,6 @@
 Hesap numaralandırma yok: kayıt ve sıfırlama, adres kayıtlı olsa da olmasa da aynı sayfaya gider.
 """
 
-import logging
 import time
 import unicodedata
 from functools import partial
@@ -15,13 +14,14 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.cache import cache
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -31,9 +31,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.generic import TemplateView
 
 from .forms import UyeOlFormu
-from .models import Kullanici
-
-kayit = logging.getLogger(__name__)
+from .models import Bildirim, Kullanici
 
 SINIR_SURESI = 15 * 60
 EPOSTA_SINIRI = 5
@@ -133,10 +131,8 @@ def _gecerlilik_saati() -> int:
 
 
 def _gonder(konu: str, metin: str, adres: str) -> None:
-    try:
-        send_mail(konu, metin, settings.DEFAULT_FROM_EMAIL, [adres])
-    except Exception as hata:  # noqa: BLE001 — yanıt, gönderim başarısız olsa da aynı kalmalı
-        kayit.warning("Hesap e-postası gönderilemedi: %s", type(hata).__name__)
+    """Ö6: istekte SMTP beklenmez; işçi gönderir. Yanıt süresi hesabın varlığını sızdırmaz."""
+    Bildirim.objects.create(alici_eposta=adres, konu=konu, metin=metin, hesap_epostasi=True)
 
 
 def _dogrulama_epostasi(hesap: Kullanici) -> None:
@@ -334,7 +330,17 @@ sifre_yenilendi = _mesaj_sayfasi(
 )
 
 
+class _SifirlamaFormu(PasswordResetForm):
+    def send_mail(
+        self, subject_template_name: str, email_template_name: str, context: dict,
+        from_email: str | None, to_email: str, html_email_template_name: str | None = None,
+    ) -> None:
+        konu = "".join(render_to_string(subject_template_name, context).splitlines())
+        _gonder(konu, render_to_string(email_template_name, context), to_email)
+
+
 class SifreSifirlama(auth_views.PasswordResetView):
+    form_class = _SifirlamaFormu
     template_name = HESAP_SAYFASI
     email_template_name = "basvurular/eposta/sifre_sifirla.txt"
     subject_template_name = "basvurular/eposta/sifre_sifirla_konu.txt"

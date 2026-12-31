@@ -165,7 +165,9 @@ def talep_karar(request: HttpRequest, talep_id: int) -> HttpResponse:
                         ],
                     )
                 if buroda:
-                    buro_degisiklik_bildirimi(basvuru, talep)
+                    buro_degisiklik_bildirimi(
+                        basvuru, talep.get_tur_display(), iptal=talep.tur == Talep.Tur.IPTAL
+                    )
             else:
                 talep_bildirimi(talep)
             return redirect("komisyon_talepleri")
@@ -187,7 +189,8 @@ def eski_staj1_gun(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         basvuru = get_object_or_404(Basvuru.objects.select_for_update(), pk=basvuru_id)
         if not basvuru.eski_staj1:
             raise Http404
-        if basvuru.durum in (Basvuru.Durum.REDDEDILDI, Basvuru.Durum.IPTAL):
+        # K1: aktarılmış gün Excel'e geçti; TAMAMLANDI'da aktarımdan önce düzeltilebilir.
+        if basvuru.durum in Basvuru.KAPALI_DURUMLAR - {Basvuru.Durum.TAMAMLANDI}:
             return HttpResponse("Kapanmış başvuru değiştirilemez.", status=409)
         form = EskiStajFormu(request.POST, instance=basvuru)
         if not form.is_valid():

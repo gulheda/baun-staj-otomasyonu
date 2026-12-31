@@ -49,11 +49,14 @@ def _excel_satirlari(basvurular: list[Basvuru]) -> Iterator[tuple[object, ...]]:
         gunler = basvuru.staj_gunleri
         gun_sayisi = None
         if ilk and son:
-            gun_sayisi = len(is_gunleri(ilk, son, basvuru.cumartesi_sayilir, staj_gunleri=gunler))
+            # K-39: onaylı rapor günleri düşülür (büroya gidişte genellikle sıfır).
+            gun_sayisi = len(
+                is_gunleri(ilk, son, basvuru.cumartesi_sayilir, staj_gunleri=gunler)
+            ) - basvuru.tamamlanacak_gun
         yield (
             sira,
-            ek1.ogrenci_no or ogrenci.ogrenci_no,
-            ek1.ad_soyad or ogrenci.get_full_name(),
+            basvuru.ogrenci_numarasi,
+            basvuru.ogrenci_adi,
             _ek1_kimlik_numarasi(basvuru),
             ek1.uyruk,
             ek1.eposta or ogrenci.email,

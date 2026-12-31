@@ -124,13 +124,9 @@ def _gonder(etiket: str) -> dict[str, object]:
 
 
 def _ek1_isi(
-    basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzeltme_ani,
-    yalniz_ek2: bool = False,
+    basvuru: Basvuru, belgeler: dict, uretim: DenetimIsi | None, duzeltme_ani
 ) -> dict:
-    """Taslak ve düzeltme durumunda öğrencinin EK-1 (ve K-35: EK-2) ile ilgili sıradaki işi.
-
-    yalniz_ek2: komisyon yalnız EK-2 satırlarını uygun bulmadı; imzalı EK-1 yeniden istenmez.
-    """
+    """Taslak ve düzeltme durumunda öğrencinin EK-1 (ve K-35: EK-2) ile ilgili sıradaki işi."""
     duzeltme = basvuru.durum == D.DUZELTME_BEKLIYOR
     if basvuru.model_akisi:
         ek1ler = [belgeler.get(t) for t in (Belge.Tur.EK1_PDF, Belge.Tur.EK1_EXCEL)]
@@ -183,9 +179,9 @@ def _ek1_isi(
             ),
             "hayalet": "EK-1",
         }
-    imzali_hazir = imzali and (
-        not duzeltme or yalniz_ek2 or (duzeltme_ani and imzali.yukleme_zamani > duzeltme_ani)
-    )
+    # K-39 (H1): EK-1 alanı değişince imzalı nüsha düşer (views._form_degisti); değişmediyse
+    # düzeltmede de eski nüsha geçerlidir. Başvuru sayfasındaki gönderimle aynı kural.
+    imzali_hazir = imzali is not None
     if imzali_hazir and EK2_ENGELLER and ek2_eksigi(basvuru, belgeler):
         return _ek2_isi(basvuru, belgeler)
     if imzali_hazir and basvuru.donem_staji and Belge.Tur.DERS_PROGRAMI not in belgeler:
@@ -199,10 +195,16 @@ def _ek1_isi(
             "hayalet": "Ders programı",
         }
     if imzali_hazir:
+        eylem = _gonder("Yeniden gönder" if duzeltme else "Başvuruyu gönder")
+        if duzeltme:
+            eylem["ikinci"] = [
+                _baglanti("Yeni imzalı nüsha yükle", "#belge-yukle"),
+                _baglanti("Formu düzelt", form_adresi),
+            ]
         return {
             "baslik": "Başvurunu yeniden gönder" if duzeltme else "Başvurunu gönder",
             "aciklama": "Aydınlatma metnini okuduğunu işaretle ve gönder.",
-            "eylem": _gonder("Yeniden gönder" if duzeltme else "Başvuruyu gönder"),
+            "eylem": eylem,
         }
     eylem = _yukle(
         basvuru,
@@ -376,12 +378,7 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
                 ]
             else:
                 masa["aciklama"] = "Düzeltilecek yerler e-postanda ve kontrol sonuçlarında."
-        reddedilen = {
-            alan for alan in getattr(hoca_kontrolu, "maddeler", ())
-            if getattr(hoca_kontrolu, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
-        }
-        yalniz_ek2 = bool(reddedilen) and reddedilen <= set(HocaKontrolu.EK2_MADDELERI)
-        is_ = _ek1_isi(basvuru, belgeler, uretim, duzeltme_ani, yalniz_ek2)
+        is_ = _ek1_isi(basvuru, belgeler, uretim, duzeltme_ani)
         if durum == D.DUZELTME_BEKLIYOR:
             # Başlık "düzeltme istedi" kalır; eylem varsa açıklamanın yerini not alır.
             is_.pop("baslik", None)
@@ -438,7 +435,7 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         ret = durum == D.REDDEDILDI
         masa["baslik"] = "Başvurun reddedildi" if ret else "Başvurun iptal edildi"
         masa["aciklama"] = "Aynı staj için yeni başvuru açabilirsin."
-        notu = basvuru.ret_gerekcesi if ret else _son_karar_notu(basvuru, Talep.Tur.IPTAL)
+        notu = basvuru.ret_gerekcesi or ("" if ret else _son_karar_notu(basvuru, Talep.Tur.IPTAL))
         if notu:
             masa["not_kim"], masa["not_metni"] = "Komisyonun gerekçesi", notu
         masa["eylem"] = _baglanti("Yeni başvuru aç", reverse("basvuru_yeni"))

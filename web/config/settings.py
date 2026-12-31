@@ -7,6 +7,7 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
+from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("DEBUG", "").lower() in {"1", "true", "yes", "on"}
@@ -80,6 +81,8 @@ if not DEBUG:
         },
         # django.request 500'leri exc_info ile kaydeder; köke yayılıp izlemeyle yazılır.
         "root": {"handlers": ["stderr"], "level": "WARNING"},
+        # K5: 4xx (403/404) her biri traceback'li WARNING yazmasın; 5xx ERROR olarak kalır.
+        "loggers": {"django.request": {"level": "ERROR"}},
     }
 # W021: HSTS ön yükleme listesine girmek geri alınması aylar süren kurum düzeyi bir karardır.
 SILENCED_SYSTEM_CHECKS = ["security.W021"]
@@ -109,7 +112,17 @@ MIDDLEWARE = [
     "simple_history.middleware.HistoryRequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
+# K6: sayfalarda satır içi betik yok; yalnız kendi kökenimiz. PDF çerçevesi de aynı kökenden.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:", "blob:"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.SELF],
+}
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [

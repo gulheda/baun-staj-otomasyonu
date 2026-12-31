@@ -409,7 +409,8 @@ def _ilerlet(
     if hedef == D.BUROYA_GONDERILDI:
         return
     _yukle(ogrenci, guncel(), Belge.Tur.KABUL_BELGESI, _sayfalar("KABUL BELGESI"))
-    gec("staji_baslat", OtomatikIslem.IS_AKISI)
+    if guncel().durum == D.KABUL_BELGESI_YUKLENDI:  # başlangıcı geçmişse yükleme başlatır (K2)
+        gec("staji_baslat", OtomatikIslem.IS_AKISI)
     if hedef == D.STAJDA:
         # Form yalnız türün penceresini kabul eder; "şu an stajda" görünsün diye kaydırılır.
         bugun = timezone.localdate()

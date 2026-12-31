@@ -396,6 +396,10 @@ def test_kabul_belgesi_yalniz_basvuru_sahibi_ve_dogru_durumda_yukler(
     client: Client, ogrenci: Kullanici
 ) -> None:
     basvuru = _basvuru(ogrenci, Durum.BUROYA_GONDERILDI)
+    # Başlangıç ileride: yükleme stajı hemen başlatmaz (K2 ayrı testte).
+    Basvuru.objects.filter(pk=basvuru.pk).update(
+        baslangic_tarihi=timezone.localdate() + timedelta(days=30)
+    )
     ayrinti = reverse("basvuru_ayrinti", args=[basvuru.pk])
     url = reverse("belge_yukle", args=[basvuru.pk])
 

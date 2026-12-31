@@ -178,6 +178,11 @@ def _is_akisi(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
     return yapan is OtomatikIslem.IS_AKISI
 
 
+def _sade_ad(ad: str) -> str:
+    # "İ".lower() birleşik nokta bırakır; casefold öncesi Türkçe büyük harfler düzeltilir.
+    return " ".join(ad.replace("I", "ı").replace("İ", "i").casefold().split())
+
+
 class BasvuruGecmisAlanlari(models.Model):
     islem_yapan_eposta = models.EmailField("işlemi yapanın e-postası", blank=True)
 
@@ -240,7 +245,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     eski_staj1_gun = models.PositiveSmallIntegerField(
         "Staj I'de kabul edilen gün", null=True, blank=True, validators=[MaxValueValidator(20)]
     )
-    ret_gerekcesi = models.TextField("ret gerekçesi", blank=True, editable=False)
+    ret_gerekcesi = models.TextField("ret ya da kapatma gerekçesi", blank=True, editable=False)
     sicil_fisi_geldi_tarihi = models.DateTimeField(
         "sicil fişinin geldiği zaman", null=True, blank=True, editable=False
     )
@@ -270,6 +275,33 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         if not (self.pk and self.olusturma):
             return ""
         return f"{timezone.localtime(self.olusturma).year}/{self.pk:04d}"
+
+    @property
+    def ogrenci_adi(self) -> str:
+        """W-41 (Ö2): dışa aktarım ve ekranlar hesaptaki adı kullanır; boşsa EK-1'deki."""
+        ek1 = getattr(self, "ek1_formu", None)
+        return self.ogrenci.get_full_name() or (ek1.ad_soyad if ek1 else "")
+
+    @property
+    def ogrenci_numarasi(self) -> str:
+        """W-41 (Ö2): e-postayla doğrulanan hesap numarası; boşsa EK-1'deki."""
+        ek1 = getattr(self, "ek1_formu", None)
+        return self.ogrenci.ogrenci_no or (ek1.ogrenci_no if ek1 else "")
+
+    @property
+    def kimlik_farklari(self) -> list[str]:
+        """EK-1'e yazılan ad ya da numara hesaptakinden farklıysa komisyona uyarı satırları."""
+        ek1 = getattr(self, "ek1_formu", None)
+        if ek1 is None:
+            return []
+        farklar = []
+        hesap_no, form_no = self.ogrenci.ogrenci_no.strip(), ek1.ogrenci_no.strip()
+        if hesap_no and form_no and hesap_no != form_no:
+            farklar.append(f"Öğrenci numarası: EK-1'de {form_no}, hesapta {hesap_no}")
+        hesap_ad, form_ad = self.ogrenci.get_full_name(), ek1.ad_soyad
+        if hesap_ad and form_ad and _sade_ad(hesap_ad) != _sade_ad(form_ad):
+            farklar.append(f"Ad soyad: EK-1'de {form_ad}, hesapta {hesap_ad}")
+        return farklar
 
     @property
     def ogrenci_duzenleyebilir(self) -> bool:
@@ -514,7 +546,12 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         self._gecisi_hazirla(self.yeniden_gonder, yapan)
 
     def komisyon_bakmadi(self) -> bool:
-        """İncelemedeyken komisyon bu tur için henüz kontrol kaydetmedi (yalnız açmak sayılmaz)."""
+        """İncelemedeyken komisyon bu tur için henüz kontrol kaydetmedi (yalnız açmak sayılmaz).
+
+        W-41 (H2): bir kez onaylanmış başvuru (ör. değişiklik kabulünden sonra) geri çekilemez;
+        onay ve büro bildirimi sessizce taslağa düşmesin, iptal komisyondan geçer."""
+        if self.history.filter(durum=self.Durum.ONAYLANDI).exists():
+            return False
         if self.durum != self.Durum.INCELEMEDE:
             return True
         tur = self.guncel_inceleme_id()
@@ -536,6 +573,14 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     def reddet(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
         self._gecisi_hazirla(self.reddet, yapan, not_metni=not_metni)
+        self.ret_gerekcesi = not_metni
+
+    # K-39: öğrencinin yarıda bıraktığı başvuruyu komisyon gerekçeyle kapatır.
+    KAPATILABILIR = (Durum.TASLAK, Durum.DUZELTME_BEKLIYOR, Durum.DEFTER_DUZELTME)
+
+    @transition(field=durum, source=KAPATILABILIR, target=Durum.IPTAL, permission=_komisyon)
+    def komisyon_kapat(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        self._gecisi_hazirla(self.komisyon_kapat, yapan, not_metni=not_metni)
         self.ret_gerekcesi = not_metni
 
     @transition(field=durum, source=TALEP_DURUMLARI, target=Durum.IPTAL, permission=_komisyon)
@@ -809,6 +854,9 @@ class Bildirim(models.Model):
     )
     alici_eposta = models.EmailField("alıcı e-posta")
     komisyon_bildirimi = models.BooleanField("komisyon bildirimi", default=False)
+    # W-41 (Ö6): üyelik ve şifre e-postaları da kuyruktan gider; metin bağlantı taşır,
+    # gönderilince silinir ve yönetim ekranında gösterilmez.
+    hesap_epostasi = models.BooleanField("hesap e-postası", default=False, editable=False)
     konu = models.CharField("konu", max_length=200)
     metin = models.TextField("metin")
     durum = models.CharField(
@@ -834,6 +882,10 @@ class Bildirim(models.Model):
                     # W-36: bot yanıtı düzenlenince ya da silinince öğrenciye giden bildirim.
                     | models.Q(
                         basvuru__isnull=True, paket__isnull=True, soru__isnull=False, ek_dosya=""
+                    )
+                    | models.Q(
+                        basvuru__isnull=True, paket__isnull=True, soru__isnull=True, ek_dosya="",
+                        hesap_epostasi=True, komisyon_bildirimi=False,
                     )
                     | (
                         models.Q(

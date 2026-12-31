@@ -97,7 +97,8 @@ class GirisView(LoginView):
     template_name = "basvurular/giris.html"
 
     def get_success_url(self) -> str:
-        return reverse(_rol_sayfasi(self.request.user))
+        # K3: e-postadaki bağlantı girişten sonra o sayfayı açar (yalnız bu sitedeki adres).
+        return self.get_redirect_url() or reverse(_rol_sayfasi(self.request.user))
 
     def get_context_data(self, **ek: object) -> dict[str, object]:
         return super().get_context_data(tanitim_formu=TanitimGirisFormu(), **ek)
@@ -546,6 +547,10 @@ def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             belge_kaydet(belge, form.cleaned_data["dosya"])
             basvuru.kabul_belgesi_yuklendi(request.user)
             basvuru.save(update_fields=["durum"])
+            # K2: başlangıç günü geçmişse günlük kontrolü beklemeden staj başlar.
+            if basvuru.baslangic_tarihi and basvuru.baslangic_tarihi <= timezone.localdate():
+                basvuru.staji_baslat(OtomatikIslem.IS_AKISI)
+                basvuru.save(update_fields=["durum"])
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, kabul_formu=form, durum_kodu=400)
 

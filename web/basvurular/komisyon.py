@@ -13,11 +13,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
+from django_fsm import can_proceed
 
 from staj_denetim.sonuc import Karar
 
+from .bildirimler import buro_degisiklik_bildirimi
 from .ek2 import ek2_eksigi
-from .forms import EskiStajFormu, HocaKontrolFormu, KomisyonFiltreFormu
+from .forms import EskiStajFormu, HocaKontrolFormu, KapatmaFormu, KomisyonFiltreFormu
 from .models import (
     EK2_ENGELLER,
     Basvuru,
@@ -139,8 +141,8 @@ def _ust_kagit(basvuru: Basvuru) -> dict[str, str]:
     bas = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
     bit = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
     return {
-        "ad": (ek1 and ek1.ad_soyad) or basvuru.ogrenci.get_full_name(),
-        "no": (ek1 and ek1.ogrenci_no) or basvuru.ogrenci.ogrenci_no,
+        "ad": basvuru.ogrenci_adi,
+        "no": basvuru.ogrenci_numarasi,
         "tur": basvuru.get_staj_turu_display(),
         "firma": (ek1 and ek1.firma_adi) or basvuru.firma_adi,
         "alan": ek1.faaliyet_alani if ek1 else "",
@@ -308,7 +310,7 @@ def staj_takvimi(bugun: date, durum: str | None = None) -> dict[str, object]:
         sure = (k.son - k.ilk).days + 1
         satirlar.append({
             "basvuru": k,
-            "ad": (ek1 and ek1.ad_soyad) or k.ogrenci.get_full_name() or "—",
+            "ad": k.ogrenci_adi or "—",
             "firma": (ek1 and ek1.firma_adi) or k.firma_adi or "—",
             "ilk": k.ilk,
             "son": k.son,
@@ -367,6 +369,28 @@ def _madde_kararlarini_kaydet(kontrol: HocaKontrolu, sonuc: DenetimSonucu | None
         madde.save(update_fields=["karar", "karar_turu", "gerekce", "kanit"])
 
 
+@transaction.atomic
+def _kapat(request: HttpRequest, basvuru_id: int) -> HttpResponse:
+    basvuru = get_object_or_404(Basvuru.objects.select_for_update(), pk=basvuru_id)
+    if not can_proceed(basvuru.komisyon_kapat):
+        return HttpResponse("Başvuru bu durumda kapatılamaz.", status=409)
+    form = KapatmaFormu(request.POST)
+    if not form.is_valid():
+        return HttpResponseBadRequest("Kapatma gerekçesini yazın.")
+    # Değişikliği kabul edilip düzeltmeye dönen başvuru büroya gitmişti: büro da öğrenir (Ö4).
+    buroda = basvuru.durum == Basvuru.Durum.DUZELTME_BEKLIYOR and basvuru.history.filter(
+        durum=Basvuru.Durum.BUROYA_GONDERILDI
+    ).exists()
+    basvuru.komisyon_kapat(request.user, not_metni=form.cleaned_data["gerekce"])
+    basvuru.save(update_fields=["durum", "ret_gerekcesi"])
+    basvuru.talepler.filter(durum=Talep.Durum.BEKLIYOR).update(
+        durum=Talep.Durum.RET, karar_veren=request.user, karar_zamani=timezone.now()
+    )
+    if buroda:
+        buro_degisiklik_bildirimi(basvuru, Talep.Tur.IPTAL.label, iptal=True)
+    return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)
+
+
 @login_required
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -377,8 +401,10 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     if yaz and not karar_yetkisi:
         raise PermissionDenied
     islem = request.POST.get("islem", "") if yaz else ""
-    if yaz and islem not in {"kaydet", "onayla", "duzeltme_iste", "reddet"}:
+    if yaz and islem not in {"kaydet", "onayla", "duzeltme_iste", "reddet", "kapat"}:
         return HttpResponseBadRequest("Geçersiz işlem.")
+    if islem == "kapat":
+        return _kapat(request, basvuru_id)
 
     with transaction.atomic():
         basvurular = Basvuru.objects.select_for_update() if yaz else Basvuru.objects.all()
@@ -490,8 +516,12 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             "guncel_kontrol": guncel,
             "onceki_duzeltme_notu": onceki_not,
             "talepler": basvuru.talepler.select_related("belge"),
+            "kapatma_formu": KapatmaFormu()
+            if karar_yetkisi and basvuru.durum in Basvuru.KAPATILABILIR else None,
             "eski_staj_formu": EskiStajFormu(instance=basvuru)
-            if karar_yetkisi and basvuru.eski_staj1 else None,
+            if karar_yetkisi and basvuru.eski_staj1
+            and basvuru.durum not in Basvuru.KAPALI_DURUMLAR - {Basvuru.Durum.TAMAMLANDI}
+            else None,
             "defter_incelenebilir": karar_yetkisi and basvuru.durum in {
                 Basvuru.Durum.DEFTER_YUKLENDI, Basvuru.Durum.DEFTER_DUZELTME,
                 Basvuru.Durum.SICIL_YUKLENDI, Basvuru.Durum.TAMAMLANDI, Basvuru.Durum.AKTARILDI,

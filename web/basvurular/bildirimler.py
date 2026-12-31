@@ -111,7 +111,9 @@ def bildirimleri_olustur(
     )
     alicilar = [(ogrenci.email, False)]
     if hedef_durum == Basvuru.Durum.INCELEMEDE:
-        komisyon = kullanicilar.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
+        komisyon = kullanicilar.filter(
+            rol=Kullanici.Rol.KOMISYON, bildirim_al=True, is_active=True
+        )
         alicilar.extend(
             (eposta, True)
             for eposta in komisyon.exclude(pk=ogrenci_id).values_list("email", flat=True)
@@ -153,7 +155,9 @@ def talep_bildirimi(talep: Talep) -> None:
     Komisyon e-postasında serbest metin yok: tür ve bağlantı yeter.
     """
     if talep.durum == Talep.Durum.BEKLIYOR:
-        alicilar = Kullanici.objects.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
+        alicilar = Kullanici.objects.filter(
+            rol=Kullanici.Rol.KOMISYON, bildirim_al=True, is_active=True
+        )
         hedefler = [
             (eposta, True, "komisyon_talep")
             for eposta in alicilar.values_list("email", flat=True)
@@ -182,7 +186,7 @@ def talep_bildirimi(talep: Talep) -> None:
     )
 
 
-def buro_degisiklik_bildirimi(basvuru: Basvuru, talep: Talep) -> bool:
+def buro_degisiklik_bildirimi(basvuru: Basvuru, tur: str, *, iptal: bool) -> bool:
     """Ö4: büroya gitmiş başvurunun kabul edilen iptali/değişikliği büroya da e-postayla gider.
 
     Yalnız büronun zaten aldığı bilgiler (ad, numara, tarihler); adres izinli değilse yazılmaz.
@@ -191,25 +195,24 @@ def buro_degisiklik_bildirimi(basvuru: Basvuru, talep: Talep) -> bool:
     if not buro_adresi_izinli(adres):
         return False
     ek1 = getattr(basvuru, "ek1_formu", None)
-    ogrenci = basvuru.ogrenci
     ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
     son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
     sonuc = (
         "iptal edildi; SGK girişi yapılmamalı."
-        if talep.tur == Talep.Tur.IPTAL
+        if iptal
         else "yeniden onaya döndü; güncel bilgiler onaydan sonra yeni listeyle gelecek."
     )
     satirlar = [
-        f"Öğrenci: {(ek1 and ek1.ad_soyad) or ogrenci.get_full_name()}",
-        f"Öğrenci no: {(ek1 and ek1.ogrenci_no) or ogrenci.ogrenci_no}",
+        f"Öğrenci: {basvuru.ogrenci_adi}",
+        f"Öğrenci no: {basvuru.ogrenci_numarasi}",
         f"Evrak no: {basvuru.evrak_no}",
         f"Eski staj tarihleri: {ilk:%d.%m.%Y} – {son:%d.%m.%Y}" if ilk and son else "",
-        f"{talep.get_tur_display()} kabul edildi: başvuru {sonuc}",
+        f"{tur} kabul edildi: başvuru {sonuc}",
     ]
     Bildirim.objects.create(
         basvuru=basvuru,
         alici_eposta=adres,
-        konu=f"Staj {talep.get_tur_display().lower()}: {basvuru.evrak_no}",
+        konu=f"Staj {tur.lower()}: {basvuru.evrak_no}",
         metin="\n".join(filter(None, satirlar)),
     )
     return True
@@ -270,7 +273,7 @@ def bekleyen_bildirimi_gonder() -> bool:
         deneme_sayisi=bildirim.deneme_sayisi,
     )
     if bildirim.komisyon_bildirimi and not Kullanici.objects.filter(
-        email=bildirim.alici_eposta, rol=Kullanici.Rol.KOMISYON, bildirim_al=True
+        email=bildirim.alici_eposta, rol=Kullanici.Rol.KOMISYON, bildirim_al=True, is_active=True
     ).exists():
         aktif_deneme.update(
             durum=Bildirim.Durum.IPTAL,
@@ -297,7 +300,10 @@ def bekleyen_bildirimi_gonder() -> bool:
         )
     else:
         simdi = timezone.now()
+        # Hesap e-postasının bağlantısı (belirteç) gönderildikten sonra veritabanında kalmasın.
+        ek = {"metin": ""} if bildirim.hesap_epostasi else {}
         aktif_deneme.update(
+            **ek,
             durum=Bildirim.Durum.GONDERILDI,
             hata_metni="",
             alinma_zamani=None,

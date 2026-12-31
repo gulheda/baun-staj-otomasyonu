@@ -3,7 +3,7 @@
 {% block baslik %}{{ basvuru }} · Komisyon{% endblock %}
 {% block icerik_sinifi %}icerik icerik-genis{% endblock %}
 {% block icerik %}
-  {% with ad=ek1.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" no=ek1.ogrenci_no|default:basvuru.ogrenci.ogrenci_no ilk=ek1.baslangic|default:basvuru.baslangic_tarihi son=ek1.bitis|default:basvuru.bitis_tarihi firma=ek1.firma_adi|default:basvuru.firma_adi %}
+  {% with ad=basvuru.ogrenci_adi|default:"—" no=basvuru.ogrenci_numarasi ilk=ek1.baslangic|default:basvuru.baslangic_tarihi son=ek1.bitis|default:basvuru.bitis_tarihi firma=ek1.firma_adi|default:basvuru.firma_adi %}
   <div class="inc-ust">
     {% if user.rol == "KOMISYON" %}
       <a class="ikon" href="{% url 'ana_masa' %}" aria-label="Ana masaya dön"><svg class="i"><use href="#i-back"/></svg></a>
@@ -73,6 +73,7 @@
       <p class="ogr-bilgi"><span class="vt-evrak">{{ basvuru.evrak_no }}</span> · {{ no|default:"—" }} · {{ basvuru.get_staj_turu_display }}</p>
       <h1><span class="vt-ad">{{ ad }}</span></h1>
       <p class="ogr-firma">{% if firma %}{{ firma }} · {% endif %}<span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
+      {% for fark in basvuru.kimlik_farklari %}<p class="uyari uyari-hata">{{ fark }}</p>{% endfor %}
       {% if ek1.baslangic_gerekcesi %}<p class="uyari uyari-bilgi">Pazartesi dışı başlangıç: {{ ek1.baslangic_gerekcesi }}</p>{% endif %}
       {% if basvuru.eski_staj1 %}
         {% if eski_staj_formu %}
@@ -86,7 +87,7 @@
           <p class="ipucu">Staj I bu sistemden önce yapıldı · kabul edilen gün: {{ basvuru.eski_staj1_gun|default:"—" }}</p>
         {% endif %}
       {% endif %}
-      {% if basvuru.ret_gerekcesi %}<section class="not-kutusu"><h3>Ret gerekçesi</h3>{{ basvuru.ret_gerekcesi|linebreaks }}</section>{% endif %}
+      {% if basvuru.ret_gerekcesi %}<section class="not-kutusu"><h3>{% if basvuru.durum == "IPTAL" %}Kapatma gerekçesi{% else %}Ret gerekçesi{% endif %}</h3>{{ basvuru.ret_gerekcesi|linebreaks }}</section>{% endif %}
       <h2>Hoca kontrol listesi</h2>
       {% if eksik_belgeler %}
         <p role="alert" class="uyari uyari-hata">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
@@ -140,6 +141,16 @@
         {% include "basvurular/hoca_kararlari.html" with kontrol=guncel_kontrol only %}
       {% else %}
         <p class="bos">Bu inceleme için kontrol listesi kaydedilmedi.</p>
+      {% endif %}
+      {% if kapatma_formu %}
+        <details class="kapatma">
+          <summary class="dugme dugme-kucuk">Başvuruyu kapat</summary>
+          <form method="post" class="form form-sik">
+            {% csrf_token %}
+            {% include "basvurular/_alanlar.html" with form=kapatma_formu %}
+            <button name="islem" value="kapat" class="dugme" data-onay="Başvuru kapatılacak, öğrenciye e-posta gidecek. Emin misiniz?">Kapat</button>
+          </form>
+        </details>
       {% endif %}
       {% if onceki_duzeltme_notu %}
         <section class="not-kutusu">

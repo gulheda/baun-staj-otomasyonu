@@ -190,6 +190,11 @@ class BildirimAdmin(SaltOkunurAdmin):
     )
     actions = ("yeniden_kuyruga_al",)
 
+    def get_fields(self, request: HttpRequest, obj: Bildirim | None = None) -> list[str]:
+        alanlar = list(super().get_fields(request, obj))
+        # Ö6: hesap e-postası doğrulama/şifre bağlantısı taşır; komisyon ve yönetici görmez.
+        return [a for a in alanlar if a != "metin"] if obj and obj.hesap_epostasi else alanlar
+
     @admin.action(permissions=["view"], description="Hatalı bildirimleri yeniden kuyruğa al")
     def yeniden_kuyruga_al(self, request: HttpRequest, queryset: QuerySet[Bildirim]) -> None:
         sayi, hata = hatali_bildirimleri_yeniden_kuyruga_al(queryset)

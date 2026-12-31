@@ -17,6 +17,7 @@ from staj_denetim.takvim import (
 GUN_ADLARI = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi")
 # K-38: başvuru staj başlangıcından en az 10 gün önce (formda 20 yazsa da).
 BASVURU_SURESI_GUN = 10
+STAJ_IS_GUNU = 20
 _AY_ADLARI = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
 
 
@@ -195,13 +196,13 @@ def madde_26(
             f"{ilk:%d.%m.%Y}–{son:%d.%m.%Y} arası seçili günlerde ({adlar}) {sayi} staj günü. "
             f"Cumartesi sayılırsa {dahil}, sayılmazsa {haric} staj günü."
         )
-    if sayi != 20:
-        gerekceler.append("Staj tam 20 iş günü olmalıdır.")
+    if sayi != STAJ_IS_GUNU:
+        gerekceler.append(f"Staj tam {STAJ_IS_GUNU} iş günü olmalıdır.")
     if sayilmayan:
         gerekceler.append(f"Sayılmayan günler {', '.join(sayilmayan)}.")
     if not_metni := _pazar_notu(son):
         gerekceler.append(not_metni)
 
     gerekceler.append(aciklama)
-    karar = pencere if alan_dogru and sayi == 20 and haftalik_dogru else Karar.YANLIS
+    karar = pencere if alan_dogru and sayi == STAJ_IS_GUNU and haftalik_dogru else Karar.YANLIS
     return sonuc(26, karar, " ".join(gerekceler), kanit)

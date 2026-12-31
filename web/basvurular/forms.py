@@ -512,6 +512,14 @@ class TalepKararFormu(forms.Form):
     )
 
 
+class KapatmaFormu(forms.Form):
+    """K-39: komisyon yarıda kalan başvuruyu gerekçeyle kapatır; gerekçe öğrenciye gider."""
+
+    gerekce = forms.CharField(
+        label="Gerekçe", max_length=1000, widget=forms.Textarea(attrs={"rows": 3})
+    )
+
+
 class EskiStajFormu(forms.ModelForm):
     class Meta:
         model = Basvuru
