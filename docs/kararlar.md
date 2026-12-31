@@ -44,7 +44,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 
 **K-15 (22.12.2026) Yarım günler.** *(K-38 ile değişti.)* Ramazan ve Kurban arifeleri ile 28 Ekim öğleden sonra, madde 26'daki iş günü hesabında iş günü sayılmaz (`yarim_gun_sayilir=False`). *Kullanıcının ifadesi:* "yarım gün iş günü sayılmasın."
 
-**K-16 (22.12.2026) Kabul edilen mühendislik alanları.** Yalnızca **Bilgisayar** ve **Yazılım** mühendisliği kabul edilir. Madde 10'da formda belirtilen alanlardan en az biri bu ikisinden biri olmalıdır. Başka bir alan (Elektronik, Makine vb.) tek başına yeterli değildir. Kısaltmalar eş anlamlı sayılır: "Bilg. Müh.", "Bilgisayar Mühendisi", "Yazılım Mühendisi". *Kullanıcının ifadesi:* "bilgisayar ya da yazılım sadece." (K-A5 ve K-A6 bu kararla kapandı.)
+**K-16 (22.12.2026) Kabul edilen mühendislik alanları.** *(K-38/K-39 ile değişti: bu alanda çalışan başka daldan sorumlu mühendis de kabul; taranmış formda BELIRSIZ, komisyon karar verir.)* Yalnızca **Bilgisayar** ve **Yazılım** mühendisliği kabul edilir. Madde 10'da formda belirtilen alanlardan en az biri bu ikisinden biri olmalıdır. Başka bir alan (Elektronik, Makine vb.) tek başına yeterli değildir. Kısaltmalar eş anlamlı sayılır: "Bilg. Müh.", "Bilgisayar Mühendisi", "Yazılım Mühendisi". *Kullanıcının ifadesi:* "bilgisayar ya da yazılım sadece." (K-A5 ve K-A6 bu kararla kapandı.)
 
 **K-17 (22.12.2026) Aşama 2 ertelendi.** Web'in ilk sürümünde EK-2, defter, sicil fişi ve zorunluluk belgesi yalnızca yüklenir ve elle incelenir. Bu belgelerin otomatik kontrolleri web çalıştıktan sonra eklenir.
 
