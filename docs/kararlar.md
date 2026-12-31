@@ -77,7 +77,7 @@ Biçim: K-NN, tarih, karar, gerekçe. "AÇIK" olanlar kullanıcı/komisyon karar
 - (b) Karara bağlandı, bkz. K-12.
 - Şu anki kodda dolu alanda tek bir numara denetleniyor. Boş alanda ise yetkili kaşesinde genel biçime uyan bir numara aranıyor.
 
-**K-A14 Belge saklama ve silme süresi.** Yüklenen başvuru belgeleri (EK-1, Excel, EK-2, defter, sicil fişi) ve erişim kayıtları ne kadar saklanacak? Öneri: mezuniyetten sonra mevzuatın öngördüğü süre (staj belgeleri öğrenci dosyasının parçası sayılır); web sistemi yalnızca iş akışı kopyasını tutar ve AKTARILDI durumundan N ay sonra siler. N için bölüm/staj komisyonunun görüşü gerekir.
+**K-A14 Belge saklama ve silme süresi.** Yüklenen başvuru belgeleri (EK-1, Excel, EK-2, defter, ders programı, talep belgeleri, sağlık raporları — sonuncusu KVKK'da özel nitelikli veri, daha kısa süre önerilir), bot soruları ve erişim kayıtları ne kadar saklanacak? Öneri: mezuniyetten sonra mevzuatın öngördüğü süre (staj belgeleri öğrenci dosyasının parçası sayılır); web sistemi yalnızca iş akışı kopyasını tutar ve AKTARILDI durumundan N ay sonra siler. N için bölüm/staj komisyonunun görüşü gerekir.
 
 **K-A16 Dönem stajında yarıyıl tatili.** Dönem stajı güz başlangıcı – bahar finalleri sonu arasında kabul ediliyor (K-29). Güz finalleri ile bahar başlangıcı arasındaki yarıyıl tatili de bu pencereye dahil mi? Takvimde güz bitişi ve bahar başlangıcı tarihleri ayrıca tanımlı değil. Öneri: şimdilik dahil; hoca aksini söylerse takvime iki tarih eklenir.
 
