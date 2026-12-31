@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .belgeler import XLSX_ICERIK_TURU
-from .models import Basvuru, Bildirim, Ek1Formu, GonderimPaketi, Kullanici
+from .models import Basvuru, Bildirim, Ek1Formu, GonderimPaketi, Kullanici, Talep
 
 _KONULAR = {
     Basvuru.Durum.INCELEMEDE: "Başvurunuz komisyona ulaştı",
@@ -21,7 +21,10 @@ _KONULAR = {
     Basvuru.Durum.BUROYA_GONDERILDI: "Başvurunuz staj bürosuna gönderildi",
     Basvuru.Durum.DEFTER_DUZELTME: "Staj defteriniz düzeltme bekliyor",
     Basvuru.Durum.TAMAMLANDI: "Başvurunuz tamamlandı",
+    Basvuru.Durum.REDDEDILDI: "Başvurunuz reddedildi",
+    Basvuru.Durum.IPTAL: "Başvurunuz iptal edildi",
 }
+_NOT_BASLIKLARI = {Basvuru.Durum.REDDEDILDI: "Gerekçe", Basvuru.Durum.IPTAL: "Komisyonun notu"}
 _DENEME_SINIRI = 3
 # Serbest metne yazılmış kimlik ve telefon numaralarını da e-postadan çıkar.
 _AYIRAC = r"[ \t\u00a0\u202f().‐‑–—/_-]"
@@ -119,6 +122,7 @@ def bildirimleri_olustur(
         "basvuru_id": basvuru_id,
         "durum": Basvuru.Durum(hedef_durum).label,
         "not_metni": numaralari_maskele(not_metni),
+        "not_basligi": _NOT_BASLIKLARI.get(hedef_durum, "Düzeltme notu"),
     }
     bildirimler = []
     for eposta, komisyon_bildirimi in alicilar:
@@ -141,6 +145,41 @@ def bildirimleri_olustur(
             )
         )
     Bildirim.objects.using(veritabani).bulk_create(bildirimler)
+
+
+def talep_bildirimi(talep: Talep) -> None:
+    """Açık talep komisyona; durumu değiştirmeyen karar (ret, rapor) öğrenciye gider.
+
+    Komisyon e-postasında serbest metin yok: tür ve bağlantı yeter.
+    """
+    if talep.durum == Talep.Durum.BEKLIYOR:
+        alicilar = Kullanici.objects.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
+        hedefler = [
+            (eposta, True, "komisyon_talep")
+            for eposta in alicilar.values_list("email", flat=True)
+        ]
+        konu = f"Yeni talep: {talep.get_tur_display()}"
+    else:
+        hedefler = [(talep.basvuru.ogrenci.email, False, "basvuru_ayrinti")]
+        konu = f"{talep.get_tur_display()} talebiniz: {talep.get_durum_display().lower()}"
+    site = settings.SITE_URL.rstrip("/")
+    Bildirim.objects.bulk_create(
+        Bildirim(
+            basvuru_id=talep.basvuru_id,
+            alici_eposta=eposta,
+            komisyon_bildirimi=komisyona,
+            konu=konu,
+            metin=render_to_string("basvurular/eposta/talep.txt", {
+                "basvuru_id": talep.basvuru_id,
+                "konu": konu,
+                "not_metni": "" if komisyona else numaralari_maskele(talep.karar_notu),
+                "baglanti": site + reverse(
+                    sayfa, args=[talep.pk if komisyona else talep.basvuru_id]
+                ),
+            }).strip(),
+        )
+        for eposta, komisyona, sayfa in hedefler
+    )
 
 
 def _bekleyen_bildirimi_al() -> Bildirim | None:

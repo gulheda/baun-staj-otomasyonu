@@ -1,0 +1,18 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}Talepler · Staj Komisyonu{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'ana_masa' %}">Ana masa</a>{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>{% if talepler %}{{ talepler|length }} talep bekliyor{% else %}Bekleyen talep yok{% endif %}</h1>
+    <p class="ikincil">Değişiklik, iptal ve sağlık raporu bildirimleri.</p>
+    {% if talepler %}
+      <ul class="panel bilgi-belgeler">
+        {% for talep in talepler %}
+          {% with b=talep.basvuru %}
+          <li><a href="{% url 'komisyon_talep' talep.pk %}"><b>{{ talep.get_tur_display }} · {{ b.ek1_formu.ad_soyad|default:b.ogrenci.get_full_name|default:b.ogrenci.email }}</b><span>{{ b.evrak_no }} · {{ b.get_staj_turu_display }} · {{ talep.olusturma|date:"d.m.Y H:i" }}</span></a></li>
+          {% endwith %}
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endblock %}

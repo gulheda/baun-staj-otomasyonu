@@ -215,12 +215,13 @@ def basvuru_duzenle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     return render(request, "basvurular/basvuru_formu.html", {"form": form, "basvuru": basvuru})
 
 
-# EK-1 formunda olup kâğıda basılmayan soru: değişmesi EK-1'i geçersiz kılmaz.
-_EK2_SORULARI = {"kamu_kurumu", "devlet_katkisi"}
+# EK-1 formunda olup kâğıda basılmayan alan: değişmesi EK-1'i geçersiz kılmaz.
+_EK2_SORULARI = {"kamu_kurumu", "devlet_katkisi", "baslangic_gerekcesi"}
 _EK2_EKSIK_METNI = {
     "EK-2 formu": "EK-2 formunu doldurup EK-2'yi oluşturun.",
     "İmzalı EK-2": "İmzalı EK-2'yi PDF olarak yükleyin.",
 }
+DERS_PROGRAMI_EKSIK = "Ders programını (mezunsan transkriptini) PDF olarak yükleyin."
 _EK1_URETIMI = (DenetimIsi.Tur.EK1_URETIM, Belge.Tur.EK1_URETILEN)
 _EK2_URETIMI = (DenetimIsi.Tur.EK2_URETIM, Belge.Tur.EK2_URETILEN)
 
@@ -419,8 +420,9 @@ def _ayrintiyi_goster(
             Belge.Tur.DEFTER: defter_formu,
             Belge.Tur.EK1_IMZALI: belge_formu,
             Belge.Tur.EK2_PDF: belge_formu,
+            Belge.Tur.DERS_PROGRAMI: belge_formu,
         }[tur]
-        genel = tur in (Belge.Tur.EK1_IMZALI, Belge.Tur.EK2_PDF)
+        genel = tur in (Belge.Tur.EK1_IMZALI, Belge.Tur.EK2_PDF, Belge.Tur.DERS_PROGRAMI)
         bu_form = not genel or (yuklenen and yuklenen.data.get("tur") == tur)
         if yuklenen is not None and bu_form:
             # Hata, masadaki yükleme formunda gösterilir; alttaki genel form temiz kalır.
@@ -442,7 +444,8 @@ def _ayrintiyi_goster(
             "duzenlenebilir": (
                 basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
             ),
-            "belge_formu": diger_belge_formu or BelgeFormu(model_akisi=basvuru.model_akisi),
+            "belge_formu": diger_belge_formu
+            or BelgeFormu(model_akisi=basvuru.model_akisi, donem=basvuru.donem_staji),
             "masa": masa,
             "defter_bulgulari": ogrenci_bulgulari(basvuru) if sahibi else None,
             "yukleme_hatalari": yukleme_hatalari,
@@ -481,7 +484,10 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     belge = Belge(yukleyen=request.user)
     with belge_islemi(belge):
         basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
-        form = BelgeFormu(request.POST, request.FILES, model_akisi=basvuru.model_akisi)
+        form = BelgeFormu(
+            request.POST, request.FILES, model_akisi=basvuru.model_akisi,
+            donem=basvuru.donem_staji,
+        )
         if form.is_valid():
             belge.basvuru = basvuru
             belge.tur = form.cleaned_data["tur"]
@@ -588,6 +594,9 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                     )
             if Belge.Tur.EK1_IMZALI not in belgeler:
                 form.add_error(None, f"İmzalı {basvuru.form_adi} nüshasını PDF olarak yükleyin.")
+            # K-31: hoca elle bakar; sistem ders programını yorumlamaz.
+            if basvuru.donem_staji and Belge.Tur.DERS_PROGRAMI not in belgeler:
+                form.add_error(None, DERS_PROGRAMI_EKSIK)
         if EK2_ENGELLER and (eksik := ek2_eksigi(basvuru, belgeler)):
             form.add_error(None, _EK2_EKSIK_METNI[eksik])
         if not form.errors:
@@ -615,7 +624,7 @@ def itiraz_birak(request: HttpRequest, basvuru_id: int, madde_id: int) -> HttpRe
         pk=madde_id,
         sonuc__belge__basvuru=basvuru,
     )
-    if not madde.itiraz_edilebilir:
+    if not madde.itiraz_edilebilir or basvuru.durum in Basvuru.KAPALI_DURUMLAR:
         raise PermissionDenied("Bu madde sonucuna itiraz bırakılamaz.")
 
     form = ItirazFormu(request.POST)

@@ -31,6 +31,7 @@ from simple_history.signals import pre_create_historical_record
 from staj_denetim.dogrulayicilar import eh_coz
 from staj_denetim.sonuc import Karar
 from staj_denetim.sonuc import KararTuru as MotorKararTuru
+from staj_denetim.takvim import is_gunleri
 
 # K-38: EK-2 staj bitince dekontla e-postayla gönderilir; başvuru onayını engellemez.
 # True yapılırsa (eski K-35) imzalı EK-2 yüklenmeden başvuru gönderilemez ve onaylanamaz.
@@ -196,6 +197,16 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         SICIL_YUKLENDI = "SICIL_YUKLENDI", "Defter onaylandı, sicil fişi bekleniyor"
         TAMAMLANDI = "TAMAMLANDI", "Tamamlandı"
         AKTARILDI = "AKTARILDI", "Aktarıldı"
+        # W-39: son durumlar; öğrenci başka işlem yapamaz, yeni başvuru açabilir.
+        REDDEDILDI = "REDDEDILDI", "Reddedildi"
+        IPTAL = "IPTAL", "İptal edildi"
+
+    # Öğrencinin bu başvuruda hiçbir işlemi kalmaz.
+    KAPALI_DURUMLAR = frozenset({Durum.TAMAMLANDI, Durum.AKTARILDI, Durum.REDDEDILDI, Durum.IPTAL})
+    # K-38: onaydan stajın sonuna dek tarih/işyeri değişikliği ya da iptal istenebilir.
+    TALEP_DURUMLARI = (
+        Durum.ONAYLANDI, Durum.BUROYA_GONDERILDI, Durum.KABUL_BELGESI_YUKLENDI, Durum.STAJDA,
+    )
 
     ogrenci = models.ForeignKey(
         Kullanici,
@@ -213,6 +224,14 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     # EK-1 formundaki ücret, kamu kurumu ve devlet katkısı yanıtlarından hesaplanır (K-38).
     ek2_gerekli = models.BooleanField("EK-2 gerekli", default=False, editable=False)
+    # K-38: Staj I'i sistemden önce yapıp kabul ettiren öğrencinin Yaz stajı 2 beyanı.
+    eski_staj1 = models.BooleanField(
+        "Staj I'i bu sistemden önce yaptım ve kabul edildi", default=False
+    )
+    eski_staj1_gun = models.PositiveSmallIntegerField(
+        "Staj I'de kabul edilen gün", null=True, blank=True, validators=[MaxValueValidator(20)]
+    )
+    ret_gerekcesi = models.TextField("ret gerekçesi", blank=True, editable=False)
     sicil_fisi_geldi_tarihi = models.DateTimeField(
         "sicil fişinin geldiği zaman", null=True, blank=True, editable=False
     )
@@ -287,7 +306,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             return False
         if EK2_ENGELLER:
             return self.ogrenci_duzenleyebilir
-        return self.durum not in {self.Durum.TAMAMLANDI, self.Durum.AKTARILDI}
+        return self.durum not in self.KAPALI_DURUMLAR
 
     @property
     def devlet_katkisi_sorulmadi(self) -> bool:
@@ -297,7 +316,26 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
             return False
         if EK2_ENGELLER:
             return self.ogrenci_duzenleyebilir
-        return self.durum not in {self.Durum.TAMAMLANDI, self.Durum.AKTARILDI}
+        return self.durum not in self.KAPALI_DURUMLAR
+
+    @property
+    def tamamlanacak_gun(self) -> int:
+        """K-38: onaylı raporların staja denk gelen iş günleri; takvim kendiliğinden uzamaz."""
+        ek1 = getattr(self, "ek1_formu", None)
+        ilk = (ek1 and ek1.baslangic) or self.baslangic_tarihi
+        son = (ek1 and ek1.bitis) or self.bitis_tarihi
+        if not (ilk and son):
+            return 0
+        gunler: set[date] = set()
+        for bas, bit in self.talepler.filter(
+            tur=Talep.Tur.RAPOR, durum=Talep.Durum.KABUL
+        ).values_list("rapor_baslangic", "rapor_bitis"):
+            bas, bit = max(bas, ilk), min(bit, son)
+            if bas <= bit:
+                gunler.update(
+                    is_gunleri(bas, bit, self.cumartesi_sayilir, staj_gunleri=self.staj_gunleri)
+                )
+        return len(gunler)
 
     @property
     def model_akisi(self) -> bool:
@@ -462,6 +500,34 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     def yeniden_gonder(self, yapan: IslemYapan) -> None:
         self._gecisi_hazirla(self.yeniden_gonder, yapan)
+
+    @transition(
+        field=durum,
+        source=(Durum.ON_KONTROLDE, Durum.DUZELTME_BEKLIYOR),
+        target=Durum.TASLAK,
+        permission=_kendi_basvurusu,
+    )
+    def geri_cek(self, yapan: IslemYapan) -> None:
+        """Komisyon incelemeye almadan önce öğrenci başvurusunu taslağa döndürür."""
+        self._gecisi_hazirla(self.geri_cek, yapan)
+
+    @transition(
+        field=durum, source=Durum.INCELEMEDE, target=Durum.REDDEDILDI, permission=_komisyon
+    )
+    def reddet(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        self._gecisi_hazirla(self.reddet, yapan, not_metni=not_metni)
+        self.ret_gerekcesi = not_metni
+
+    @transition(field=durum, source=TALEP_DURUMLARI, target=Durum.IPTAL, permission=_komisyon)
+    def iptal_et(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        self._gecisi_hazirla(self.iptal_et, yapan, not_metni=not_metni)
+
+    @transition(
+        field=durum, source=TALEP_DURUMLARI, target=Durum.DUZELTME_BEKLIYOR, permission=_komisyon
+    )
+    def degisiklik_kabul(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        """Kabul edilen tarih/işyeri değişikliği: yeni form imzalatılıp yeniden onaylanır."""
+        self._gecisi_hazirla(self.degisiklik_kabul, yapan, not_metni=not_metni)
 
     @transition(
         field=durum, source=Durum.DUZELTME_BEKLIYOR, target=Durum.INCELEMEDE, permission=_komisyon
@@ -805,6 +871,10 @@ class Ek1Formu(models.Model):
     yurt_disi = models.CharField("yurt dışı stajı", max_length=5, blank=True)
     baslangic = models.DateField("staj başlangıç tarihi", null=True, blank=True)
     bitis = models.DateField("staj bitiş tarihi", null=True, blank=True)
+    # K-38: pazartesi dışı başlangıçta zorunlu; kâğıda basılmaz.
+    baslangic_gerekcesi = models.CharField(
+        "pazartesi dışı başlangıç gerekçesi", max_length=300, blank=True
+    )
     cumartesi = models.CharField("cumartesi çalışma", max_length=5, blank=True)
     ucret = models.CharField("ücret alıyor musunuz?", max_length=5, blank=True)
     kamu_kurumu = models.CharField("staj yeri kamu kurumu mu?", max_length=5, blank=True)
@@ -876,6 +946,10 @@ class Belge(models.Model):
         EK2_URETILEN = "EK2_URETILEN", "Oluşturulan EK-2"
         KABUL_BELGESI = "KABUL_BELGESI", "Kabul belgesi"
         DEFTER = "DEFTER", "Staj defteri"
+        # K-31: yalnız hoca elle bakar; hiçbir modele gönderilmez.
+        DERS_PROGRAMI = "DERS_PROGRAMI", "Ders programı"
+        TALEP_BELGESI = "TALEP_BELGESI", "Talep belgesi"
+        SAGLIK_RAPORU = "SAGLIK_RAPORU", "Sağlık raporu"
 
     basvuru = models.ForeignKey(
         Basvuru, on_delete=models.PROTECT, related_name="belgeler", verbose_name="başvuru"
@@ -905,6 +979,72 @@ class Belge(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_tur_display()} ({self.ozgun_ad})"
+
+
+class Talep(models.Model):
+    """Onaydan sonra değişiklik/iptal talebi ya da stajdaki sağlık raporu; kararı komisyon verir."""
+
+    class Tur(models.TextChoices):
+        TARIH = "TARIH", "Tarih değişikliği"
+        ISYERI = "ISYERI", "İşyeri değişikliği"
+        IPTAL = "IPTAL", "İptal"
+        RAPOR = "RAPOR", "Sağlık raporu"
+
+    class Durum(models.TextChoices):
+        BEKLIYOR = "BEKLIYOR", "Komisyonda"
+        KABUL = "KABUL", "Kabul edildi"
+        RET = "RET", "Reddedildi"
+
+    basvuru = models.ForeignKey(Basvuru, on_delete=models.PROTECT, related_name="talepler")
+    tur = models.CharField("tür", max_length=6, choices=Tur.choices)
+    gerekce = models.TextField("gerekçe", max_length=1000, blank=True)
+    rapor_baslangic = models.DateField("rapor başlangıcı", null=True, blank=True)
+    rapor_bitis = models.DateField("rapor bitişi", null=True, blank=True)
+    belge = models.ForeignKey(
+        Belge, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    durum = models.CharField(max_length=8, choices=Durum.choices, default=Durum.BEKLIYOR)
+    karar_notu = models.TextField("karar notu", max_length=1000, blank=True)
+    karar_veren = models.ForeignKey(
+        Kullanici, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    karar_zamani = models.DateTimeField(null=True, blank=True)
+    olusturma = models.DateTimeField(auto_now_add=True)
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "talep"
+        verbose_name_plural = "talepler"
+        ordering = ("-olusturma", "-pk")
+        constraints = [
+            # Aynı anda tek açık değişiklik/iptal talebi ve tek açık rapor.
+            models.UniqueConstraint(
+                fields=("basvuru",),
+                condition=models.Q(durum="BEKLIYOR") & ~models.Q(tur="RAPOR"),
+                name="basvuru_tek_acik_talep",
+            ),
+            models.UniqueConstraint(
+                fields=("basvuru",),
+                condition=models.Q(durum="BEKLIYOR", tur="RAPOR"),
+                name="basvuru_tek_acik_rapor",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_tur_display()} · Başvuru {self.basvuru_id}"
+
+    @property
+    def gun_sayisi(self) -> int | None:
+        """Raporun staj günlerine denk gelen iş günü (karar öncesi bilgi için)."""
+        if self.tur != self.Tur.RAPOR:
+            return None
+        b = self.basvuru
+        ek1 = getattr(b, "ek1_formu", None)
+        ilk = max(self.rapor_baslangic, (ek1 and ek1.baslangic) or b.baslangic_tarihi)
+        son = min(self.rapor_bitis, (ek1 and ek1.bitis) or b.bitis_tarihi)
+        if ilk > son:
+            return 0
+        return len(is_gunleri(ilk, son, b.cumartesi_sayilir, staj_gunleri=b.staj_gunleri))
 
 
 class DefterSayfaNotu(models.Model):

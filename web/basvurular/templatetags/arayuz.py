@@ -48,6 +48,8 @@ _TAMAMLANAN = {
     D.SICIL_YUKLENDI: 6,
     D.TAMAMLANDI: 7,
     D.AKTARILDI: 7,
+    D.REDDEDILDI: 1,
+    D.IPTAL: 3,
 }
 
 
@@ -64,8 +66,10 @@ _SIMDI = {
     D.DEFTER_YUKLENDI: "Komisyon staj defterini okuyor.",
     D.DEFTER_DUZELTME: "Defter düzeltme notlarına bak, düzeltip yeniden yükle.",
     D.SICIL_YUKLENDI: "Defterin onaylandı. Sicil fişi bekleniyor.",
+    D.REDDEDILDI: "Başvurun reddedildi. Yeni başvuru açabilirsin.",
+    D.IPTAL: "Başvurun iptal edildi. Yeni başvuru açabilirsin.",
 }
-_SORUNLU = {D.DUZELTME_BEKLIYOR, D.DEFTER_DUZELTME}
+_SORUNLU = {D.DUZELTME_BEKLIYOR, D.DEFTER_DUZELTME, D.REDDEDILDI, D.IPTAL}
 
 
 @register.simple_tag

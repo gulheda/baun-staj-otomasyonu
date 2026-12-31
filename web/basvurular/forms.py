@@ -22,7 +22,7 @@ from staj_denetim.sonuc import Karar, KuralSonucu
 
 from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
-from .models import Basvuru, Belge, Ek1Formu, Ek2Formu, GonderimPaketi, HocaKontrolu
+from .models import Basvuru, Belge, Ek1Formu, Ek2Formu, GonderimPaketi, HocaKontrolu, Talep
 
 _PDF = (".pdf", b"%PDF-", 10)
 _DOSYA_KURALLARI = {
@@ -32,6 +32,9 @@ _DOSYA_KURALLARI = {
     Belge.Tur.EK2_PDF: _PDF,
     Belge.Tur.KABUL_BELGESI: _PDF,
     Belge.Tur.DEFTER: _PDF,
+    Belge.Tur.DERS_PROGRAMI: _PDF,
+    Belge.Tur.TALEP_BELGESI: _PDF,
+    Belge.Tur.SAGLIK_RAPORU: _PDF,
 }
 
 
@@ -66,6 +69,13 @@ _MODEL_AKISI_STAJ_TURLERI = [
 ]
 
 
+def _eski_staj1_temizle(alanlar: dict[str, object]) -> dict[str, object]:
+    """K-38: eski Staj I beyanı yalnız Yaz stajı 2'de; tür değişince beyan düşer."""
+    if alanlar.get("staj_turu") != Basvuru.StajTuru.ZORUNLU_2:
+        alanlar["eski_staj1"] = False
+    return alanlar
+
+
 class BasvuruFormu(forms.ModelForm):
     staj_turu = forms.ChoiceField(
         label="Staj türü",
@@ -75,7 +85,10 @@ class BasvuruFormu(forms.ModelForm):
 
     class Meta:
         model = Basvuru
-        fields = ("staj_turu",)
+        fields = ("staj_turu", "eski_staj1")
+
+    def clean(self) -> dict[str, object]:
+        return _eski_staj1_temizle(super().clean())
 
 
 DEVLET_KATKISI_SORUSU = "İşyeri ücretin bir kısmını devletten (İşsizlik Fonu) isteyecek mi?"
@@ -119,7 +132,7 @@ class ModelBasvuruFormu(forms.ModelForm):
 
     class Meta:
         model = Basvuru
-        fields = ("staj_turu", "firma_adi", "baslangic_tarihi", "bitis_tarihi")
+        fields = ("staj_turu", "eski_staj1", "firma_adi", "baslangic_tarihi", "bitis_tarihi")
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)
@@ -127,7 +140,7 @@ class ModelBasvuruFormu(forms.ModelForm):
             self.initial |= {"ucret": "E", "kamu_kurumu": "H", "devlet_katkisi": "E"}
 
     def clean(self) -> dict[str, object]:
-        alanlar = super().clean()
+        alanlar = _eski_staj1_temizle(super().clean())
         _ek2_sorulari_eksik(self, alanlar)
         return alanlar
 
@@ -168,7 +181,8 @@ class Ek1GirisFormu(forms.ModelForm):
         "ogrenci_no", "ad_soyad", "tc_kimlik", "uyruk", "eposta", "telefon",
         "firma_adi", "faaliyet_alani", "firma_telefonu", "firma_epostasi", "calisan_sayisi",
         "muhendis_sayisi", "muhendis_alanlari", "yurt_disi", "ucret", "kamu_kurumu",
-        "devlet_katkisi", "baslangic", "bitis", "staj_gunleri", "cumartesi", "ders_yok_beyani",
+        "devlet_katkisi", "baslangic", "bitis", "baslangic_gerekcesi", "staj_gunleri",
+        "cumartesi", "ders_yok_beyani",
     )
 
     class Meta:
@@ -179,7 +193,9 @@ class Ek1GirisFormu(forms.ModelForm):
             "eposta": "E-posta", "telefon": "Telefon", "firma_adi": "Firma adı",
             "faaliyet_alani": "Faaliyet alanı", "firma_telefonu": "Telefon",
             "firma_epostasi": "E-posta", "calisan_sayisi": "Çalışan", "muhendis_sayisi": "Mühendis",
-            "baslangic": "Başlangıç", "bitis": "Bitiş", "yetkili_ad_soyad": "Ad soyad",
+            "baslangic": "Başlangıç", "bitis": "Bitiş",
+            "baslangic_gerekcesi": "Pazartesi dışı başlangıç gerekçesi",
+            "yetkili_ad_soyad": "Ad soyad",
             "yetkili_unvan": "Unvan", "yetkili_eposta": "E-posta", "yetkili_telefon": "Telefon",
         }
         widgets = {
@@ -213,6 +229,12 @@ class Ek1GirisFormu(forms.ModelForm):
                 "Staj günlerinde Cumartesi işaretliyse Evet, işaretli değilse Hayır seçin.",
             )
         _ek2_sorulari_eksik(self, alanlar)
+        # K-38: staj pazartesi başlar; başka günse kısa gerekçe komisyona gider.
+        baslangic = alanlar.get("baslangic")
+        if baslangic and baslangic.weekday() == 0:
+            alanlar["baslangic_gerekcesi"] = ""
+        elif baslangic and not alanlar.get("baslangic_gerekcesi", "").strip():
+            self.add_error("baslangic_gerekcesi", "Başlangıç pazartesi değil; kısa gerekçe yazın.")
         return alanlar
 
     def clean_staj_gunleri(self) -> list[int]:
@@ -291,13 +313,17 @@ class BelgeFormu(forms.Form):
     tur = forms.ChoiceField(label="Belge türü", choices=Belge.Tur.choices)
     dosya = forms.FileField(label="Dosya", max_length=255)
 
-    def __init__(self, *args: object, model_akisi: bool = False, **kwargs: object) -> None:
+    def __init__(
+        self, *args: object, model_akisi: bool = False, donem: bool = False, **kwargs: object
+    ) -> None:
         super().__init__(*args, **kwargs)
         turler = (
             (Belge.Tur.EK1_PDF, Belge.Tur.EK1_EXCEL, Belge.Tur.EK2_PDF)
             if model_akisi
             else (Belge.Tur.EK1_IMZALI, Belge.Tur.EK2_PDF)
         )
+        if donem:
+            turler += (Belge.Tur.DERS_PROGRAMI,)
         self.fields["tur"].choices = [(tur, tur.label) for tur in turler]
 
     def clean(self) -> dict[str, object]:
@@ -345,6 +371,76 @@ class DefterYuklemeFormu(forms.Form):
                 f"Staj defteri PDF'i en fazla {settings.DEFTER_AZAMI_SAYFA} sayfa olabilir."
             )
         return dosya
+
+
+def _pdf_alani(etiket: str, *, required: bool = True) -> forms.FileField:
+    return forms.FileField(
+        label=etiket, max_length=255, required=required,
+        widget=forms.ClearableFileInput(attrs={"accept": ".pdf,application/pdf"}),
+    )
+
+
+class TalepFormu(forms.Form):
+    tur = forms.ChoiceField(
+        label="Talep",
+        choices=[(t, t.label) for t in (Talep.Tur.TARIH, Talep.Tur.ISYERI, Talep.Tur.IPTAL)],
+        widget=forms.RadioSelect,
+    )
+    gerekce = forms.CharField(
+        label="Gerekçe", max_length=1000, widget=forms.Textarea(attrs={"rows": 4})
+    )
+    dosya = _pdf_alani("Belge (isteğe bağlı, PDF)", required=False)
+
+    def clean_dosya(self) -> UploadedFile | None:
+        dosya = self.cleaned_data["dosya"]
+        return dosya and _dosya_denetle(Belge.Tur.TALEP_BELGESI, dosya)
+
+
+class RaporFormu(forms.Form):
+    rapor_baslangic = forms.DateField(
+        label="Rapor başlangıcı", widget=forms.DateInput(attrs={"type": "date"})
+    )
+    rapor_bitis = forms.DateField(
+        label="Rapor bitişi", widget=forms.DateInput(attrs={"type": "date"})
+    )
+    dosya = _pdf_alani("Rapor (PDF)")
+
+    def __init__(self, *args: object, basvuru: Basvuru, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.basvuru = basvuru
+
+    def clean_dosya(self) -> UploadedFile:
+        return _dosya_denetle(Belge.Tur.SAGLIK_RAPORU, self.cleaned_data["dosya"])
+
+    def clean(self) -> dict[str, object]:
+        alanlar = super().clean()
+        bas, bit = alanlar.get("rapor_baslangic"), alanlar.get("rapor_bitis")
+        if bas and bit:
+            ilk, son = self.basvuru.baslangic_tarihi, self.basvuru.bitis_tarihi
+            if bit < bas:
+                self.add_error("rapor_bitis", "Bitiş başlangıçtan önce olamaz.")
+            elif ilk and son and (bit < ilk or bas > son):
+                self.add_error("rapor_baslangic", "Rapor staj tarihleriyle çakışmıyor.")
+        return alanlar
+
+
+class TalepKararFormu(forms.Form):
+    karar_notu = forms.CharField(
+        label="Not (isteğe bağlı)", max_length=1000, required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
+class EskiStajFormu(forms.ModelForm):
+    class Meta:
+        model = Basvuru
+        fields = ("eski_staj1_gun",)
+        labels = {"eski_staj1_gun": "Kabul edilen gün"}
+        widgets = {"eski_staj1_gun": forms.NumberInput(attrs={"min": 0, "max": 20})}
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["eski_staj1_gun"].required = True
 
 
 class DefterDuzeltmeFormu(forms.Form):
@@ -455,7 +551,7 @@ class HocaKontrolFormu(forms.ModelForm):
     surum = forms.CharField(widget=forms.HiddenInput)
     duzeltme_notu = forms.CharField(
         label="Düzeltme notu",
-        help_text="Düzeltme istemek için en az 10 karakter yazın.",
+        help_text="Düzeltme istemek ya da reddetmek için en az 10 karakter yazın.",
         widget=forms.Textarea(attrs={"rows": 3}),
         required=False,
     )
@@ -523,8 +619,8 @@ class HocaKontrolFormu(forms.ModelForm):
 
     def clean(self) -> dict[str, object]:
         alanlar = super().clean()
-        if self.islem == "duzeltme_iste" and len(alanlar.get("duzeltme_notu", "")) < 10:
-            self.add_error("duzeltme_notu", "Düzeltme notu en az 10 karakter olmalı.")
+        if self.islem in {"duzeltme_iste", "reddet"} and len(alanlar.get("duzeltme_notu", "")) < 10:
+            self.add_error("duzeltme_notu", "Not en az 10 karakter olmalı.")
         zorunlu = HocaKontrolu.onay_icin(self.maddeler)
         if self.islem == "onayla" and any(
             alanlar.get(alan) != HocaKontrolu.Secim.UYGUN for alan in zorunlu

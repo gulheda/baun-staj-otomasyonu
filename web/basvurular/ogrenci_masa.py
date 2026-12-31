@@ -14,7 +14,15 @@ from django.utils import formats, timezone
 from .ek2 import ek2_eksigi
 from .forms import _DOSYA_KURALLARI
 from .komisyon import _ust_kagit
-from .models import EK2_ENGELLER, STAJ_BURO_EPOSTA, Basvuru, Belge, DenetimIsi, HocaKontrolu
+from .models import (
+    EK2_ENGELLER,
+    STAJ_BURO_EPOSTA,
+    Basvuru,
+    Belge,
+    DenetimIsi,
+    HocaKontrolu,
+    Talep,
+)
 from .templatetags.arayuz import _TAMAMLANAN, adimlar
 
 D = Basvuru.Durum
@@ -40,6 +48,9 @@ _VURGU = {
     "Sırada kabul belgen var": "kabul belgen",
     "Sırada staj defterin var": "staj defterin",
     "Sırada EK-2 var": "EK-2",
+    "Ders programını yükle": "yükle",
+    "Başvurun reddedildi": "reddedildi",
+    "Başvurun iptal edildi": "iptal edildi",
     "EK-2'yi imzalat ve yükle": "imzalat ve yükle",
 }
 
@@ -176,6 +187,16 @@ def _ek1_isi(
     )
     if imzali_hazir and EK2_ENGELLER and ek2_eksigi(basvuru, belgeler):
         return _ek2_isi(basvuru, belgeler)
+    if imzali_hazir and basvuru.donem_staji and Belge.Tur.DERS_PROGRAMI not in belgeler:
+        return {
+            "baslik": "Ders programını yükle",
+            "aciklama": "Mezunsan transkriptini yükle; komisyon elle bakar.",
+            "eylem": _yukle(
+                basvuru, Belge.Tur.DERS_PROGRAMI, "Ders programını yükle",
+                "Ders programın alındı.",
+            ),
+            "hayalet": "Ders programı",
+        }
     if imzali_hazir:
         return {
             "baslik": "Başvurunu yeniden gönder" if duzeltme else "Başvurunu gönder",
@@ -249,6 +270,36 @@ def _ek2_isi(basvuru: Basvuru, belgeler: dict) -> dict:
     }
 
 
+DEGISIKLIK_NOTU = "Formu yeni bilgilerle düzelt, imzalatıp yükle ve yeniden gönder."
+
+
+def _son_karar_notu(basvuru: Basvuru, tur: str) -> str:
+    talep = basvuru.talepler.filter(tur=tur, durum=Talep.Durum.KABUL).first()
+    return talep.karar_notu if talep else ""
+
+
+def _talep_satiri(basvuru: Basvuru) -> dict[str, object] | None:
+    """Tek satır: açık ya da son talebin durumu ve açılabilecek talep bağlantıları."""
+    talepler = list(basvuru.talepler.all()[:10])
+    acik = [t for t in talepler if t.durum == Talep.Durum.BEKLIYOR]
+    parcalar = [f"{t.get_tur_display()} komisyonda." for t in acik]
+    if not acik and talepler:
+        son = talepler[0]
+        parcalar.append(f"Son talep: {son.get_tur_display()} · {son.get_durum_display()}.")
+    baglantilar = []
+    if basvuru.durum in Basvuru.TALEP_DURUMLARI and not any(t.tur != Talep.Tur.RAPOR for t in acik):
+        baglantilar.append(
+            _baglanti("Değişiklik ya da iptal iste", reverse("talep_ac", args=[basvuru.pk]))
+        )
+    if basvuru.durum == D.STAJDA and not any(t.tur == Talep.Tur.RAPOR for t in acik):
+        baglantilar.append(
+            _baglanti("Sağlık raporu bildir", reverse("rapor_bildir", args=[basvuru.pk]))
+        )
+    if not (parcalar or baglantilar):
+        return None
+    return {"etiket": " ".join(parcalar), "baglantilar": baglantilar}
+
+
 def _adim_tarihleri(basvuru: Basvuru, ilerleme: dict) -> None:
     """Tamamlanan her adıma, o adımın ilk tamamlandığı kayıtlı tarihi ekler."""
     tarihler: dict[int, object] = {}
@@ -305,7 +356,16 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
                 .first()
             )
             notu = getattr(hoca_kontrolu, "duzeltme_notu", "")
-            if notu:
+            # Kabul edilen tarih/işyeri değişikliği de başvuruyu düzeltmeye döndürür.
+            degisiklik = basvuru.talepler.filter(
+                durum=Talep.Durum.KABUL, tur__in=(Talep.Tur.TARIH, Talep.Tur.ISYERI)
+            ).first()
+            if degisiklik and (
+                hoca_kontrolu is None or degisiklik.karar_zamani > hoca_kontrolu.olusturma
+            ):
+                masa["not_kim"] = f"{degisiklik.get_tur_display()} kabul edildi"
+                masa["not_metni"] = degisiklik.karar_notu or DEGISIKLIK_NOTU
+            elif notu:
                 masa["not_kim"] = "Komisyonun notu"
                 # Kayıtlı notun sonundaki uzun kural adları yerine kısa adlar (Kaşe, Onay tarihi…).
                 masa["not_metni"] = notu.split("\n\nUygun bulunmayan kontroller:")[0]
@@ -373,6 +433,18 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     elif durum in (D.TAMAMLANDI, D.AKTARILDI):
         masa["baslik"] = "Stajın tamamlandı"
         masa["aciklama"] = ""
+    elif durum in (D.REDDEDILDI, D.IPTAL):
+        ret = durum == D.REDDEDILDI
+        masa["baslik"] = "Başvurun reddedildi" if ret else "Başvurun iptal edildi"
+        masa["aciklama"] = "Aynı staj için yeni başvuru açabilirsin."
+        notu = basvuru.ret_gerekcesi if ret else _son_karar_notu(basvuru, Talep.Tur.IPTAL)
+        if notu:
+            masa["not_kim"], masa["not_metni"] = "Komisyonun gerekçesi", notu
+        masa["eylem"] = _baglanti("Yeni başvuru aç", reverse("basvuru_yeni"))
+
+    masa["geri_cek"] = durum in (D.ON_KONTROLDE, D.DUZELTME_BEKLIYOR)
+    masa["talep"] = _talep_satiri(basvuru)
+    masa["tamamlanacak"] = basvuru.tamamlanacak_gun
 
     # Masanın asıl işi zaten EK-2 ise ayrıca satır gösterilmez.
     if basvuru.ek2_gerekli and masa["hayalet"] not in ("EK-2", "İmzalı EK-2"):

@@ -1,0 +1,8 @@
+{% load l10n %}{% autoescape off %}{{ konu }}
+Başvuru numarası: {{ basvuru_id|unlocalize }}
+{% if not_metni %}
+Komisyonun notu:
+{{ not_metni }}
+{% endif %}
+Görüntüleyin: {{ baglanti }}
+{% endautoescape %}
