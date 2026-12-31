@@ -59,7 +59,7 @@ _SIMDI = {
     D.ON_KONTROLDE: "EK-1 ön kontrolden geçiyor. Sonuç bu sayfada görünecek.",
     D.DUZELTME_BEKLIYOR: "Düzeltme notunu oku, EK-1'i düzeltip yeniden gönder.",
     D.INCELEMEDE: "Komisyon EK-1'ini inceliyor. Senden bir şey beklenmiyor.",
-    D.ONAYLANDI: "Başvurun onaylandı. Komisyon staj bürosuna gönderecek.",
+    D.ONAYLANDI: "Başvurun onaylandı. Islak imzalı aslı bölüm sekreterliğine ver.",
     D.BUROYA_GONDERILDI: "İşyerinden aldığın kabul belgesini yükle.",
     D.KABUL_BELGESI_YUKLENDI: "Kabul belgen alındı. Staj başlangıç tarihinde işyerinde ol.",
     D.STAJDA: "Stajın sürüyor. Bitince staj defterini PDF olarak yükle.",

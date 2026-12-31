@@ -332,3 +332,17 @@ def test_bot_kaynagi_yalniz_bilgi_klasoru_readme_haric(settings) -> None:
     adlar = {yol.name for yol in _bilgi_dosyalari()}
     assert "staj_kurallari.md" in adlar
     assert not adlar & {"README.md", "diger_belgeler_analizi.md", "ek1_denetim_kurallari.md"}
+
+
+def test_onay_epostasi_islak_imzali_asli_hatirlatir(basvuru: Basvuru) -> None:  # noqa: F811
+    """W-41 X1: onay e-postası sekreterliğe verilecek ıslak imzalı aslı hatırlatır."""
+    from basvurular.bildirimler import _SONRAKI
+
+    assert "sekreterliğine" in _SONRAKI[Basvuru.Durum.ONAYLANDI]
+    from django.template.loader import render_to_string
+
+    metin = render_to_string(
+        "basvurular/eposta/durum.txt",
+        {"basvuru_id": 1, "durum": "Onaylandı", "sonraki": _SONRAKI[Basvuru.Durum.ONAYLANDI]},
+    )
+    assert "sekreterliğine" in metin

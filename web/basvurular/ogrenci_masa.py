@@ -396,7 +396,7 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
     elif durum == D.INCELEMEDE:
         masa["aciklama"] = "Sonuç e-postayla gelir, burada da görünür."
     elif durum == D.ONAYLANDI:
-        masa["aciklama"] = "Komisyon dosyanı staj bürosuna gönderecek."
+        masa["aciklama"] = "Islak imzalı aslı sekreterliğe ver; dosyan büroya gidecek."
     elif durum == D.BUROYA_GONDERILDI:
         masa["baslik"] = "Sırada kabul belgen var"
         masa["aciklama"] = "İşyerinden aldığın imzalı kabul belgesini yükle."
@@ -410,7 +410,12 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         bitis = basvuru.bitis_tarihi
         bitti = bitis is not None and bitis < timezone.localdate()
         masa["baslik"] = "Sırada staj defterin var" if bitti else "Stajın sürüyor"
-        masa["aciklama"] = "Staj bitince defterini yükle."
+        masa["aciklama"] = (
+            # K-38 teslim süresi (uydurma değil; kural metninde "Teslim süresi").
+            "Defterini staj bittikten sonraki 30 gün dolmadan yükle."
+            if basvuru.donem_staji
+            else "Defterini güz yarıyılı başladıktan sonraki 30 gün dolmadan yükle."
+        )
         masa["eylem"] = _yukle(
             basvuru, Belge.Tur.DEFTER, "Defteri yükle", "Staj defterin alındı."
         )
@@ -427,7 +432,7 @@ def ogrenci_masasi(basvuru: Basvuru, hoca_kontrolu: object = None) -> dict[str, 
         defter = belgeler.get(Belge.Tur.DEFTER)
         masa["defter_notlari"] = defter.sayfa_notlari.all() if defter else ()
     elif durum == D.SICIL_YUKLENDI:
-        masa["aciklama"] = "Sicil fişi bölüme ulaşınca stajın tamamlanır."
+        masa["aciklama"] = "Sicil fişi kapalı, kaşeli zarfla bölüme ulaşınca staj tamamlanır."
     elif durum in (D.TAMAMLANDI, D.AKTARILDI):
         masa["baslik"] = "Stajın tamamlandı"
         masa["aciklama"] = ""

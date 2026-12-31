@@ -24,6 +24,11 @@ _KONULAR = {
     Basvuru.Durum.REDDEDILDI: "Başvurunuz reddedildi",
     Basvuru.Durum.IPTAL: "Başvurunuz iptal edildi",
 }
+# W-41 X1: öğrencinin sistem dışında yapacağı iş e-postada da yazar.
+_SONRAKI = {
+    Basvuru.Durum.ONAYLANDI: "Formun ıslak imzalı, kaşeli aslını bölüm sekreterliğine verin.",
+    Basvuru.Durum.BUROYA_GONDERILDI: "İşyerinden aldığınız imzalı kabul belgesini yükleyin.",
+}
 _NOT_BASLIKLARI = {Basvuru.Durum.REDDEDILDI: "Gerekçe", Basvuru.Durum.IPTAL: "Komisyonun notu"}
 _DENEME_SINIRI = 3
 # Serbest metne yazılmış kimlik ve telefon numaralarını da e-postadan çıkar.
@@ -125,6 +130,7 @@ def bildirimleri_olustur(
         "durum": Basvuru.Durum(hedef_durum).label,
         "not_metni": numaralari_maskele(not_metni),
         "not_basligi": _NOT_BASLIKLARI.get(hedef_durum, "Düzeltme notu"),
+        "sonraki": _SONRAKI.get(hedef_durum, ""),
     }
     bildirimler = []
     for eposta, komisyon_bildirimi in alicilar:
