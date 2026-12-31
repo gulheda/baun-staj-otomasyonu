@@ -67,9 +67,7 @@ def bilgi(request: HttpRequest) -> HttpResponse:
             "konular": konular(KURALLAR.read_text(encoding="utf-8")),
             "belgeler": BELGELER,
             # Yalnız komisyonun yayımladığı SSS: öğrenci sorularından gelenler girişle (/sss/).
-            "sorular": BotSorusu.objects.filter(
-                soran__isnull=True, sss=True, durum__in=BotSorusu.SSS_DURUMLARI
-            ),
+            "sorular": BotSorusu.yayimlanan().filter(soran__isnull=True),
             "buro": STAJ_BURO_EPOSTA,
             "bolum_sitesi": BOLUM_SITESI,
         },

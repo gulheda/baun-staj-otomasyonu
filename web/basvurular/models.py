@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from datetime import date
 from decimal import Decimal
@@ -735,6 +736,20 @@ class StajBaslatmaKontrolu(models.Model):
     son_calisma = models.DateTimeField(null=True)
 
 
+_KAYNAK_ISARETI = re.compile(r" ?\[\d+\]")
+AD_MASKESI = "[ad gizlendi]"
+
+
+def ad_maskele(metin: str, kisi: Kullanici | None) -> str:
+    """Ö5: kişinin hesaptaki ad ve soyad sözcüklerini (büyük/küçük harf fark etmez) gizler."""
+    if kisi is None:
+        return metin
+    for sozcuk in {*kisi.first_name.split(), *kisi.last_name.split()}:
+        if len(sozcuk) > 2:
+            metin = re.sub(rf"(?<!\w){re.escape(sozcuk)}(?!\w)", AD_MASKESI, metin, flags=re.I)
+    return metin
+
+
 class BotSorusu(models.Model):
     """K-37: soru botunun yanıtı; komisyon sonradan onaylar, düzenler ya da siler."""
 
@@ -791,9 +806,16 @@ class BotSorusu(models.Model):
     def yer_tutucu(self) -> bool:
         return self.yapay_zeka and self.yanit in self.YER_TUTUCULAR
 
+    @classmethod
+    def yayimlanan(cls) -> models.QuerySet[BotSorusu]:
+        """Ö5: SSS'de görünenler; öğrenci sorusu ancak komisyon SSS sorusunu yazdıysa."""
+        return cls.objects.filter(sss=True, durum__in=cls.SSS_DURUMLARI).exclude(
+            soran__isnull=False, sss_soru=""
+        )
+
     @property
     def sss_te(self) -> bool:
-        return self.sss and self.durum in self.SSS_DURUMLARI
+        return self.sss and self.durum in self.SSS_DURUMLARI and bool(self.sss_gorunen_soru)
 
     @property
     def son_yanit(self) -> str:
@@ -801,11 +823,14 @@ class BotSorusu(models.Model):
 
     @property
     def sss_gorunen_soru(self) -> str:
-        return self.sss_soru or self.soru
+        # Öğrencinin ham sorusu (ad, aile, sağlık bilgisi taşıyabilir) yayımlanmaz.
+        return self.sss_soru or ("" if self.soran_id else self.soru)
 
     @property
     def sss_gorunen_yanit(self) -> str:
-        return self.sss_yanit or self.son_yanit
+        """Yayımlanan yanıt: sorunun sahibinin adı gizlenir, [1] gibi kaynak işaretleri düşer."""
+        metin = _KAYNAK_ISARETI.sub("", self.sss_yanit or self.son_yanit)
+        return ad_maskele(metin, self.soran) if self.soran_id else metin
 
     @property
     def gorunen_yanit(self) -> str:

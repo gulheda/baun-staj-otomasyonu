@@ -270,6 +270,41 @@ def test_giris_sonrasi_next_adresine_gider(client: Client) -> None:
     assert yanit.url == reverse("basvurularim")
 
 
+# --- Ö5: öğrenci sorusu SSS'ye ancak komisyonun yazdığı, maskeli soruyla girer ------------
+
+
+def test_sss_ham_soruyu_yayimlamaz_ad_ve_numara_maskelenir(
+    client: Client, komisyon: Kullanici
+) -> None:
+    from basvurular.models import BotSorusu
+
+    soran = Kullanici.objects.create_user("a@ornek.test", first_name="Ayşe", last_name="Kaya")
+    baska = Kullanici.objects.create_user("b@ornek.test")
+    soru = BotSorusu.objects.create(
+        soran=soran, soru="Ben Ayşe Kaya, babamın şirketinde staj yapabilir miyim?",
+        yanit="Ayşe Hanım, aile şirketinde staj yapılabilir. [1]", kaynaklar=["x"],
+    )
+    adres = reverse("soru_islem", args=[soru.pk])
+    client.force_login(komisyon)
+    kutu = client.get(reverse("komisyon_sorulari")).context["bekleyenler"][0][1]["sss"]
+    assert kutu.initial is False
+    # Kutu işaretli ama SSS sorusu yok: yayımlanmaz.
+    client.post(adres, {f"s{soru.pk}-islem": "onayla", f"s{soru.pk}-sss": "on"})
+    soru.refresh_from_db()
+    assert soru.durum == BotSorusu.Durum.BEKLIYOR and not soru.sss
+    client.post(adres, {
+        f"s{soru.pk}-islem": "onayla", f"s{soru.pk}-sss": "on",
+        f"s{soru.pk}-sss_soru": "KAYA ailesinin şirketinde staj olur mu? 05321234567",
+    })
+    soru.refresh_from_db()
+    assert soru.sss and soru.sss_soru == "[ad gizlendi] ailesinin şirketinde staj olur mu? " \
+        "[numara gizlendi]"
+    client.force_login(baska)
+    sss = client.get(reverse("sss")).text
+    assert "Ayşe" not in sss and "Kaya" not in sss and "[1]" not in sss
+    assert "aile şirketinde staj yapılabilir" in sss
+
+
 # --- K6: içerik güvenliği politikası -------------------------------------------------------
 
 
