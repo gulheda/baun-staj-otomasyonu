@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="../static/basvurular/site.css">
   <script src="../static/basvurular/tema.js"></script>
   <script src="../static/basvurular/hareket.js"></script>
+  <script src="../static/basvurular/kosullu_alan.js" defer></script>
 <script src="../static/basvurular/tanitim.js" defer></script></head>
 <body class="">
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -138,7 +139,7 @@
       
         <details class="panel om-detay bilgi-konu">
           <summary><h3>Süre ve sayı</h3></summary>
-          <ul class="bilgi-maddeler"><li>Zorunlu staj toplam 40 iş günüdür: Staj I 20 iş günü, Staj II 20 iş günü.</li><li>Staj I&#x27;i bu sistemden önce yapıp kabul ettiren öğrenci Staj I için yeniden başvurmaz; bunu Staj II başvurusundan önce komisyona bildirir, komisyon eski kayda bakar.</li><li>Bölümde gönüllü staj yoktur.</li><li>Pazar günleri ile resmî ve dinî bayramlar iş günü sayılmaz. Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır.</li><li>Hafta beş iş günüdür. İşyeri cumartesi çalışıyorsa cumartesi de iş günü sayılır: öğrencinin başvuruda beyan etmesi yeterlidir, ayrıca komisyon onayı gerekmez. İşyeri bunu sicil fişinde de belirtir.</li><li>Başlangıç ile bitiş arasında tam 20 iş günü olmalıdır; kabul formunda yazandan fazla staj yapılamaz.</li><li>Bitiş tarihini öğrenci yazar; sistem aradaki iş günlerini sayar, 20 tutmuyorsa uyarır.</li><li>Stajın pazartesi başlaması beklenir; başka bir günde başlayacaksanız gerekçesi komisyona bildirilir.</li></ul>
+          <ul class="bilgi-maddeler"><li>Zorunlu staj toplam 40 iş günüdür: Staj I 20 iş günü, Staj II 20 iş günü.</li><li>Staj I&#x27;i bu sistemden önce yapıp kabul ettiren öğrenci Staj I için yeniden başvurmaz; Yaz stajı 2 başvurusunun ilk adımında &quot;Staj I&#x27;i bu sistemden önce yaptım ve kabul edildi&quot; seçeneğini işaretler, komisyon eski kayda bakıp kabul edilen gün sayısını sisteme girer.</li><li>Bölümde gönüllü staj yoktur.</li><li>Pazar günleri ile resmî ve dinî bayramlar iş günü sayılmaz. Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır.</li><li>Hafta beş iş günüdür. İşyeri cumartesi çalışıyorsa cumartesi de iş günü sayılır: öğrencinin başvuruda beyan etmesi yeterlidir, ayrıca komisyon onayı gerekmez. İşyeri bunu sicil fişinde de belirtir.</li><li>Başlangıç ile bitiş arasında tam 20 iş günü olmalıdır; kabul formunda yazandan fazla staj yapılamaz.</li><li>Bitiş tarihini öğrenci yazar; sistem aradaki iş günlerini sayar, 20 tutmuyorsa uyarır.</li><li>Stajın pazartesi başlaması beklenir; başka bir günde başlayacaksanız başvuru formuna kısa gerekçesini yazın, komisyon başvuruyla birlikte görür.</li></ul>
         </details>
       
         <details class="panel om-detay bilgi-konu">
@@ -148,7 +149,7 @@
       
         <details class="panel om-detay bilgi-konu">
           <summary><h3>Dönem içi staj</h3></summary>
-          <ul class="bilgi-maddeler"><li>Güz ve bahar yarıyılında haftada en az üç gün staj yapılır; cumartesi de seçilebilir.</li><li>Staj günlerinde devam zorunluluğu olan ders bulunmamalıdır. Devam zorunluluğu olmayan ders engel değildir.</li><li>Mezun durumdaki öğrenci transkriptini, diğer öğrenciler ders programını (OBS&#x27;den) komisyona iletir; staj günlerinde devamı zorunlu ders olmadığını başvuruda beyan eder.</li><li>Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir.</li><li>Bütün derslerini almış, yalnız devam zorunluluğu olmayan FF&#x27;li dersleri kalmış öğrenci sınav dönemleri dışında staj yapabilir.</li><li>Dersleri devam eden öğrenci bütünleme döneminde staj yapamaz.</li></ul>
+          <ul class="bilgi-maddeler"><li>Güz ve bahar yarıyılında haftada en az üç gün staj yapılır; cumartesi de seçilebilir.</li><li>Staj günlerinde devam zorunluluğu olan ders bulunmamalıdır. Devam zorunluluğu olmayan ders engel değildir.</li><li>Mezun durumdaki öğrenci transkriptini, diğer öğrenciler ders programını (OBS&#x27;den) başvuruya PDF olarak yükler; yüklenmeden başvuru gönderilemez. Staj günlerinde devamı zorunlu ders olmadığını da başvuruda beyan eder. Ders programına komisyon üyesi elle bakar.</li><li>Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir.</li><li>Bütün derslerini almış, yalnız devam zorunluluğu olmayan FF&#x27;li dersleri kalmış öğrenci sınav dönemleri dışında staj yapabilir.</li><li>Dersleri devam eden öğrenci bütünleme döneminde staj yapamaz.</li></ul>
         </details>
       
         <details class="panel om-detay bilgi-konu">
@@ -158,17 +159,17 @@
       
         <details class="panel om-detay bilgi-konu">
           <summary><h3>Başvuru</h3></summary>
-          <ul class="bilgi-maddeler"><li>Başvuru yalnız bu sistemden yapılır.</li><li>Bilgileri ekrana girin, sistemin doldurduğu kabul formunu indirin, imzalayın; işyeri imzalayıp kaşelesin. Taranmış formu yükleyip başvuruyu gönderin.</li><li>Yaz stajının formu EK-1 (KDYS.FR.0296), dönem içi stajın formu EK-1A&#x27;dır.</li><li>İmza ve kaşe ıslak olmalıdır; resim olarak yapıştırılmış imza ve kaşe kabul edilmez.</li><li>Başvuru staj başlangıcından en az 10 gün önce yapılır. Formun altında 20 gün yazsa da 10 gün uygulanır. Geç gönderilen başvuruda staj geçersiz sayılabilir.</li><li>Yaz stajı başvurusu 1 Haziran&#x27;da açılır, o yılın son başvuru gününün sonunda kapanır.</li><li>Dönem içi staj başvurusu her ayın 10&#x27;una kadar (10&#x27;u dahil) yapılır.</li><li>Gönderdikten sonra bir değişiklik gerekirse komisyona bildirin; komisyon düzeltme isterse başvuru yeniden açılır.</li><li>Komisyon başvuruyu onaylar ya da düzeltme ister. Sonuç sistemde görünür ve e-postayla bildirilir. Onay olmadan staja başlanmaz.</li><li>Onaydan sonra kabul formunun ıslak imzalı ve kaşeli aslını bölüm sekreterliğine verin.</li></ul>
+          <ul class="bilgi-maddeler"><li>Başvuru yalnız bu sistemden yapılır.</li><li>Bilgileri ekrana girin, sistemin doldurduğu kabul formunu indirin, imzalayın; işyeri imzalayıp kaşelesin. Taranmış formu yükleyip başvuruyu gönderin.</li><li>Yaz stajının formu EK-1 (KDYS.FR.0296), dönem içi stajın formu EK-1A&#x27;dır.</li><li>İmza ve kaşe ıslak olmalıdır; resim olarak yapıştırılmış imza ve kaşe kabul edilmez.</li><li>Başvuru staj başlangıcından en az 10 gün önce yapılır. Formun altında 20 gün yazsa da 10 gün uygulanır. Geç gönderilen başvuruda staj geçersiz sayılabilir.</li><li>Yaz stajı başvurusu 1 Haziran&#x27;da açılır, o yılın son başvuru gününün sonunda kapanır.</li><li>Dönem içi staj başvurusu her ayın 10&#x27;una kadar (10&#x27;u dahil) yapılır.</li><li>Komisyon incelemeye almadan önce başvurunuzu sistemden geri çekip düzeltebilir ve yeniden gönderebilirsiniz; komisyon düzeltme isterse başvuru yeniden açılır.</li><li>Komisyon başvuruyu onaylar, düzeltme ister ya da gerekçesiyle reddeder. Sonuç sistemde görünür ve e-postayla bildirilir. Reddedilen başvurunun yerine aynı staj için yeni başvuru açılabilir. Onay olmadan staja başlanmaz.</li><li>Onaydan sonra kabul formunun ıslak imzalı ve kaşeli aslını bölüm sekreterliğine verin.</li></ul>
         </details>
       
         <details class="panel om-detay bilgi-konu">
           <summary><h3>Değişiklik ve iptal</h3></summary>
-          <ul class="bilgi-maddeler"><li>Onaylanan stajın tarihini ya da işyerini değiştirmek veya stajı iptal etmek için çok geçerli bir sebep gerekir (işyerinden kaynaklı, sağlık ve benzeri); kararı komisyon verir.</li><li>Tarih değişikliği ve vazgeçme stajdan en az 5 gün önce dilekçeyle fakülteye de bildirilir: mfstaj@balikesir.edu.tr</li><li>Değişiklik kabul edilirse komisyonun istediği yeni form imzalatılır; yeni onay olmadan staja başlanmaz.</li></ul>
+          <ul class="bilgi-maddeler"><li>Onaylanan stajın tarihini ya da işyerini değiştirmek veya stajı iptal etmek için çok geçerli bir sebep gerekir (işyerinden kaynaklı, sağlık ve benzeri). Staj bitene kadar sistemden gerekçeli talep açılır, istenirse belge eklenir; kararı komisyon verir. Aynı anda tek açık talep olabilir.</li><li>Tarih değişikliği ve vazgeçme stajdan en az 5 gün önce dilekçeyle fakülteye de bildirilir: mfstaj@balikesir.edu.tr</li><li>Değişiklik kabul edilirse başvuru düzeltmeye döner: formu yeni bilgilerle düzeltip imzalatın ve yeniden gönderin; yeni onay olmadan staja başlanmaz. İptal kabul edilirse başvuru kapanır.</li></ul>
         </details>
       
         <details class="panel om-detay bilgi-konu">
           <summary><h3>Sağlık raporu</h3></summary>
-          <ul class="bilgi-maddeler"><li>Staj sırasında rapor alırsanız rapor tarihlerini ve dosyasını aynı gün staj komisyonuna bildirin; raporu staj bürosuna da e-postayla iletin: mfstaj@balikesir.edu.tr</li><li>Komisyonun onayladığı raporun staj gününe denk gelen iş günleri sayılmaz; eksik günler sonra tamamlanır.</li></ul>
+          <ul class="bilgi-maddeler"><li>Staj sırasında rapor alırsanız rapor tarihlerini ve dosyasını aynı gün sistemden bildirin; raporu staj bürosuna da e-postayla iletin: mfstaj@balikesir.edu.tr</li><li>Komisyon raporu onaylarsa staj gününe denk gelen iş günleri sistemce hesaplanır ve başvuruda &quot;tamamlanacak gün&quot; olarak görünür. Staj takvimi kendiliğinden uzamaz; eksik günler sonra tamamlanır.</li></ul>
         </details>
       
         <details class="panel om-detay bilgi-konu">
