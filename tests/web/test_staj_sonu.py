@@ -334,14 +334,14 @@ def test_aktar_excel_ve_toplu_isaretleme(
     sayfa = kitap.active
     basliklar, ilk_satir, ikinci_satir = list(sayfa.values)
     assert basliklar == (
-        "Sıra", "Öğrenci No", "Ad Soyad", "Staj Türü", "Başlangıç", "Bitiş", "İş Günü",
-        "Firma Adı", "Tamamlanma Tarihi",
+        "Sıra", "Öğrenci No", "Ad Soyad", "Staj Türü", "Başlangıç", "Bitiş", "Kabul Edilen Gün",
+        "Firma Adı", "Tamamlanma Tarihi", "Staj I Kabul Edilen Gün",
     )
     tamamlanma = timezone.localdate(ilk.history.first().history_date).strftime("%d.%m.%Y")
     assert ilk_satir == (
         # K-38: cumartesi beyanı ("E") yeterli; 08.08 cumartesi de sayılır.
         1, "000123", "Ayşe Yılmaz", "Yaz stajı 1", "03.08.2026", "08.08.2026", 6,
-        "=1+1", tamamlanma,
+        "=1+1", tamamlanma, None,
     )
     assert sayfa["H2"].data_type == "s" and kimlik not in ilk_satir
     assert ikinci_satir[7] == "Örnek Firma"

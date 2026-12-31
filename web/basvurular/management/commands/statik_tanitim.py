@@ -33,6 +33,7 @@ from django.urls import Resolver404, resolve, reverse
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
+from staj_denetim.kurallar.tarihler import BASVURU_SURESI_GUN, STAJ_IS_GUNU
 from staj_denetim.pdf_yapisi import sayfa_goruntusu
 from staj_denetim.takvim import is_gunleri
 
@@ -385,9 +386,11 @@ def yeni_basvuru_sayfasi(gezgin: _Gezgin, sonraki: str) -> None:
     # shortcut: iş günleri dışa aktarım gününden 2 yıl ileriye kadar; sonrası sayılmaz.
     son = bugun + timedelta(days=730)
     # K-38: sunucuyla aynı hesap; cumartesi beyanına göre JS iki listeden birini seçer.
-    gunler = {
+    gunler: dict[str, object] = {
         cevap: [g.isoformat() for g in is_gunleri(bugun, son, cevap == "E")] for cevap in "EH"
     }
+    # K4: sınırlar da sunucudan gelir (madde 26 ve 21); JS kendi sayısını yazmaz.
+    gunler |= {"is_gunu": STAJ_IS_GUNU, "sure": BASVURU_SURESI_GUN}
     goreli = posixpath.relpath(sonraki, posixpath.dirname(YENI))
     sonuc = render_to_string(
         "basvurular/_tanitim_yeni_sonuc.html",

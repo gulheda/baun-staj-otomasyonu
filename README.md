@@ -1,6 +1,6 @@
 # BAÜN Staj Otomasyonu
 
-**Staj başvurusunu kâğıt yığınından çıkarıp tek ekrana taşıyan sistem.** Balıkesir Üniversitesi Bilgisayar Mühendisliği için yapıldı. Öğrenci formu doldurur. Sistem 25 kuralı saniyeler içinde denetler. Komisyon yalnızca insan gözü isteyen işe bakar: imzaya, kaşeye, onaya.
+**Staj başvurusunu kâğıt yığınından çıkarıp tek ekrana taşıyan sistem.** Balıkesir Üniversitesi Bilgisayar Mühendisliği için yapıldı. Öğrenci formu doldurur. Sistem 21 kuralı saniyeler içinde denetler, 4'ü komisyonda kalır. Komisyon yalnızca insan gözü isteyen işe bakar: imzaya, kaşeye, onaya.
 
 ### [▶ Canlı tanıtımı aç](https://gulheda.github.io/baun-staj-otomasyonu/)
 
@@ -29,7 +29,7 @@ Bu sistem işi ikiye ayırır:
 | Alanlar dolu mu, biçimi doğru mu | İmza ıslak mı, kaşe gerçek mi |
 | İş günü sayımı (resmî tatiller, cumartesi) | Onay tarihinin el yazısı |
 | Akademik takvim ve staj penceresi | Son karar: onay ya da düzeltme |
-| Başvuru süresi, 10 gün kuralı | |
+| Dönem stajında başvuru süresi | Yaz stajında 10 gün kuralı (el yazısı onay tarihi) |
 
 İmza ve kaşeye hiçbir yapay zekâ karar vermez. Bunlar her zaman hocanın gözünden geçer.
 
@@ -38,7 +38,7 @@ Bu sistem işi ikiye ayırır:
 ## Nasıl çalışır?
 
 ```
-Öğrenci formu doldurur ──► Sistem 25 kuralı denetler ──► Hata varsa alanın yanında söyler
+Öğrenci formu doldurur ──► Sistem 21 kuralı denetler ──► Hata varsa alanın yanında söyler
         │
         ▼
 Sistem resmî EK-1'i (dönem stajında EK-1A) PDF olarak üretir
@@ -71,7 +71,7 @@ Komisyon tarafında ise taranmış belge solda, kontrol listesi sağda durur. Ge
 - **Takvim bilen kurallar.** Resmî tatiller ve akademik takvim (güz başlangıcı, finaller, bütünlemeler) hesaba katılır. Cumartesi, işyeri çalışıyorsa öğrencinin beyanıyla iş günü sayılır; arife ve 28 Ekim tam gün sayılır (K-38).
 - **Hata kaynağında yakalanır.** Kâğıt formu taratıp yüklemek yerine öğrenci web formunu doldurur. Yanlış bilgi daha form gönderilmeden düzeltilir.
 - **Uçtan uca süreç.** Başvuru, düzeltme turu, büroya toplu gönderim (Excel ve e-posta), kabul belgesi, staj, defter incelemesi, tamamlandı ve aktarım. Her adım durum makinesiyle yönetilir, her değişiklik geçmişe yazılır.
-- **Bildirimler.** Her durum değişiminde öğrenciye e-posta gider.
+- **Bildirimler.** Komisyona ulaşma, düzeltme, onay, büroya gönderim, defter düzeltmesi, tamamlanma, ret, iptal ve talep sonucunda öğrenciye e-posta gider.
 - **Koyu, sade arayüz.** Masaüstünde komisyon için, telefonda öğrenci için tasarlandı. Açık tema da var.
 
 ---

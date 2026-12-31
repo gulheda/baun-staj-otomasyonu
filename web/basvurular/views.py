@@ -23,7 +23,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from staj_denetim.ek2 import ek2_gerekli
 
 from .belgeler import XLSX_ICERIK_TURU, belge_islemi, belge_kaydet
-from .defter import ogrenci_bulgulari
+from .defter import belge_bulgulari, ogrenci_bulgulari
 from .denetim import maddeleri_kaydet
 from .ek2 import ek2_eksigi
 from .forms import (
@@ -32,6 +32,7 @@ from .forms import (
     DefterYuklemeFormu,
     Ek1GirisFormu,
     Ek2GirisFormu,
+    GirisFormu,
     GonderimFormu,
     ItirazFormu,
     KabulBelgesiFormu,
@@ -49,12 +50,15 @@ from .models import (
     Ek1Formu,
     Ek2Formu,
     GonderimPaketi,
+    HocaKontrolu,
     Itiraz,
     Kullanici,
     MaddeSonucu,
     OtomatikIslem,
 )
 from .ogrenci_masa import ogrenci_masasi
+
+YENI_NUSHA = "Yeni imzalı nüshayı yükleyin."
 
 
 def _rol_sayfasi(kullanici: Kullanici) -> str:
@@ -95,9 +99,11 @@ def _duzenlenebilir_basvuru(kullanici: Kullanici, basvuru_id: int, *, kilitle: b
 
 class GirisView(LoginView):
     template_name = "basvurular/giris.html"
+    form_class = GirisFormu
 
     def get_success_url(self) -> str:
-        return reverse(_rol_sayfasi(self.request.user))
+        # K3: e-postadaki bağlantı girişten sonra o sayfayı açar (yalnız bu sitedeki adres).
+        return self.get_redirect_url() or reverse(_rol_sayfasi(self.request.user))
 
     def get_context_data(self, **ek: object) -> dict[str, object]:
         return super().get_context_data(tanitim_formu=TanitimGirisFormu(), **ek)
@@ -154,7 +160,7 @@ def tanitim_giris(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "basvurular/giris.html",
-        {"form": AuthenticationForm(request), "tanitim_formu": form},
+        {"form": GirisFormu(request), "tanitim_formu": form},
         status=429 if sinirda else 400,
     )
 
@@ -230,6 +236,7 @@ _EK2_EKSIK_METNI = {
     "İmzalı EK-2": "İmzalı EK-2'yi PDF olarak yükleyin.",
 }
 DERS_PROGRAMI_EKSIK = "Ders programını (mezunsan transkriptini) PDF olarak yükleyin."
+TRANSKRIPT_EKSIK = "Yalnız stajın kaldığını beyan ettin; transkriptini PDF olarak yükle."
 _EK1_URETIMI = (DenetimIsi.Tur.EK1_URETIM, Belge.Tur.EK1_URETILEN)
 _EK2_URETIMI = (DenetimIsi.Tur.EK2_URETIM, Belge.Tur.EK2_URETILEN)
 
@@ -453,7 +460,7 @@ def _ayrintiyi_goster(
                 basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
             ),
             "belge_formu": diger_belge_formu
-            or BelgeFormu(model_akisi=basvuru.model_akisi, donem=basvuru.donem_staji),
+            or BelgeFormu(model_akisi=basvuru.model_akisi, donem=basvuru.ders_programi_gerekli),
             "masa": masa,
             "defter_bulgulari": ogrenci_bulgulari(basvuru) if sahibi else None,
             "yukleme_hatalari": yukleme_hatalari,
@@ -494,7 +501,7 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
         form = BelgeFormu(
             request.POST, request.FILES, model_akisi=basvuru.model_akisi,
-            donem=basvuru.donem_staji,
+            donem=basvuru.ders_programi_gerekli,
         )
         if form.is_valid():
             belge.basvuru = basvuru
@@ -504,6 +511,12 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 and not basvuru.belgeler.filter(tur=Belge.Tur.EK1_URETILEN, etkin=True).exists()
             ):
                 form.add_error(None, f"Önce güncel {basvuru.form_adi} formunu oluşturun.")
+            elif belge.tur == Belge.Tur.EK1_IMZALI and _reddedilen_ek1_mi(
+                basvuru, form.cleaned_data["dosya"]
+            ):
+                form.add_error(
+                    None, f"Bu {basvuru.form_adi} nüshası geçersiz sayıldı. {YENI_NUSHA}"
+                )
             elif belge.tur == Belge.Tur.EK2_PDF and (hata := _ek2_yukleme_hatasi(
                 basvuru, form.cleaned_data["dosya"]
             )):
@@ -522,14 +535,32 @@ def _ek2_yukleme_hatasi(basvuru: Basvuru, dosya: UploadedFile) -> str | None:
         and basvuru.belgeler.filter(tur=Belge.Tur.EK2_URETILEN, etkin=True).exists()
     ):
         return "Önce EK-2 formunu doldurup EK-2'yi oluşturun."
+    if _dusen_nusha_mi(basvuru, Belge.Tur.EK2_PDF, dosya):
+        return f"Bu EK-2 nüshası geçersiz sayıldı. {YENI_NUSHA}"
+    return None
+
+
+def _dusen_nusha_mi(
+    basvuru: Basvuru, tur: str, dosya: UploadedFile, yuklenme_siniri: object = None
+) -> bool:
+    """Geçersiz sayılıp düşürülen nüshanın aynısı mı (aynı dosya yeniden yüklenemez)."""
     ozet = sha256()
     for parca in dosya.chunks():
         ozet.update(parca)
     dosya.seek(0)
-    eski = basvuru.belgeler.filter(tur=Belge.Tur.EK2_PDF, etkin=False, sha256=ozet.hexdigest())
-    if eski.exists():
-        return "Bu EK-2 nüshası geçersiz sayıldı; yeni imzalı nüshayı yükleyin."
-    return None
+    eski = basvuru.belgeler.filter(tur=tur, etkin=False, sha256=ozet.hexdigest())
+    if yuklenme_siniri is not None:
+        eski = eski.filter(yukleme_zamani__lte=yuklenme_siniri)
+    return eski.exists()
+
+
+def _reddedilen_ek1_mi(basvuru: Basvuru, dosya: UploadedFile) -> bool:
+    """K-39 eki: komisyonun son kontrolde imza/kaşe için reddettiği nüsha geri yüklenemez.
+    (Form değişince düşen nüsha engellenmez; o yeni EK-1 ile zaten uyuşmaz, komisyon görür.)"""
+    kontrol = basvuru.hoca_kontrolleri.first()
+    if kontrol is None or not kontrol.reddedildi(HocaKontrolu.MADDELER):
+        return False
+    return _dusen_nusha_mi(basvuru, Belge.Tur.EK1_IMZALI, dosya, kontrol.olusturma)
 
 
 def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
@@ -546,6 +577,10 @@ def _kabul_belgesi_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             belge_kaydet(belge, form.cleaned_data["dosya"])
             basvuru.kabul_belgesi_yuklendi(request.user)
             basvuru.save(update_fields=["durum"])
+            # K2: başlangıç günü geçmişse günlük kontrolü beklemeden staj başlar.
+            if basvuru.baslangic_tarihi and basvuru.baslangic_tarihi <= timezone.localdate():
+                basvuru.staji_baslat(OtomatikIslem.IS_AKISI)
+                basvuru.save(update_fields=["durum"])
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, kabul_formu=form, durum_kodu=400)
 
@@ -568,6 +603,7 @@ def _defter_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             belge_kaydet(belge, form.cleaned_data["dosya"])
             gecis(request.user)
             basvuru.save(update_fields=["durum"])
+            belge_bulgulari(belge, basvuru)  # Ö7: ön kontrol yüklemede bir kez hesaplanır
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, defter_formu=form, durum_kodu=400)
 
@@ -603,8 +639,10 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             if Belge.Tur.EK1_IMZALI not in belgeler:
                 form.add_error(None, f"İmzalı {basvuru.form_adi} nüshasını PDF olarak yükleyin.")
             # K-31: hoca elle bakar; sistem ders programını yorumlamaz.
-            if basvuru.donem_staji and Belge.Tur.DERS_PROGRAMI not in belgeler:
-                form.add_error(None, DERS_PROGRAMI_EKSIK)
+            if basvuru.ders_programi_gerekli and Belge.Tur.DERS_PROGRAMI not in belgeler:
+                form.add_error(
+                    None, DERS_PROGRAMI_EKSIK if basvuru.donem_staji else TRANSKRIPT_EKSIK
+                )
         if EK2_ENGELLER and (eksik := ek2_eksigi(basvuru, belgeler)):
             form.add_error(None, _EK2_EKSIK_METNI[eksik])
         if not form.errors:

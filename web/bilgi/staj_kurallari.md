@@ -8,16 +8,16 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 - Staj I'i bu sistemden önce yapıp kabul ettiren öğrenci Staj I için yeniden başvurmaz; Yaz stajı 2 başvurusunun ilk adımında "Staj I'i bu sistemden önce yaptım ve kabul edildi" seçeneğini işaretler, komisyon eski kayda bakıp kabul edilen gün sayısını sisteme girer.
 - Bölümde gönüllü staj yoktur.
 - Pazar günleri ile resmî ve dinî bayramlar iş günü sayılmaz. Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır.
-- Hafta beş iş günüdür. İşyeri cumartesi çalışıyorsa cumartesi de iş günü sayılır: öğrencinin başvuruda beyan etmesi yeterlidir, ayrıca komisyon onayı gerekmez. İşyeri bunu sicil fişinde de belirtir.
+- Hafta beş iş günüdür. İşyeri cumartesi çalışıyorsa cumartesi de iş günü sayılır: öğrencinin başvuruda beyan etmesi yeterlidir, ayrıca komisyon onayı gerekmez.
 - Başlangıç ile bitiş arasında tam 20 iş günü olmalıdır; kabul formunda yazandan fazla staj yapılamaz.
-- Bitiş tarihini öğrenci yazar; sistem aradaki iş günlerini sayar, 20 tutmuyorsa uyarır.
+- Bitiş tarihini öğrenci yazar; sistem aradaki iş günlerini sayar; 20 tutmuyorsa form kabul edilmez.
 - Stajın pazartesi başlaması beklenir; başka bir günde başlayacaksanız başvuru formuna kısa gerekçesini yazın, komisyon başvuruyla birlikte görür.
 
 ## Ne zaman yapılır?
 
 - Staj yazın ya da dönem içinde yapılabilir. En erken zaman, eğitime başlanan yılın bahar yarıyılı sınavlarının bitişidir.
 - Yaz stajı bahar bütünleme sınavları bittikten sonra başlar, güz yarıyılı başlamadan biter. Başvurular 1 Haziran'da açılır; son başvuru gününü komisyon her yıl belirler.
-- Dönem içi staj güz ya da bahar yarıyılında, haftada en az üç gün yapılır. Başvuru her ayın 10'una kadar (10'u dahil) yapılır.
+- Dönem içi staj güz ya da bahar yarıyılında, haftada en az üç gün yapılır. Başvuru, stajın başlayacağı aydan bir önceki ayın 10'una kadar (10'u dahil) yapılır.
 - Staj I için en uygun zaman 2. sınıftan, Staj II için 3. sınıftan sonraki yazdır. Bu bir öneridir; şartları sağlayan dönem içinde ya da 4. sınıftan sonra da yapabilir.
 
 ## Dönem içi staj
@@ -25,9 +25,9 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 - Güz ve bahar yarıyılında haftada en az üç gün staj yapılır; cumartesi de seçilebilir.
 - Staj günlerinde devam zorunluluğu olan ders bulunmamalıdır. Devam zorunluluğu olmayan ders engel değildir.
 - Mezun durumdaki öğrenci transkriptini, diğer öğrenciler ders programını (OBS'den) başvuruya PDF olarak yükler; yüklenmeden başvuru gönderilemez. Staj günlerinde devamı zorunlu ders olmadığını da başvuruda beyan eder. Ders programına komisyon üyesi elle bakar.
-- Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir.
+- Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir; başvurunun ilk adımında bunu işaretler ve transkriptini yükler, komisyon transkripte bakar.
 - Bütün derslerini almış, yalnız devam zorunluluğu olmayan FF'li dersleri kalmış öğrenci sınav dönemleri dışında staj yapabilir.
-- Dersleri devam eden öğrenci bütünleme döneminde staj yapamaz.
+- Dersleri devam eden öğrenci bütünleme döneminde staj yapamaz; bütünleme sınavı olmasa da bu değişmez.
 
 ## İşyeri
 
@@ -40,15 +40,16 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 ## Başvuru
 
 - Başvuru yalnız bu sistemden yapılır.
-- Bilgileri ekrana girin, sistemin doldurduğu kabul formunu indirin, imzalayın; işyeri imzalayıp kaşelesin. Taranmış formu yükleyip başvuruyu gönderin.
-- Yaz stajının formu EK-1 (KDYS.FR.0296), dönem içi stajın formu EK-1A'dır.
+- Bilgileri ekrana girin, sistemin doldurduğu kabul formunu indirin, imzalayın; işyeri imzalayıp kaşelesin. Formda boş kalan alanları (doğum tarihi, daha önce kabul edilen staj günleri) kalemle doldurun. Taranmış formu yükleyip başvuruyu gönderin.
+- Yaz stajının formu EK-1 (KDYS.FR.0296), dönem içi stajın formu EK-1A'dır (KDYS.FR.0398).
 - İmza ve kaşe ıslak olmalıdır; resim olarak yapıştırılmış imza ve kaşe kabul edilmez.
 - Başvuru staj başlangıcından en az 10 gün önce yapılır. Formun altında 20 gün yazsa da 10 gün uygulanır. Geç gönderilen başvuruda staj geçersiz sayılabilir.
-- Yaz stajı başvurusu 1 Haziran'da açılır, o yılın son başvuru gününün sonunda kapanır.
-- Dönem içi staj başvurusu her ayın 10'una kadar (10'u dahil) yapılır.
+- Yaz stajı başvurusu 1 Haziran'da açılır; komisyonun duyurduğu son başvuru gününden sonra yaz stajına başvurulamaz.
+- Dönem içi staj başvurusu, stajın başlayacağı aydan bir önceki ayın 10'una kadar (10'u dahil) yapılır; ayrıca başlangıçtan en az 10 gün önce olmalıdır.
 - Komisyon incelemeye almadan önce başvurunuzu sistemden geri çekip düzeltebilir ve yeniden gönderebilirsiniz; komisyon düzeltme isterse başvuru yeniden açılır.
 - Komisyon başvuruyu onaylar, düzeltme ister ya da gerekçesiyle reddeder. Sonuç sistemde görünür ve e-postayla bildirilir. Reddedilen başvurunun yerine aynı staj için yeni başvuru açılabilir. Onay olmadan staja başlanmaz.
 - Onaydan sonra kabul formunun ıslak imzalı ve kaşeli aslını bölüm sekreterliğine verin.
+- Komisyon onaylanan başvuruyu staj bürosuna gönderir. Ardından işyerinden aldığınız imzalı kabul belgesini sisteme siz yüklersiniz. Yüklenmeden staj başlamış sayılmaz; rapor bildirilemez, defter yüklenemez.
 
 ## Değişiklik ve iptal
 
@@ -81,7 +82,7 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 
 ## OBS
 
-- Sigorta girişi oluştuktan sonra staj bilgilerini OBS'deki staj bölümüne girin. OBS'de onayın görünmemesi staja başlamayı engellemez.
+- Sigorta girişi oluştuktan sonra staj bilgilerini OBS'deki staj bölümüne girin. OBS'de onayın görünmemesi staja başlamayı engellemez; onay stajdan sonra da verilebilir.
 
 ## Staj defteri
 
@@ -92,7 +93,7 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 
 ## Sicil fişi
 
-- Staj bitince işyeri doldurur, zarfa koyar ve zarfı kaşe ya da mühürle kapatır.
+- Staj bitince işyeri doldurur, zarfa koyar ve zarfı kaşe ya da mühürle kapatır. Fişe fotoğraf ya da öğrenci işleri mührü gerekmez.
 - Zarfın üstüne ad soyad, öğrenci numarası, bölüm, staj yeri ve staj tarihleri yazılır; kapalı zarf elden teslim edilir.
 - Defter teslim edilmeden sicil fişi kabul edilmez.
 
@@ -104,7 +105,7 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 
 ## Değerlendirme ve itiraz
 
-- Komisyon defteri ve sicil fişini inceler; stajı kabul eder, bir kısmını kabul edip eksik günlerin tamamlanmasını ister ya da reddeder. Defterde düzeltme de isteyebilir.
+- Komisyon defteri ve sicil fişini inceleyip karar verir: stajı kabul eder, bir kısmını kabul edip eksik günlerin tamamlanmasını ister ya da reddeder. Defterde düzeltmeyi sistemden ister.
 - Eksik günler tamamlanırken en az 10 günlük staj şartı aranmaz.
 - Sonuca, ilan edildikten sonraki 5 iş günü içinde bölüm başkanlığına dilekçeyle itiraz edilir.
 - Yatay ve dikey geçişle gelenlerin önceki stajlarını bölüm değerlendirir.

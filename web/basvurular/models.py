@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from datetime import date
 from decimal import Decimal
@@ -178,6 +179,11 @@ def _is_akisi(_basvuru: Basvuru, yapan: IslemYapan) -> bool:
     return yapan is OtomatikIslem.IS_AKISI
 
 
+def _sade_ad(ad: str) -> str:
+    # "İ".lower() birleşik nokta bırakır; casefold öncesi Türkçe büyük harfler düzeltilir.
+    return " ".join(ad.replace("I", "ı").replace("İ", "i").casefold().split())
+
+
 class BasvuruGecmisAlanlari(models.Model):
     islem_yapan_eposta = models.EmailField("işlemi yapanın e-postası", blank=True)
 
@@ -233,6 +239,11 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     # EK-1 formundaki ücret, kamu kurumu ve devlet katkısı yanıtlarından hesaplanır (K-38).
     ek2_gerekli = models.BooleanField("EK-2 gerekli", default=False, editable=False)
+    # K-39 eki: yalnız stajı kalmış öğrenci yaz/dönem pencerelerinden bağımsız başvurur;
+    # transkript yükler, komisyon elle bakar.
+    yalniz_staj_kaldi = models.BooleanField(
+        "Bütün derslerimden geçtim, yalnız stajım kaldı", default=False
+    )
     # K-38: Staj I'i sistemden önce yapıp kabul ettiren öğrencinin Yaz stajı 2 beyanı.
     eski_staj1 = models.BooleanField(
         "Staj I'i bu sistemden önce yaptım ve kabul edildi", default=False
@@ -240,7 +251,7 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     eski_staj1_gun = models.PositiveSmallIntegerField(
         "Staj I'de kabul edilen gün", null=True, blank=True, validators=[MaxValueValidator(20)]
     )
-    ret_gerekcesi = models.TextField("ret gerekçesi", blank=True, editable=False)
+    ret_gerekcesi = models.TextField("ret ya da kapatma gerekçesi", blank=True, editable=False)
     sicil_fisi_geldi_tarihi = models.DateTimeField(
         "sicil fişinin geldiği zaman", null=True, blank=True, editable=False
     )
@@ -272,12 +283,44 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         return f"{timezone.localtime(self.olusturma).year}/{self.pk:04d}"
 
     @property
+    def ogrenci_adi(self) -> str:
+        """W-41 (Ö2): dışa aktarım ve ekranlar hesaptaki adı kullanır; boşsa EK-1'deki."""
+        ek1 = getattr(self, "ek1_formu", None)
+        return self.ogrenci.get_full_name() or (ek1.ad_soyad if ek1 else "")
+
+    @property
+    def ogrenci_numarasi(self) -> str:
+        """W-41 (Ö2): e-postayla doğrulanan hesap numarası; boşsa EK-1'deki."""
+        ek1 = getattr(self, "ek1_formu", None)
+        return self.ogrenci.ogrenci_no or (ek1.ogrenci_no if ek1 else "")
+
+    @property
+    def kimlik_farklari(self) -> list[str]:
+        """EK-1'e yazılan ad ya da numara hesaptakinden farklıysa komisyona uyarı satırları."""
+        ek1 = getattr(self, "ek1_formu", None)
+        if ek1 is None:
+            return []
+        farklar = []
+        hesap_no, form_no = self.ogrenci.ogrenci_no.strip(), ek1.ogrenci_no.strip()
+        if hesap_no and form_no and hesap_no != form_no:
+            farklar.append(f"Öğrenci numarası: EK-1'de {form_no}, hesapta {hesap_no}")
+        hesap_ad, form_ad = self.ogrenci.get_full_name(), ek1.ad_soyad
+        if hesap_ad and form_ad and _sade_ad(hesap_ad) != _sade_ad(form_ad):
+            farklar.append(f"Ad soyad: EK-1'de {form_ad}, hesapta {hesap_ad}")
+        return farklar
+
+    @property
     def ogrenci_duzenleyebilir(self) -> bool:
         return self.durum in {self.Durum.TASLAK, self.Durum.DUZELTME_BEKLIYOR}
 
     @property
     def donem_staji(self) -> bool:
         return self.staj_turu == self.StajTuru.DONEM
+
+    @property
+    def ders_programi_gerekli(self) -> bool:
+        """Dönem stajında ders programı; yalnız stajı kalmış beyanında transkript (aynı tür)."""
+        return self.donem_staji or self.yalniz_staj_kaldi
 
     @property
     def form_adi(self) -> str:
@@ -514,7 +557,12 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
         self._gecisi_hazirla(self.yeniden_gonder, yapan)
 
     def komisyon_bakmadi(self) -> bool:
-        """İncelemedeyken komisyon bu tur için henüz kontrol kaydetmedi (yalnız açmak sayılmaz)."""
+        """İncelemedeyken komisyon bu tur için henüz kontrol kaydetmedi (yalnız açmak sayılmaz).
+
+        W-41 (H2): bir kez onaylanmış başvuru (ör. değişiklik kabulünden sonra) geri çekilemez;
+        onay ve büro bildirimi sessizce taslağa düşmesin, iptal komisyondan geçer."""
+        if self.history.filter(durum=self.Durum.ONAYLANDI).exists():
+            return False
         if self.durum != self.Durum.INCELEMEDE:
             return True
         tur = self.guncel_inceleme_id()
@@ -536,6 +584,14 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     def reddet(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
         self._gecisi_hazirla(self.reddet, yapan, not_metni=not_metni)
+        self.ret_gerekcesi = not_metni
+
+    # K-39: öğrencinin yarıda bıraktığı başvuruyu komisyon gerekçeyle kapatır.
+    KAPATILABILIR = (Durum.TASLAK, Durum.DUZELTME_BEKLIYOR, Durum.DEFTER_DUZELTME)
+
+    @transition(field=durum, source=KAPATILABILIR, target=Durum.IPTAL, permission=_komisyon)
+    def komisyon_kapat(self, yapan: IslemYapan, *, not_metni: str = "") -> None:
+        self._gecisi_hazirla(self.komisyon_kapat, yapan, not_metni=not_metni)
         self.ret_gerekcesi = not_metni
 
     @transition(field=durum, source=TALEP_DURUMLARI, target=Durum.IPTAL, permission=_komisyon)
@@ -690,6 +746,20 @@ class StajBaslatmaKontrolu(models.Model):
     son_calisma = models.DateTimeField(null=True)
 
 
+_KAYNAK_ISARETI = re.compile(r" ?\[\d+\]")
+AD_MASKESI = "[ad gizlendi]"
+
+
+def ad_maskele(metin: str, kisi: Kullanici | None) -> str:
+    """Ö5: kişinin hesaptaki ad ve soyad sözcüklerini (büyük/küçük harf fark etmez) gizler."""
+    if kisi is None:
+        return metin
+    for sozcuk in {*kisi.first_name.split(), *kisi.last_name.split()}:
+        if len(sozcuk) > 2:
+            metin = re.sub(rf"(?<!\w){re.escape(sozcuk)}(?!\w)", AD_MASKESI, metin, flags=re.I)
+    return metin
+
+
 class BotSorusu(models.Model):
     """K-37: soru botunun yanıtı; komisyon sonradan onaylar, düzenler ya da siler."""
 
@@ -746,9 +816,16 @@ class BotSorusu(models.Model):
     def yer_tutucu(self) -> bool:
         return self.yapay_zeka and self.yanit in self.YER_TUTUCULAR
 
+    @classmethod
+    def yayimlanan(cls) -> models.QuerySet[BotSorusu]:
+        """Ö5: SSS'de görünenler; öğrenci sorusu ancak komisyon SSS sorusunu yazdıysa."""
+        return cls.objects.filter(sss=True, durum__in=cls.SSS_DURUMLARI).exclude(
+            soran__isnull=False, sss_soru=""
+        )
+
     @property
     def sss_te(self) -> bool:
-        return self.sss and self.durum in self.SSS_DURUMLARI
+        return self.sss and self.durum in self.SSS_DURUMLARI and bool(self.sss_gorunen_soru)
 
     @property
     def son_yanit(self) -> str:
@@ -756,11 +833,14 @@ class BotSorusu(models.Model):
 
     @property
     def sss_gorunen_soru(self) -> str:
-        return self.sss_soru or self.soru
+        # Öğrencinin ham sorusu (ad, aile, sağlık bilgisi taşıyabilir) yayımlanmaz.
+        return self.sss_soru or ("" if self.soran_id else self.soru)
 
     @property
     def sss_gorunen_yanit(self) -> str:
-        return self.sss_yanit or self.son_yanit
+        """Yayımlanan yanıt: sorunun sahibinin adı gizlenir, [1] gibi kaynak işaretleri düşer."""
+        metin = _KAYNAK_ISARETI.sub("", self.sss_yanit or self.son_yanit)
+        return ad_maskele(metin, self.soran) if self.soran_id else metin
 
     @property
     def gorunen_yanit(self) -> str:
@@ -809,6 +889,9 @@ class Bildirim(models.Model):
     )
     alici_eposta = models.EmailField("alıcı e-posta")
     komisyon_bildirimi = models.BooleanField("komisyon bildirimi", default=False)
+    # W-41 (Ö6): üyelik ve şifre e-postaları da kuyruktan gider; metin bağlantı taşır,
+    # gönderilince silinir ve yönetim ekranında gösterilmez.
+    hesap_epostasi = models.BooleanField("hesap e-postası", default=False, editable=False)
     konu = models.CharField("konu", max_length=200)
     metin = models.TextField("metin")
     durum = models.CharField(
@@ -834,6 +917,10 @@ class Bildirim(models.Model):
                     # W-36: bot yanıtı düzenlenince ya da silinince öğrenciye giden bildirim.
                     | models.Q(
                         basvuru__isnull=True, paket__isnull=True, soru__isnull=False, ek_dosya=""
+                    )
+                    | models.Q(
+                        basvuru__isnull=True, paket__isnull=True, soru__isnull=True, ek_dosya="",
+                        hesap_epostasi=True, komisyon_bildirimi=False,
                     )
                     | (
                         models.Q(
@@ -1303,6 +1390,22 @@ class HocaKontrolu(models.Model):
             )
             for alan in self.maddeler
         ]
+
+    def reddedildi(self, alanlar: Iterable[str]) -> bool:
+        return any(getattr(self, alan) == self.Secim.UYGUN_DEGIL for alan in alanlar)
+
+    def reddedilen_nushalari_dusur(self) -> None:
+        """Düzeltme isterken: reddedilen imzalı EK-2 ve (K-39 eki) imza/kaşesi reddedilen EK-1
+        düşer, form değişmese de yeni nüsha şarttır; aynı dosya geri yüklenemez (views)."""
+        turler = [
+            tur
+            for tur, alanlar in (
+                (Belge.Tur.EK2_PDF, self.EK2_MADDELERI), (Belge.Tur.EK1_IMZALI, self.MADDELER)
+            )
+            if self.reddedildi(alanlar)
+        ]
+        if turler:
+            self.basvuru.belgeler.filter(tur__in=turler, etkin=True).update(etkin=False)
 
     def duzeltme_metni(self, not_metni: str) -> str:
         uygun_olmayanlar = [

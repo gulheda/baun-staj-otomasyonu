@@ -57,11 +57,13 @@ def test_bilgi_sayfasi_girissiz_acilir(client: Client) -> None:
 
 def test_bilgi_sayfasi_ogrenci_sorularini_gostermez(client: Client, ogrenci: Kullanici) -> None:
     BotSorusu.objects.create(
-        soran=ogrenci, soru="Kişisel soru", yanit="y", durum=BotSorusu.Durum.ONAYLANDI, sss=True
+        soran=ogrenci, soru="Kişisel soru", yanit="y", durum=BotSorusu.Durum.ONAYLANDI, sss=True,
+        sss_soru="Komisyonun yazdığı soru",
     )
-    assert "Kişisel soru" not in client.get(reverse("bilgi")).content.decode()
+    assert "Komisyonun yazdığı soru" not in client.get(reverse("bilgi")).content.decode()
     client.force_login(ogrenci)
-    assert "Kişisel soru" in client.get(reverse("sss")).content.decode()
+    sayfa = client.get(reverse("sss")).content.decode()
+    assert "Komisyonun yazdığı soru" in sayfa and "Kişisel soru" not in sayfa
 
 
 def test_sss_sekiz_onayli_soru_ve_goc_tekrari(client: Client, ogrenci: Kullanici) -> None:

@@ -18,8 +18,8 @@ from .komisyon import komisyon_uyesi_gerekli
 from .models import Basvuru, BelgeErisimKaydi, GonderimPaketi
 
 _BASLIKLAR = (
-    "Sıra", "Öğrenci No", "Ad Soyad", "Staj Türü", "Başlangıç", "Bitiş", "İş Günü",
-    "Firma Adı", "Tamamlanma Tarihi",
+    "Sıra", "Öğrenci No", "Ad Soyad", "Staj Türü", "Başlangıç", "Bitiş", "Kabul Edilen Gün",
+    "Firma Adı", "Tamamlanma Tarihi", "Staj I Kabul Edilen Gün",
 )
 
 
@@ -33,6 +33,7 @@ def _tamamlanan_basvurular() -> QuerySet[Basvuru]:
         .select_related("ogrenci", "ek1_formu")
         .only(
             "staj_turu", "firma_adi", "baslangic_tarihi", "bitis_tarihi", "durum",
+            "eski_staj1", "eski_staj1_gun",
             "ogrenci__first_name", "ogrenci__last_name", "ogrenci__ogrenci_no",
             "ek1_formu__ogrenci_no", "ek1_formu__ad_soyad", "ek1_formu__firma_adi",
             "ek1_formu__baslangic", "ek1_formu__bitis", "ek1_formu__staj_gunleri",
@@ -46,25 +47,28 @@ def _tamamlanan_basvurular() -> QuerySet[Basvuru]:
 def _excel_satirlari(basvurular: list[Basvuru]) -> Iterator[tuple[object, ...]]:
     for sira, basvuru in enumerate(basvurular, start=1):
         ek1 = getattr(basvuru, "ek1_formu", None)
-        ogrenci = basvuru.ogrenci
         ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
         son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
         # K-38: cumartesi beyanla sayılır; dönem stajında seçili günler.
         gunler = basvuru.staj_gunleri
         gun_sayisi = None
         if ilk and son:
-            gun_sayisi = len(is_gunleri(ilk, son, basvuru.cumartesi_sayilir, staj_gunleri=gunler))
+            # K-39: kabul edilen gün = staj iş günleri − komisyonun onayladığı rapor günleri.
+            gun_sayisi = len(
+                is_gunleri(ilk, son, basvuru.cumartesi_sayilir, staj_gunleri=gunler)
+            ) - basvuru.tamamlanacak_gun
         tamamlanma = basvuru.tamamlanma_tarihi
         yield (
             sira,
-            (ek1 and ek1.ogrenci_no) or ogrenci.ogrenci_no,
-            (ek1 and ek1.ad_soyad) or ogrenci.get_full_name(),
+            basvuru.ogrenci_numarasi,
+            basvuru.ogrenci_adi,
             basvuru.get_staj_turu_display(),
             ilk.strftime("%d.%m.%Y") if ilk else None,
             son.strftime("%d.%m.%Y") if son else None,
             gun_sayisi,
             (ek1 and ek1.firma_adi) or basvuru.firma_adi,
             tamamlanma.strftime("%d.%m.%Y") if tamamlanma else None,
+            basvuru.eski_staj1_gun if basvuru.eski_staj1 else None,
         )
 
 

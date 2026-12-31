@@ -57,6 +57,12 @@ egitim_yillari:
     guz_baslangic: null
     aciklama: 2027-28 takvimi henüz yayımlanmadı
 
+# Yaz stajı başvuru günleri: komisyon her yıl duyurur (K-38); bitiş boşsa sitede "komisyon duyurur".
+yaz_basvuru_penceresi:
+  2027:
+    baslangic: 2027-06-01
+    bitis: 2027-07-15
+
 yaz_staj_penceresi:
   2023:
     baslangic: 2023-07-08

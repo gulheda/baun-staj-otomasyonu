@@ -227,7 +227,7 @@ def _metin_pdf(sayfalar: list[list[str]]) -> bytes:
 
 
 def _bulgulu_defter(basvuru: Basvuru) -> bytes:
-    """Ön kontrol örneği: bir iş gününün sayfası ve vlog bağlantısı eksik."""
+    """Ön kontrol örneği: bir iş gününün sayfası eksik."""
     gunler = is_gunleri(basvuru.baslangic_tarihi, basvuru.bitis_tarihi, False)
     del gunler[len(gunler) // 2]
     kapak = [
@@ -390,6 +390,7 @@ def _ilerlet(
             "Firma kaşesi okunmuyor, imzalı nüshayı yeniden yükleyin."
         )
         kontrol.save()
+        kontrol.reddedilen_nushalari_dusur()  # komisyon ekranındaki gibi
         gec("duzeltme_iste", not_metni=kontrol.duzeltme_notu)
         return
 
@@ -409,7 +410,8 @@ def _ilerlet(
     if hedef == D.BUROYA_GONDERILDI:
         return
     _yukle(ogrenci, guncel(), Belge.Tur.KABUL_BELGESI, _sayfalar("KABUL BELGESI"))
-    gec("staji_baslat", OtomatikIslem.IS_AKISI)
+    if guncel().durum == D.KABUL_BELGESI_YUKLENDI:  # başlangıcı geçmişse yükleme başlatır (K2)
+        gec("staji_baslat", OtomatikIslem.IS_AKISI)
     if hedef == D.STAJDA:
         # Form yalnız türün penceresini kabul eder; "şu an stajda" görünsün diye kaydırılır.
         bugun = timezone.localdate()

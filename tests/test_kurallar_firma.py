@@ -96,3 +96,11 @@ def test_madde_8(eposta: str | None, kase: KaseOkumasi, karar: Karar, istisna: b
     if istisna:
         assert sonuc.kanit["kase_degeri"] == "info@ornek.com"
         assert "firma kaşesinde geçerli e-posta var (info@ornek.com)" in sonuc.gerekce
+
+
+@pytest.mark.parametrize("numara", ["+49 30 1234567", "+44 20 7946 0958", "0031 20 123 4567"])
+def test_madde_7_yurt_disi_stajinda_yabanci_numara_kabul(numara: str) -> None:
+    """W-41 Y2 (K-39): yurt dışı stajında ülke kodlu numara geçerli; yurt içinde değil."""
+    assert madde_7(numara, KASE_YOK, "E").karar == Karar.DOGRU
+    assert madde_7(numara, KASE_YOK, "H").karar == Karar.YANLIS
+    assert madde_7(numara, KASE_YOK).karar == Karar.YANLIS

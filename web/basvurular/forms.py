@@ -6,6 +6,7 @@ import yaml
 from django import forms
 from django.conf import settings
 from django.contrib.auth import password_validation
+from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
 from django.core.files.uploadedfile import UploadedFile
 from django.forms.boundfield import BoundWidget
 from django.utils import timezone
@@ -20,6 +21,7 @@ from staj_denetim.ek2 import (
 )
 from staj_denetim.kurallar.tarihler import GUN_ADLARI, sure_eksikleri
 from staj_denetim.sonuc import Karar, KuralSonucu
+from staj_denetim.takvim import yaz_basvuru_penceresi
 
 from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
@@ -69,6 +71,27 @@ def _ogrenci_no_alani() -> forms.RegexField:
         error_messages={"invalid": "Öğrenci numarası 6–12 rakam olmalıdır."},
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
     )
+
+
+class GirisFormu(AuthenticationForm):
+    """W-41 UX4: üyelikteki gibi "şifre" (Django'nun çevirisi "parola" der)."""
+
+    error_messages = AuthenticationForm.error_messages | {
+        "invalid_login": "E-posta adresi ya da şifre yanlış.",
+    }
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["password"].label = "Şifre"
+
+
+class YeniSifreFormu(SetPasswordForm):
+    error_messages = {"password_mismatch": "Şifreler aynı değil."}
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Yeni şifre"
+        self.fields["new_password2"].label = "Yeni şifre (tekrar)"
 
 
 class TanitimGirisFormu(forms.Form):
@@ -166,7 +189,10 @@ class BasvuruFormu(forms.ModelForm):
 
     class Meta:
         model = Basvuru
-        fields = ("staj_turu", "eski_staj1")
+        fields = ("staj_turu", "yalniz_staj_kaldi", "eski_staj1")
+        help_texts = {
+            "yalniz_staj_kaldi": "Transkriptini yüklersin; staj yaz ve dönem takvimine bağlı olmaz."
+        }
 
     def clean(self) -> dict[str, object]:
         return _eski_staj1_temizle(self, super().clean())
@@ -333,7 +359,8 @@ class Ek1GirisFormu(forms.ModelForm):
             if madde.karar == Karar.YANLIS:
                 for alan in MADDE_ALANLARI[madde.madde]:
                     self.add_error(alan, f"Madde {madde.madde} — {madde.gerekce}")
-            elif madde.karar == Karar.BELIRSIZ:
+            elif madde.karar == Karar.BELIRSIZ and not madde.kanit.get("takvim_eksik"):
+                # Y1: yayımlanmamış takvim başvuruyu engellemez; komisyon maddede görür.
                 self.add_error(None, f"Madde {madde.madde} — {madde.gerekce} Bölüme bildirin.")
         baslangic = self.instance.baslangic
         if self.instance.basvuru.donem_staji and baslangic:
@@ -343,6 +370,24 @@ class Ek1GirisFormu(forms.ModelForm):
             gun = ilk or timezone.localdate()
             if eksikler := sure_eksikleri(gun, baslangic, donem_staji=True):
                 self.add_error("baslangic", f"Madde 21 — {' '.join(eksikler)}")
+        basvuru = self.instance.basvuru
+        if baslangic and not basvuru.donem_staji and not basvuru.yalniz_staj_kaldi:
+            # K-39 eki: yaz başvurusu takvimdeki son günden sonra gönderilemez. İlk gönderim
+            # günü sayılır (düzeltme turu engellenmez); son gün girilmemişse engel yok.
+            try:
+                _, kapanis = yaz_basvuru_penceresi(baslangic.year)
+            except KeyError:
+                kapanis = None
+            ilk = (
+                basvuru.history.filter(history_change_reason="TASLAK → ON_KONTROLDE")
+                .values_list("history_date", flat=True)
+                .last()
+            )
+            gun = timezone.localdate(ilk) if ilk else timezone.localdate()
+            if kapanis is not None and gun > kapanis:
+                self.add_error(
+                    None, f"{baslangic.year} yaz stajı başvuruları {kapanis:%d.%m.%Y} günü kapandı."
+                )
         return maddeler
 
 
@@ -509,6 +554,14 @@ class TalepKararFormu(forms.Form):
     karar_notu = forms.CharField(
         label="Not (isteğe bağlı)", max_length=1000, required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
+class KapatmaFormu(forms.Form):
+    """K-39: komisyon yarıda kalan başvuruyu gerekçeyle kapatır; gerekçe öğrenciye gider."""
+
+    gerekce = forms.CharField(
+        label="Gerekçe", max_length=1000, widget=forms.Textarea(attrs={"rows": 3})
     )
 
 

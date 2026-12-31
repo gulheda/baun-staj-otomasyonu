@@ -156,7 +156,11 @@ class BasvuruAdmin(SaltOkunurGecmisAdmin):
     list_display = ("id", "ogrenci", "staj_turu", "durum", "guncelleme")
     list_filter = ("durum",)
     list_select_related = ("ogrenci",)
-    readonly_fields = ("durum", "olusturma", "guncelleme", "aydinlatma_okuma_zamani")
+    # M1: tarih ve firma EK-1 ile birlikte değişir (_form_degisti); yönetimden ayrıca düzenlenmez.
+    readonly_fields = (
+        "durum", "olusturma", "guncelleme", "aydinlatma_okuma_zamani",
+        "baslangic_tarihi", "bitis_tarihi", "firma_adi",
+    )
     history_list_display = ("durum", "islem_yapan_eposta")
 
 
@@ -189,6 +193,11 @@ class BildirimAdmin(SaltOkunurAdmin):
         "olusturma", "guncelleme", "alinma_zamani", "gonderilme_zamani",
     )
     actions = ("yeniden_kuyruga_al",)
+
+    def get_fields(self, request: HttpRequest, obj: Bildirim | None = None) -> list[str]:
+        alanlar = list(super().get_fields(request, obj))
+        # Ö6: hesap e-postası doğrulama/şifre bağlantısı taşır; komisyon ve yönetici görmez.
+        return [a for a in alanlar if a != "metin"] if obj and obj.hesap_epostasi else alanlar
 
     @admin.action(permissions=["view"], description="Hatalı bildirimleri yeniden kuyruğa al")
     def yeniden_kuyruga_al(self, request: HttpRequest, queryset: QuerySet[Bildirim]) -> None:

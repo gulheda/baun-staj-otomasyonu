@@ -14,7 +14,7 @@ register = template.Library()
 _KISA_GUNLER = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt")
 
 ADIMLAR = (
-    "EK-1 gönderildi",
+    "EK-1 gönderimi",
     "Komisyon incelemesi",
     "Komisyon onayı",
     "Büroya gönderim",
@@ -59,7 +59,7 @@ _SIMDI = {
     D.ON_KONTROLDE: "EK-1 ön kontrolden geçiyor. Sonuç bu sayfada görünecek.",
     D.DUZELTME_BEKLIYOR: "Düzeltme notunu oku, EK-1'i düzeltip yeniden gönder.",
     D.INCELEMEDE: "Komisyon EK-1'ini inceliyor. Senden bir şey beklenmiyor.",
-    D.ONAYLANDI: "Başvurun onaylandı. Komisyon staj bürosuna gönderecek.",
+    D.ONAYLANDI: "Başvurun onaylandı. Islak imzalı aslı bölüm sekreterliğine ver.",
     D.BUROYA_GONDERILDI: "İşyerinden aldığın kabul belgesini yükle.",
     D.KABUL_BELGESI_YUKLENDI: "Kabul belgen alındı. Staj başlangıç tarihinde işyerinde ol.",
     D.STAJDA: "Stajın sürüyor. Bitince staj defterini PDF olarak yükle.",
@@ -75,17 +75,22 @@ _SORUNLU = {D.DUZELTME_BEKLIYOR, D.DEFTER_DUZELTME, D.REDDEDILDI, D.IPTAL}
 @register.simple_tag
 def adimlar(basvuru: Basvuru) -> dict[str, object]:
     biten = _TAMAMLANAN.get(basvuru.durum, 0)
+    # W-41 UX2: reddedilen/iptal edilen başvuruda "şimdi" adımı yoktur; süreç durmuştur.
+    kapali = basvuru.durum in (D.REDDEDILDI, D.IPTAL)
+    form = basvuru.form_adi
     return {
         "biten": biten,
+        "kapali": kapali,
         "toplam": len(ADIMLAR),
         "oran": round(biten / len(ADIMLAR) * 100),
         "sorun": basvuru.durum in _SORUNLU,
         "metin": _SIMDI.get(basvuru.durum, ""),
         "liste": [
             {
-                "ad": ad,
-                "hal": "bitti" if i < biten else "simdi" if i == biten else "sirada",
-                "aciklama": _ADIM_ACIKLAMA[i],
+                # Dönem stajında kâğıt EK-1A'dır.
+                "ad": ad.replace("EK-1", form),
+                "hal": "bitti" if i < biten else "simdi" if i == biten and not kapali else "sirada",
+                "aciklama": _ADIM_ACIKLAMA[i].replace("EK-1", form),
             }
             for i, ad in enumerate(ADIMLAR)
         ],

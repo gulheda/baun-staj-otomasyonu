@@ -1,10 +1,9 @@
-import logging
-
 import pytest
 from basvurular.models import Basvuru, Kullanici
 from django.apps import apps
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
 
 ADRES = "/giris/tanitim/"
@@ -101,9 +100,12 @@ def test_csrf_zorunlu() -> None:
     assert _gir(Client(enforce_csrf_checks=True), "123456").status_code == 403
 
 
-@pytest.mark.parametrize(("debug", "uyari"), [(False, True), (True, False)])
-def test_debug_kapaliyken_baslangic_uyarisi(settings, caplog, debug: bool, uyari: bool) -> None:
+@pytest.mark.parametrize("debug", [False, True])
+def test_debug_kapaliyken_uygulama_baslamaz(settings, debug: bool) -> None:
+    """W-41 Ö1: DEBUG kapalıyken DEMO_GIRIS açıksa uygulama başlamaz."""
     settings.DEBUG = debug
-    with caplog.at_level(logging.WARNING):
+    if debug:
         apps.get_app_config("basvurular").ready()
-    assert ("DEMO_GIRIS" in caplog.text) is uyari
+        return
+    with pytest.raises(ImproperlyConfigured, match="DEMO_GIRIS"):
+        apps.get_app_config("basvurular").ready()

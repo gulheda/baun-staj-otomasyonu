@@ -30,7 +30,7 @@
       <h2>Otomatik kontrol</h2>
       {% url 'belge_indir' belge.pk as pdf_adresi %}
       {% include "basvurular/_defter_bulgulari.html" with adres=pdf_adresi %}
-      <p class="ipucu">Gözle bakın: imza ve kaşe, QR kodu, vlog süresi.</p>
+      <p class="ipucu">Gözle bakın: imza ve kaşe.</p>
     </section>
   {% endif %}
   {% if belge %}

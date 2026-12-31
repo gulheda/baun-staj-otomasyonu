@@ -58,14 +58,15 @@ varyantlar = (
         10,
         {"muhendis_sayisi_alani": "18", "muhendis_sayisi_deger": 18, "muhendis_alanlari": []},
     ),
+    # K-39: başka daldan mühendis artık YANLIS değil (komisyon bakar); "10_makine" yerine.
     Varyant(
-        "10_makine",
-        "Mühendislerin alanı yalnızca Makine.",
+        "10_sifir",
+        "Mühendis sayısı sıfır.",
         10,
         {
-            "muhendis_sayisi_alani": "5 Makine",
-            "muhendis_sayisi_deger": 5,
-            "muhendis_alanlari": ["Makine"],
+            "muhendis_sayisi_alani": "0 (Bilgisayar)",
+            "muhendis_sayisi_deger": 0,
+            "muhendis_alanlari": ["Bilgisayar"],
         },
     ),
     Varyant("11_bos", "Yurt dışı stajı alanı boş.", 11, {"yurt_disi": ""}),

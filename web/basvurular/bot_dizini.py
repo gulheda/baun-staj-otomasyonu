@@ -99,7 +99,8 @@ def _bilgi_dosyalari() -> Iterator[Path]:
                 alt_klasorler[:] = sorted(ad for ad in alt_klasorler if not _yasak_ad(ad))
                 for dosya in sorted(dosyalar):
                     aday = Path(klasor, dosya)
-                    if aday.suffix.lower() in _UZANTILAR:
+                    # Klasörü anlatan README bilgi değildir (W-41).
+                    if aday.suffix.lower() in _UZANTILAR and dosya.lower() != "readme.md":
                         yield _guvenli_yol(aday)
         elif yol.suffix.lower() in _UZANTILAR and yol.is_file():
             yield yol

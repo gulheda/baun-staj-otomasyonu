@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -11,6 +11,7 @@ from basvurular.models import Basvuru, Belge, Ek1Formu, HocaKontrolu, Kullanici
 from basvurular.ogrenci_masa import ogrenci_masasi
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 D = Basvuru.Durum
 UYGULAMA = Path(__file__).resolve().parents[2] / "web" / "basvurular"
@@ -117,13 +118,13 @@ def test_duzeltme_notu_tam_gorunur_ve_yapiskan_not(
     assert "<script>x" not in om
     veri = json.loads(re.search(r'id="om-veri" type="application/json">(.*?)<', sayfa).group(1))
     assert veri["yapiskan"] is True
-    # İmzalı nüsha düzeltmeden önce yüklendi: yeni imzalı nüsha istenir.
-    assert 'value="EK1_IMZALI"' in om and "Formu düzelt" in om
+    # K-39: form değişmediyse eski imzalı nüsha geçerli; yeniden gönderilebilir.
+    assert 'value="EK1_IMZALI"' not in om and "Yeniden gönder" in om and "Formu düzelt" in om
     # Sunucunun kabul ettiği gönderim yolu (W-30 öncesindeki panel) arayüzde kalır.
     assert f'action="{reverse("basvuru_gonder", args=[basvuru.pk])}"' in sayfa
-    # İndirme bağlantısı masada görünür.
+    # Oluşturulan EK-1 sayfada indirilebilir kalır.
     uretilen = basvuru.belgeler.get(tur=URETILEN)
-    assert f'href="{reverse("belge_indir", args=[uretilen.pk])}">EK-1&#x27;i indir' in om
+    assert reverse("belge_indir", args=[uretilen.pk]) in sayfa
 
 
 def test_duzeltmede_yeni_imzali_nusha_sonraki_kayitlarla_unutulmaz(
@@ -132,8 +133,9 @@ def test_duzeltmede_yeni_imzali_nusha_sonraki_kayitlarla_unutulmaz(
     basvuru = _basvuru(ogrenci, D.INCELEMEDE, URETILEN, IMZALI)
     _ek1(basvuru)
     _duzeltmeye_al(basvuru, komisyon, "Kaşe yok.")
-    assert ogrenci_masasi(basvuru)["eylem"]["tur"] == "yukle"
+    # K-39: form alanı değişince imzalı nüsha düşer ve yenisi istenir.
     basvuru.belgeler.filter(tur=IMZALI).update(etkin=False)
+    assert ogrenci_masasi(basvuru)["eylem"]["tur"] == "yukle"
     _basvuru_belgesi(basvuru, IMZALI)
     assert ogrenci_masasi(basvuru)["eylem"]["tur"] == "gonder"
     # Bu durumda yapılan başka bir kayıt (ör. staj türü düzenleme) düzeltme anını kaydırmaz.
@@ -183,6 +185,9 @@ def test_birincil_dugme_mevcut_yukleme_formuna_bagli(client: Client, ogrenci: Ku
         "tur": KABUL, "dosya": _dosya("kabul.docx", b"%PDF-1.4"),
     })
     assert yanit.status_code == 400 and ".pdf uzantılı dosya" in yanit.content.decode()
+    Basvuru.objects.filter(pk=basvuru.pk).update(
+        baslangic_tarihi=timezone.localdate() + timedelta(days=30)
+    )
     yanit = client.post(form_adresi, {"tur": KABUL, "dosya": _dosya("kabul.pdf", b"%PDF-1.4")})
     assert yanit.status_code == 302
     basvuru.refresh_from_db()

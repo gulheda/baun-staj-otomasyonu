@@ -1,7 +1,6 @@
-import logging
-
 from django.apps import AppConfig
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 
 class BasvurularConfig(AppConfig):
@@ -9,7 +8,6 @@ class BasvurularConfig(AppConfig):
     verbose_name = "Staj başvuruları"
 
     def ready(self) -> None:
+        # W-41 (Ö1): tanıtım girişi gerçek hesaplara şifresiz girer; yayında başlatılmaz.
         if settings.DEMO_GIRIS and not settings.DEBUG:
-            logging.getLogger(__name__).warning(
-                "DEMO_GIRIS açık ve DEBUG kapalı: öğrenci hesaplarına şifresiz girilebilir."
-            )
+            raise ImproperlyConfigured("DEMO_GIRIS yalnız DEBUG açıkken kullanılabilir.")

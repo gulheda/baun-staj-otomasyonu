@@ -23,7 +23,7 @@ from staj_denetim.model_istemcisi import ModelIstemcisi, OpenAIUyumluIstemci
 from .bildirimler import NUMARA_MASKESI, bot_numaralarini_maskele, numaralari_maskele
 from .bot_dizini import Parca, kota_ayir, parcalari_bul, sss_bul, sss_dizinle
 from .komisyon import komisyon_uyesi_gerekli
-from .models import Basvuru, Bildirim, BotSorusu, Kullanici
+from .models import Basvuru, Bildirim, BotSorusu, Kullanici, ad_maskele
 from .ogrenci_masa import ogrenci_masasi
 
 S = BotSorusu.Durum
@@ -160,15 +160,13 @@ def _sss_yaniti(soru: str) -> BotSorusu | None:
     kimlik = sss_bul(soru)
     if kimlik is None:
         return None
-    return BotSorusu.objects.filter(pk=kimlik, sss=True, durum__in=_SSS_DURUMLARI).first()
+    return BotSorusu.yayimlanan().filter(pk=kimlik).select_related("soran").first()
 
 
 def sss_guncelle() -> None:
     sss_dizinle(
         (kayit.pk, kayit.sss_gorunen_soru)
-        for kayit in BotSorusu.objects.filter(sss=True, durum__in=_SSS_DURUMLARI).only(
-            "soru", "sss_soru"
-        )
+        for kayit in BotSorusu.yayimlanan().only("soru", "sss_soru", "soran")
     )
 
 
@@ -193,7 +191,7 @@ def soru_ayrinti(request: HttpRequest, soru_id: int) -> HttpResponse:
 @login_required
 @require_safe
 def sik_sorulanlar(request: HttpRequest) -> HttpResponse:
-    sorular = BotSorusu.objects.filter(sss=True, durum__in=_SSS_DURUMLARI)
+    sorular = BotSorusu.yayimlanan().select_related("soran")
     return render(request, "basvurular/sss.html", {"sorular": sorular})
 
 
@@ -208,7 +206,7 @@ class SoruIslemFormu(forms.Form):
     )
     sss_soru = forms.CharField(
         label="SSS'de soru", required=False, max_length=500,
-        help_text="Boşsa öğrencinin sorusu. Kişisel bilgiyi çıkarın.",
+        help_text="Sık sorulanlara eklemek için zorunlu. Kişisel bilgi yazmayın.",
     )
     sss_yanit = forms.CharField(
         label="SSS'de yanıt", required=False, widget=forms.Textarea(attrs={"rows": 3}),
@@ -228,9 +226,8 @@ def _islem_formu(kayit: BotSorusu, veri: object = None) -> SoruIslemFormu:
             "yanit": kayit.son_yanit,
             "sss_soru": kayit.sss_soru,
             "sss_yanit": kayit.sss_yanit,
-            # K1: öğrencinin özetiyle üretilen yanıt kişiseldir; varsayılan SSS'ye girmez.
-            "sss": kayit.sss if kayit.durum != S.BEKLIYOR
-            else not (kayit.ozet_kullanildi or kayit.yer_tutucu),
+            # Ö5: öğrenci sorusu kendiliğinden yayımlanmaz; komisyon SSS sorusunu kendisi yazar.
+            "sss": kayit.sss if kayit.durum != S.BEKLIYOR else False,
         },
     )
 
@@ -303,6 +300,10 @@ def _normal(metin: str) -> str:
     return "\n".join(satir.rstrip() for satir in metin.strip().splitlines())
 
 
+def _sss_sorusu(metin: str, kayit: BotSorusu) -> str:
+    return _normal(ad_maskele(bot_numaralarini_maskele(metin), kayit.soran))
+
+
 @login_required
 @require_POST
 @transaction.atomic
@@ -342,13 +343,20 @@ def soru_islem(request: HttpRequest, soru_id: int) -> HttpResponse:
             messages.error(request, "Bu yanıt onaylanamaz; yanıt yazın ya da silin.")
             return redirect(hedef)
         kayit.durum = S.DUZENLENDI if kayit.komisyon_yaniti else S.ONAYLANDI
-        kayit.sss_soru = _normal(bot_numaralarini_maskele(veri["sss_soru"]))
+        kayit.sss_soru = _sss_sorusu(veri["sss_soru"], kayit)
         kayit.sss_yanit = _normal(bot_numaralarini_maskele(veri["sss_yanit"]))
     elif islem == "sil":
         kayit.durum, kayit.sss = S.SILINDI, False
     # SSS kutusu yalnız bekleyen kartta; incelenmiş kayıtta değeri korunur.
     if bekliyordu and islem in ("onayla", "duzenle"):
         kayit.sss = veri["sss"]
+        if islem == "onayla" and kayit.sss:
+            kayit.sss_soru = _sss_sorusu(veri["sss_soru"], kayit)
+            kayit.sss_yanit = _normal(bot_numaralarini_maskele(veri["sss_yanit"]))
+    # Ö5: öğrencinin ham sorusu SSS'de görünmez; komisyonun yazdığı soru gerekir.
+    if islem in ("onayla", "duzenle") and kayit.sss and kayit.soran_id and not kayit.sss_soru:
+        messages.error(request, "Sık sorulanlara eklemek için Düzenle'den SSS sorusunu yazın.")
+        return redirect(hedef)
     kayit.inceleyen = request.user
     kayit.save()
     for etkilenen, onceki in zip(etkilenenler, once, strict=True):

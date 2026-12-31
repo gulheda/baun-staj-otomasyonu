@@ -280,8 +280,9 @@ Kurallar formdaki bölümlerin sırasıyla verilmiştir. Madde numaraları, belg
 - Kısa ve dahili numaralar yanlıştır.
 - Alana birden fazla numara yazılmışsa en az biri biçime uymalıdır.
 - Kaşe istisnası geçerlidir: firma bölümüne kaşe basılmışsa ve kaşede telefon yazıyorsa alan boş olabilir.
+- Yurt dışı stajında (madde 11 "E") ülke kodlu yabancı numara da geçerlidir (K-39).
 
-* **Doğru** `0850 222 07 24`, `+90 216 234 3410`, `444 1 234`
+* **Doğru** `0850 222 07 24`, `+90 216 234 3410`, `444 1 234`; yurt dışı stajında `+49 30 1234567`
 * **Yanlış** Örnek 06: `612 1400` (kısa numara).
 
 <a id="m8"></a>
@@ -315,8 +316,10 @@ Kurallar formdaki bölümlerin sırasıyla verilmiştir. Madde numaraları, belg
 
 - Sıfırdan büyük bir sayı yazılmıştır.
 - Mühendislerin alanı da belirtilmiştir: bilgisayar, elektrik, elektronik, makine vb. Formdaki başlık "Mühendis Sayısı (Alan belirtilmesi)" olduğu için alan zorunludur.
+- Alanlardan biri bilgisayar ya da yazılım mühendisliğidir. Yalnız başka dal yazılmışsa karar **belirsiz** olur: bu alanda çalışan başka daldan sorumlu mühendis kabul edilir, komisyon bakar (K-39).
 
-* **Doğru** `2 (Bilgisayar Mühendisi)`, `10 Elektronik, 20 Makine`
+* **Doğru** `2 (Bilgisayar Mühendisi), 10 Elektronik, 20 Makine`
+* **Belirsiz** `10 Elektronik, 20 Makine` (bilgisayar/yazılım yok; komisyon bakar)
 * **Yanlış** Örnek 01: `18` (alan belirtilmemiş).
 
 <a id="m11"></a>
@@ -399,6 +402,7 @@ Kurallar formdaki bölümlerin sırasıyla verilmiştir. Madde numaraları, belg
 - Numara telefon biçimine uyar.
 - Firmanın telefon numarası formda ya da kaşede yazılıysa dahili numara da doğru sayılır.
 - Kaşe istisnası geçerlidir.
+- Yurt dışı stajında (madde 11 "E") ülke kodlu yabancı numara da geçerlidir (K-39).
 
 * **Doğru** Firma numarası yazılıyken dahili numara (Örnek 06: `10116`).
 * **Yanlış** Örnek 16: alan boş, kaşede de numara yok.

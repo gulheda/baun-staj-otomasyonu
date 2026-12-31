@@ -24,6 +24,11 @@ _KONULAR = {
     Basvuru.Durum.REDDEDILDI: "Başvurunuz reddedildi",
     Basvuru.Durum.IPTAL: "Başvurunuz iptal edildi",
 }
+# W-41 X1: öğrencinin sistem dışında yapacağı iş e-postada da yazar.
+_SONRAKI = {
+    Basvuru.Durum.ONAYLANDI: "Formun ıslak imzalı, kaşeli aslını bölüm sekreterliğine verin.",
+    Basvuru.Durum.BUROYA_GONDERILDI: "İşyerinden aldığınız imzalı kabul belgesini yükleyin.",
+}
 _NOT_BASLIKLARI = {Basvuru.Durum.REDDEDILDI: "Gerekçe", Basvuru.Durum.IPTAL: "Komisyonun notu"}
 _DENEME_SINIRI = 3
 # Serbest metne yazılmış kimlik ve telefon numaralarını da e-postadan çıkar.
@@ -59,7 +64,8 @@ def buro_adresi_izinli(adres: str) -> bool:
 
 @transaction.atomic
 def hatali_bildirimleri_yeniden_kuyruga_al(bildirimler: QuerySet[Bildirim]) -> tuple[int, str]:
-    hatali_bildirimler = bildirimler.filter(durum=Bildirim.Durum.HATA)
+    # Hesap e-postasının bağlantısı HATA'da silinir; öğrenci yeni bağlantı ister.
+    hatali_bildirimler = bildirimler.filter(durum=Bildirim.Durum.HATA, hesap_epostasi=False)
     kuyruk_alanlari = dict(
         durum=Bildirim.Durum.BEKLIYOR,
         deneme_sayisi=0,
@@ -111,7 +117,9 @@ def bildirimleri_olustur(
     )
     alicilar = [(ogrenci.email, False)]
     if hedef_durum == Basvuru.Durum.INCELEMEDE:
-        komisyon = kullanicilar.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
+        komisyon = kullanicilar.filter(
+            rol=Kullanici.Rol.KOMISYON, bildirim_al=True, is_active=True
+        )
         alicilar.extend(
             (eposta, True)
             for eposta in komisyon.exclude(pk=ogrenci_id).values_list("email", flat=True)
@@ -123,6 +131,7 @@ def bildirimleri_olustur(
         "durum": Basvuru.Durum(hedef_durum).label,
         "not_metni": numaralari_maskele(not_metni),
         "not_basligi": _NOT_BASLIKLARI.get(hedef_durum, "Düzeltme notu"),
+        "sonraki": _SONRAKI.get(hedef_durum, ""),
     }
     bildirimler = []
     for eposta, komisyon_bildirimi in alicilar:
@@ -153,7 +162,9 @@ def talep_bildirimi(talep: Talep) -> None:
     Komisyon e-postasında serbest metin yok: tür ve bağlantı yeter.
     """
     if talep.durum == Talep.Durum.BEKLIYOR:
-        alicilar = Kullanici.objects.filter(rol=Kullanici.Rol.KOMISYON, bildirim_al=True)
+        alicilar = Kullanici.objects.filter(
+            rol=Kullanici.Rol.KOMISYON, bildirim_al=True, is_active=True
+        )
         hedefler = [
             (eposta, True, "komisyon_talep")
             for eposta in alicilar.values_list("email", flat=True)
@@ -182,7 +193,9 @@ def talep_bildirimi(talep: Talep) -> None:
     )
 
 
-def buro_degisiklik_bildirimi(basvuru: Basvuru, talep: Talep) -> bool:
+def buro_degisiklik_bildirimi(
+    basvuru: Basvuru, tur: str, *, iptal: bool, staj_yapildi: bool = False
+) -> bool:
     """Ö4: büroya gitmiş başvurunun kabul edilen iptali/değişikliği büroya da e-postayla gider.
 
     Yalnız büronun zaten aldığı bilgiler (ad, numara, tarihler); adres izinli değilse yazılmaz.
@@ -191,25 +204,31 @@ def buro_degisiklik_bildirimi(basvuru: Basvuru, talep: Talep) -> bool:
     if not buro_adresi_izinli(adres):
         return False
     ek1 = getattr(basvuru, "ek1_formu", None)
-    ogrenci = basvuru.ogrenci
     ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
     son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
-    sonuc = (
-        "iptal edildi; SGK girişi yapılmamalı."
-        if talep.tur == Talep.Tur.IPTAL
-        else "yeniden onaya döndü; güncel bilgiler onaydan sonra yeni listeyle gelecek."
-    )
+    if staj_yapildi:
+        # Staj yapılmıştı (defter düzeltmede): SGK girişi geçmişte kalır, yalnız kayıt kapanır.
+        sonuc_satiri = "Defter onaylanmadan başvuru komisyonca kapatıldı; staj kabul edilmedi."
+    else:
+        sonuc = (
+            "iptal edildi; SGK girişi yapılmamalı."
+            if iptal
+            else "yeniden onaya döndü; güncel bilgiler onaydan sonra yeni listeyle gelecek."
+        )
+        sonuc_satiri = f"{tur} kabul edildi: başvuru {sonuc}"
     satirlar = [
-        f"Öğrenci: {(ek1 and ek1.ad_soyad) or ogrenci.get_full_name()}",
-        f"Öğrenci no: {(ek1 and ek1.ogrenci_no) or ogrenci.ogrenci_no}",
+        f"Öğrenci: {basvuru.ogrenci_adi}",
+        f"Öğrenci no: {basvuru.ogrenci_numarasi}",
         f"Evrak no: {basvuru.evrak_no}",
-        f"Eski staj tarihleri: {ilk:%d.%m.%Y} – {son:%d.%m.%Y}" if ilk and son else "",
-        f"{talep.get_tur_display()} kabul edildi: başvuru {sonuc}",
+        f"{'Staj' if staj_yapildi else 'Eski staj'} tarihleri: {ilk:%d.%m.%Y} – {son:%d.%m.%Y}"
+        if ilk and son
+        else "",
+        sonuc_satiri,
     ]
     Bildirim.objects.create(
         basvuru=basvuru,
         alici_eposta=adres,
-        konu=f"Staj {talep.get_tur_display().lower()}: {basvuru.evrak_no}",
+        konu=f"Staj {tur.lower()}: {basvuru.evrak_no}",
         metin="\n".join(filter(None, satirlar)),
     )
     return True
@@ -219,7 +238,9 @@ def _bekleyen_bildirimi_al() -> Bildirim | None:
     simdi = timezone.now()
     zaman_asimi = simdi - timedelta(seconds=settings.BILDIRIM_IS_ZAMAN_ASIMI_SANIYE)
     bekleyenler = Bildirim.objects.filter(durum=Bildirim.Durum.BEKLIYOR)
-    bekleyenler.filter(alinma_zamani__lte=zaman_asimi, deneme_sayisi__gte=_DENEME_SINIRI).update(
+    asilan = bekleyenler.filter(alinma_zamani__lte=zaman_asimi, deneme_sayisi__gte=_DENEME_SINIRI)
+    asilan.filter(hesap_epostasi=True).update(metin="")
+    asilan.update(
         durum=Bildirim.Durum.HATA,
         hata_metni="Son gönderim denemesi zaman aşımına uğradı.",
         alinma_zamani=None,
@@ -270,7 +291,7 @@ def bekleyen_bildirimi_gonder() -> bool:
         deneme_sayisi=bildirim.deneme_sayisi,
     )
     if bildirim.komisyon_bildirimi and not Kullanici.objects.filter(
-        email=bildirim.alici_eposta, rol=Kullanici.Rol.KOMISYON, bildirim_al=True
+        email=bildirim.alici_eposta, rol=Kullanici.Rol.KOMISYON, bildirim_al=True, is_active=True
     ).exists():
         aktif_deneme.update(
             durum=Bildirim.Durum.IPTAL,
@@ -285,19 +306,22 @@ def bekleyen_bildirimi_gonder() -> bool:
         if gonderilen != 1:
             raise RuntimeError("E-posta arka ucu gönderimi doğrulamadı.")
     except Exception as hata:
+        son_deneme = bildirim.deneme_sayisi >= _DENEME_SINIRI
+        # Gönderilemeyen hesap e-postasının belirteçli bağlantısı da veritabanında kalmasın.
+        ek = {"metin": ""} if son_deneme and bildirim.hesap_epostasi else {}
         aktif_deneme.update(
-            durum=(
-                Bildirim.Durum.HATA
-                if bildirim.deneme_sayisi >= _DENEME_SINIRI
-                else Bildirim.Durum.BEKLIYOR
-            ),
+            **ek,
+            durum=Bildirim.Durum.HATA if son_deneme else Bildirim.Durum.BEKLIYOR,
             hata_metni=f"{type(hata).__name__}: {hata}",
             alinma_zamani=None,
             guncelleme=timezone.now(),
         )
     else:
         simdi = timezone.now()
+        # Hesap e-postasının bağlantısı (belirteç) gönderildikten sonra veritabanında kalmasın.
+        ek = {"metin": ""} if bildirim.hesap_epostasi else {}
         aktif_deneme.update(
+            **ek,
             durum=Bildirim.Durum.GONDERILDI,
             hata_metni="",
             alinma_zamani=None,

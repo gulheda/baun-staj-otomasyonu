@@ -22,7 +22,6 @@ COPY pyproject.toml uv.lock ./
 COPY src/ src/
 RUN uv sync --frozen --no-dev --group uretim
 COPY web/ web/
-COPY docs/kurallar/ docs/kurallar/
 COPY sablonlar/KDYS.FR.0296.docx sablonlar/KDYS.FR.0298.docx sablonlar/
 
 RUN useradd --system --uid 1000 --home-dir /home/staj --create-home staj \
@@ -34,4 +33,4 @@ USER staj
 # bot_dizini 'veri' adlı yolları KVKK gereği reddeder: dizin /app/dizin altında.
 ENV BOT_DIZIN_YOLU=/app/dizin/bot_dizini.sqlite3
 EXPOSE 8000
-CMD ["sh", "-c", "umask 027 && python web/manage.py migrate --noinput && python web/manage.py createcachetable && python web/manage.py collectstatic --noinput && (python web/manage.py bot_dizinle || echo 'bot dizini kurulamadi') && exec gunicorn --chdir web --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 120 --access-logfile - config.wsgi"]
+CMD ["sh", "-c", "umask 027 && python web/manage.py migrate --noinput && python web/manage.py createcachetable && python web/manage.py collectstatic --noinput && (python web/manage.py bot_dizinle || echo 'bot dizini kurulamadi') && exec gunicorn --chdir web --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 120 --access-logfile - --access-logformat '%(h)s %(t)s %(m)s %(U)s %(s)s %(b)s %(L)s' config.wsgi"]

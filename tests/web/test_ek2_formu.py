@@ -233,8 +233,12 @@ def test_ek2_gerekli_olsa_da_onayi_engellemez(
     ek2 = reverse("ek2_formu", args=[basvuru.pk])
     assert client.get(ek2).status_code == 200
     assert client.post(ek2, _EK2).status_code == 302
+    # W-41 UX1: iş bitene kadar "hazırlanıyor" ve sayfa kendiliğinden yenilenir.
+    masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    assert "EK-2 hazırlanıyor" in masa and 'http-equiv="refresh"' in masa
     call_command("denetim_iscisi", "--bir-kez")
     masa = client.get(reverse("basvuru_ayrinti", args=[basvuru.pk])).content.decode()
+    assert 'http-equiv="refresh"' not in masa
     uretilen = basvuru.belgeler.get(tur=Belge.Tur.EK2_URETILEN, etkin=True)
     assert reverse("belge_indir", args=[uretilen.pk]) in masa and ek2 in masa
 

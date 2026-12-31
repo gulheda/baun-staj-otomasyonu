@@ -5,6 +5,9 @@
   {% else %}
     <h2>{{ kayit.soru }}</h2>
     {{ kayit.gorunen_yanit|linebreaks }}
+    {% if kayit.yapay_zeka and not kayit.komisyon_yaniti and kayit.kaynaklar and kayit.durum != "SILINDI" %}
+      <ol class="kaynaklar">{% for kaynak in kayit.kaynaklar %}<li>{{ kaynak }}</li>{% endfor %}</ol>
+    {% endif %}
     <p class="ipucu">{{ kayit.etiket }} · {{ kayit.olusturma|date:"d.m.Y H:i" }}</p>
   {% endif %}
 </article>

@@ -69,13 +69,13 @@ def test_calisan_sayisi(ham: str | None, sayi: int | None, beklenen: Karar) -> N
     ("ham", "sayi", "alanlar", "beklenen", "gerekce"),
     [
         ("2 (Bilgisayar Mühendisi)", 2, ["Bilgisayar"], Karar.DOGRU, "Bilgisayar"),
-        ("10 Elektronik, 20 Makine", 30, ["Elektronik", "Makine"], Karar.YANLIS, "Elektronik"),
+        ("10 Elektronik, 20 Makine", 30, ["Elektronik", "Makine"], Karar.BELIRSIZ, "Elektronik"),
         ("1 Yazılım, 4 Makine", 5, ["Yazılım", "Makine"], Karar.DOGRU, "Yazılım"),
         ("18", 18, [], Karar.YANLIS, "belirtilmemiş"),
-        ("5 Makine", 5, ["Makine"], Karar.YANLIS, "Makine"),
+        ("5 Makine", 5, ["Makine"], Karar.BELIRSIZ, "komisyon bakar"),
         ("3 Bilg. Müh.", 3, ["Bilg. Müh."], Karar.DOGRU, "Bilg. Müh."),
         ("1 Makine, 2 Yazılım", 3, ["Makine", "Yazılım"], Karar.DOGRU, "Yazılım"),
-        ("1 Bilgisayarlı Üretim", 1, ["Bilgisayarlı Üretim"], Karar.YANLIS, "Bilgisayarlı"),
+        ("1 Bilgisayarlı Üretim", 1, ["Bilgisayarlı Üretim"], Karar.BELIRSIZ, "Bilgisayarlı"),
         ("0 Yazılım", 0, ["Yazılım"], Karar.YANLIS, "sıfırdan büyük"),
         ("Yazılım", None, ["Yazılım"], Karar.YANLIS, "sıfırdan büyük"),
         ("18", 18, ["", "—"], Karar.YANLIS, "belirtilmemiş"),
@@ -236,3 +236,9 @@ def test_donem_stajinda_ek1a_baslik_kutusu() -> None:
 def test_donem_baslik_kutusunda_iki_form_numarasi(no: str) -> None:
     kutu_1a = EK1A_BASLIK_KUTUSU.model_copy(update={"dokuman_no": no})
     assert madde_25(kutu_1a, donem_staji=True).karar == Karar.DOGRU
+
+
+def test_baska_dal_secenegi_kabul_edilir() -> None:
+    """K-39: formdaki "Bu alanda çalışan başka dal" seçeneği madde 10'u geçirir."""
+    sonuc = madde_10("2 (Bu alanda çalışan başka dal)", 2, ["Bu alanda çalışan başka dal"])
+    assert sonuc.karar == Karar.DOGRU

@@ -24,12 +24,12 @@
       <div class="bilgi-iki">
         <div class="panel">
           <h3>{{ yaz.yil }} yaz stajı</h3>
-          <p class="bilgi-tarih">{{ yaz.acilis|date:"j F" }} – {{ yaz.kapanis|date:"j F" }}</p>
+          <p class="bilgi-tarih">{% if yaz.acilis and yaz.kapanis %}{{ yaz.acilis|date:"j F" }} – {{ yaz.kapanis|date:"j F" }}{% else %}Başvuru günlerini komisyon duyurur{% endif %}</p>
           <p class="ikincil">{% if yaz.ilk %}Staj {{ yaz.ilk|date:"j F" }} – {% if yaz.son %}{{ yaz.son|date:"j F" }}{% else %}güz yarıyılı başlangıcı{% endif %} arasında yapılır.{% else %}Staj bahar bütünlemeleri bitince başlar, güz yarıyılı başlamadan biter.{% endif %}</p>
         </div>
         <div class="panel">
           <h3>Dönem içi staj</h3>
-          <p class="bilgi-tarih">Her ayın 10'una kadar</p>
+          <p class="bilgi-tarih">Önceki ayın 10'una kadar</p>
           <p class="ikincil">Haftada en az 3 gün; o günlerde devamı zorunlu dersin olmamalı.</p>
         </div>
       </div>
@@ -42,11 +42,11 @@
         <li><span>Staj yerini bul</span><small>Yazılım ya da donanım işi ve sorumlu bir mühendis olmalı.</small></li>
         <li><span>Başvurunu hazırla</span><small>Bilgileri gir, kabul formunu indir; sen ve işyeri ıslak imzalayın.</small></li>
         <li><span>Formu yükleyip gönder</span><small>Başlangıçtan en az {{ sure }} gün önce. Karar e-postayla gelir.</small></li>
-        <li><span>Aslını teslim et</span><small>Onaydan sonra ıslak imzalı aslı bölüm sekreterliğine.</small></li>
+        <li><span>Onaydan sonra</span><small>Islak imzalı aslı sekreterliğe ver; işyerinin imzalı kabul belgesini sisteme yükle.</small></li>
         <li><span>Sigortana bak</span><small>Başlangıca 3 gün kala e-Devlet'te SGK girişini kontrol et.</small></li>
         <li><span>Stajını yap</span><small>Her gün için deftere en az bir imzalı, kaşeli sayfa.</small></li>
         <li><span>Belgeleri teslim et</span><small>Defter tek PDF olarak sisteme; sicil fişi kapalı zarfla elden.</small></li>
-        <li><span>Sonucu gör</span><small>İtiraz 5 iş günü içinde bölüm başkanlığına dilekçeyle.</small></li>
+        <li><span>Sonucu bekle</span><small>Komisyon karar verir. İtiraz 5 iş günü içinde bölüm başkanlığına dilekçeyle.</small></li>
       </ol>
     </section>
 

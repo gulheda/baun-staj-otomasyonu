@@ -4,6 +4,8 @@ Yeni durum: {{ durum }}
 {% if not_metni %}
 {{ not_basligi }}:
 {{ not_metni }}
+{% endif %}{% if sonraki %}
+{{ sonraki }}
 {% endif %}
 Başvuruyu görüntüleyin: {{ baglanti }}
 {% endautoescape %}

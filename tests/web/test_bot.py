@@ -76,9 +76,10 @@ def test_dizinleme_ve_turkce_arama(kaynak: Path) -> None:
 def test_varsayilan_dizinde_form_kodu_ve_soru_konusu_birlikte_aranir(dizin_yolu: Path) -> None:
     call_command("bot_dizinle", stdout=StringIO())
     parcalar = parcalari_bul("EK-1'de kaşe nereye basılır?")
-    assert parcalar[0].dosya == "ek1_denetim_kurallari.md"
-    assert "İmza/Kaşe kutusunda" in parcalar[0].metin
-    assert "Cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].baslik
+    # W-41: varsayılan kaynak yalnız web/bilgi/ (iç analiz belgeleri çıkarıldı).
+    assert parcalar[0].dosya == "staj_kurallari.md"
+    assert "kaşe" in parcalar[0].metin
+    assert "cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].metin.lower()
     assert parcalari_bul("EK-1'de zürafa var mı?") == []
 
 
@@ -285,7 +286,7 @@ def test_ekli_sozcuk_kaseyi_bulur(dizin_yolu: Path) -> None:
     call_command("bot_dizinle", stdout=StringIO())
     parcalar = parcalari_bul("kaşeyi nereye basmalıyım")
     assert any("kaşe" in parca.metin.lower() for parca in parcalar)
-    assert "Cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].baslik
+    assert "cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].metin.lower()
 
 
 @pytest.mark.parametrize("soru", ['"', "*", "( OR )", 'NEAR("kaşe*", 2)', "ne için olur 1 ?"])
@@ -384,13 +385,15 @@ def _tazele(kayit: BotSorusu) -> BotSorusu:
 def test_sss_eslesmesinde_model_cagrilmaz(
     client: Client, ogrenci: Kullanici, dizinli: None, sahte_istemci: Mock
 ) -> None:
-    kaynak = _kayit(ogrenci, durum=BotSorusu.Durum.ONAYLANDI, sss=True)
+    kaynak = _kayit(ogrenci, durum=BotSorusu.Durum.ONAYLANDI, sss=True, sss_soru=_SORU)
     _kayit(ogrenci, soru="Cumartesi kaşe sayılır mı?")
     bot.sss_guncelle()
     client.force_login(ogrenci)
 
     sayfa = client.post(_URL, {"soru": "CUMARTESİ çalışmam staja sayılır mı acaba?"})
-    assert "Komisyon onaylarsa sayılır. [1]" in sayfa.content.decode()
+    # UX5: yayımlanan yanıtta kaynak listesi olmadığı için [1] işaretleri düşer.
+    assert "Komisyon onaylarsa sayılır." in sayfa.content.decode()
+    assert "[1]" not in sayfa.content.decode()
     assert "Komisyon yanıtı" in sayfa.content.decode()
     sahte_istemci.tamamla.assert_not_called()
     yeni = BotSorusu.objects.order_by("-pk").first()
@@ -466,8 +469,11 @@ def test_komisyon_onaylar_ve_sss_ye_ekler(
     client.force_login(komisyon)
     sayfa = client.get(_SORULAR).content.decode()
     assert kayit.soru in sayfa and ogrenci.email in sayfa
-    assert _islem_formu_sss(client, kayit)
+    # Ö5: kutu varsayılan kapalı; SSS sorusu yazılmadan öğrenci sorusu yayımlanmaz.
+    assert not _islem_formu_sss(client, kayit)
     assert _islem(client, kayit, "onayla", sss="on").status_code == 302
+    assert _tazele(kayit).durum == BotSorusu.Durum.BEKLIYOR and not kayit.sss
+    assert _islem(client, kayit, "onayla", sss="on", sss_soru=_SORU).status_code == 302
     kayit = _tazele(kayit)
     assert kayit.durum == BotSorusu.Durum.ONAYLANDI and kayit.sss and kayit.inceleyen == komisyon
     assert not Bildirim.objects.exists()
@@ -488,7 +494,7 @@ def test_ozetli_yanit_sss_varsayilani_kapali(
     ozetli = _kayit(ogrenci, ozet_kullanildi=True)
     client.force_login(komisyon)
     formlar = {k.pk: f for k, f in client.get(_SORULAR).context["bekleyenler"]}
-    assert formlar[genel.pk]["sss"].initial is True
+    assert formlar[genel.pk]["sss"].initial is False
     assert formlar[ozetli.pk]["sss"].initial is False
     _islem(client, ozetli, "onayla")  # kutu işaretsiz gönderilir
     assert not _tazele(ozetli).sss and sss_bul(_SORU) is None
@@ -515,7 +521,10 @@ def test_komisyon_duzenler_bildirim_gider_ve_sss_de_cikar(
 ) -> None:
     kayit = _kayit(ogrenci)
     client.force_login(komisyon)
-    _islem(client, kayit, "duzenle", yanit="Komisyon onayıyla sayılır, dilekçe verin.", sss="on")
+    _islem(
+        client, kayit, "duzenle", yanit="Komisyon onayıyla sayılır, dilekçe verin.", sss="on",
+        sss_soru=_SORU,
+    )
     kayit = _tazele(kayit)
     assert kayit.durum == BotSorusu.Durum.DUZENLENDI
     assert kayit.komisyon_yaniti == "Komisyon onayıyla sayılır, dilekçe verin."
@@ -580,7 +589,7 @@ def test_yer_tutucu_onaylanamaz_ve_sayilmaz(
     _islem(client, kayit, "duzenle", yanit=yer_tutucu, sss="on")
     kayit = _tazele(kayit)
     assert kayit.durum == BotSorusu.Durum.BEKLIYOR and not kayit.sss
-    _islem(client, kayit, "duzenle", yanit="Komisyona dilekçe verin.", sss="on")
+    _islem(client, kayit, "duzenle", yanit="Komisyona dilekçe verin.", sss="on", sss_soru=_SORU)
     kayit = _tazele(kayit)
     assert kayit.durum == BotSorusu.Durum.DUZENLENDI and kayit.sss
 
@@ -588,7 +597,7 @@ def test_yer_tutucu_onaylanamaz_ve_sayilmaz(
 def test_sss_den_alinan_yanit_kaynaga_bagli(
     client: Client, ogrenci: Kullanici, komisyon: Kullanici, dizinli: None, sahte_istemci: Mock
 ) -> None:
-    kaynak = _kayit(komisyon, durum=BotSorusu.Durum.ONAYLANDI, sss=True)
+    kaynak = _kayit(komisyon, durum=BotSorusu.Durum.ONAYLANDI, sss=True, sss_soru=_SORU)
     bot.sss_guncelle()
     client.force_login(ogrenci)
     client.post(_URL, {"soru": _SORU})
@@ -596,7 +605,7 @@ def test_sss_den_alinan_yanit_kaynaga_bagli(
     assert "onaylarsa" in client.get(f"/soru/{alinan.pk}/").content.decode()
 
     client.force_login(komisyon)
-    _islem(client, kaynak, "duzenle", yanit="Yeni komisyon yanıtı.")
+    _islem(client, kaynak, "duzenle", yanit="Yeni komisyon yanıtı.", sss_soru=_SORU)
     assert Bildirim.objects.filter(soru=alinan).exists()
     client.force_login(ogrenci)
     assert "Yeni komisyon yanıtı." in client.get(f"/soru/{alinan.pk}/").content.decode()

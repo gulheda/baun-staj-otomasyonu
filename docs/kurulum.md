@@ -56,7 +56,8 @@ yönetici `/admin/` üzerinden açar.
   değer aynen geçer ve IP sınırı aşılır. Ayar hiç yapılmazsa bütün istekler vekilin IP'sinden
   gelmiş sayılır: 20 hatalı deneme sitenin tüm girişini 15 dakika kilitler.
 - E-posta başına sınır bilinçli bir ödünleşimdir: başkasının adresiyle 5 hatalı giriş o hesabı
-  15 dakika bekletir. `/admin/login/` da aynı sınıra tabidir.
+  (komisyon ve yönetici hesapları dahil) 15 dakika bekletir; şifre denemeyi yavaşlatmanın bedeli
+  budur. `/admin/login/` da aynı sınıra tabidir.
 
 ## Docker ile kurulum
 

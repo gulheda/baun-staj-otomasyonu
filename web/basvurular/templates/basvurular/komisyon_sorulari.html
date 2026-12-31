@@ -27,7 +27,7 @@
       <summary><h2>İncelenenler ({{ incelenenler|length }})</h2></summary>
       {% for kayit, form in incelenenler %}
         <div class="soru-satir" id="soru-{{ kayit.pk }}">
-          <p><span class="durum" data-durum="{{ kayit.durum }}">{{ kayit.get_durum_display }}</span>{% if kayit.puan %} · {{ kayit.puan }}/5{% endif %}{% if kayit.sss_te %} · SSS{% endif %} · <b>{{ kayit.sss_gorunen_soru }}</b></p>
+          <p><span class="durum" data-durum="{{ kayit.durum }}">{{ kayit.get_durum_display }}</span>{% if kayit.puan %} · {{ kayit.puan }}/5{% endif %}{% if kayit.sss_te %} · SSS{% endif %} · <b>{{ kayit.sss_soru|default:kayit.soru }}</b></p>
           <p class="ikincil">{{ kayit.gorunen_yanit }}</p>
           {% include "basvurular/_soru_islem.html" %}
         </div>

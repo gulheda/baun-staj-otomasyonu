@@ -3,7 +3,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from staj_denetim.dogrulayicilar import bos_mu, eposta_gecerli, telefon_turu
+from staj_denetim.dogrulayicilar import bos_mu, eposta_gecerli, telefon_turu, yabanci_telefon_mu
 from staj_denetim.kurallar.temel import sonuc
 from staj_denetim.sonuc import Karar, KuralSonucu
 
@@ -21,8 +21,13 @@ class KaseOkumasi(BaseModel):
         return cls(var=False, metin=None)
 
 
-def ilk_gecerli_telefon(telefonlar: Iterable[str]) -> str | None:
-    return next((telefon for telefon in telefonlar if telefon_turu(telefon) != "gecersiz"), None)
+def telefon_gecerli(telefon: str, yabanci: bool = False) -> bool:
+    """Yurt dışı stajında yabancı numara da geçerlidir (W-41 Y2)."""
+    return telefon_turu(telefon) != "gecersiz" or (yabanci and yabanci_telefon_mu(telefon))
+
+
+def ilk_gecerli_telefon(telefonlar: Iterable[str], yabanci: bool = False) -> str | None:
+    return next((telefon for telefon in telefonlar if telefon_gecerli(telefon, yabanci)), None)
 
 
 def alan_sonucu(

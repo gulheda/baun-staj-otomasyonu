@@ -1,13 +1,17 @@
 """W-40: öğrencinin üye olması, e-posta doğrulaması, şifre sıfırlama ve deneme sınırı."""
 
 import re
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from basvurular import hesap
-from basvurular.models import Kullanici
+from basvurular.bildirimler import bekleyen_bildirimi_gonder
+from basvurular.models import Bildirim, Kullanici
 from django.contrib.auth import SESSION_KEY
+from django.core import mail
 from django.core.mail import EmailMessage
+from django.core.mail.backends.locmem import EmailBackend
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
@@ -24,6 +28,32 @@ def site(settings) -> None:
     settings.DEFAULT_FROM_EMAIL = "staj@ornek.test"
     settings.OGRENCI_EPOSTA_ALAN_ADLARI = ["ogr.balikesir.edu.tr"]
     settings.ISTEMCI_IP_BASLIGI = ""
+
+
+class _Kuyruk:
+    """W-41 (Ö6): hesap e-postaları kuyruktan gider; okunmadan önce işçi gibi gönderilir."""
+
+    def _liste(self) -> list[EmailMessage]:
+        while bekleyen_bildirimi_gonder():
+            pass
+        return mail.outbox
+
+    def __iter__(self):
+        return iter(self._liste())
+
+    def __len__(self) -> int:
+        return len(self._liste())
+
+    def __getitem__(self, sira: int) -> EmailMessage:
+        return self._liste()[sira]
+
+    def clear(self) -> None:
+        self._liste().clear()
+
+
+@pytest.fixture
+def mailoutbox(mailoutbox: list[EmailMessage]) -> _Kuyruk:
+    return _Kuyruk()
 
 
 def _veri(**ek: str) -> dict[str, str]:
@@ -321,14 +351,54 @@ def test_baglantilar_ve_aydinlatma_girissiz(client: Client) -> None:
 
 
 def test_eposta_gonderilemese_de_yanit_ayni(
-    client: Client, monkeypatch: pytest.MonkeyPatch
+    client: Client, monkeypatch: pytest.MonkeyPatch, mailoutbox: _Kuyruk
 ) -> None:
     def bozuk(*args: object, **kwargs: object) -> None:
         raise OSError("smtp yok")
 
-    monkeypatch.setattr(hesap, "send_mail", bozuk)
+    monkeypatch.setattr("basvurular.bildirimler.send_mail", bozuk)
     yanit = _uye_ol(client)
     assert (yanit.status_code, yanit.url) == (302, reverse("uye_ol_gonderildi"))
+    assert not mailoutbox  # işçi denedi, gönderemedi; istek etkilenmedi
+    assert Bildirim.objects.get().hata_metni.startswith("OSError")
+
+
+class _YavasSMTP(EmailBackend):
+    def send_messages(self, mesajlar: list[EmailMessage]) -> int:
+        time.sleep(0.4)
+        return super().send_messages(mesajlar)
+
+
+def test_hesap_epostasi_kuyruga_gider_sure_farki_yok(
+    client: Client, settings, mailoutbox: _Kuyruk
+) -> None:
+    """Ö6: SMTP istekte beklenmez; kayıtlı ve kayıtsız adresin yanıt süresi aynı kalır."""
+    settings.MAILERS = {"default": {"BACKEND": f"{__name__}._YavasSMTP", "OPTIONS": {}}}
+    Kullanici.objects.create_user(ADRES, SIFRE)
+
+    def sure(eposta: str) -> float:
+        bas = time.monotonic()
+        assert client.post(reverse("sifre_sifirla"), {"email": eposta}).status_code == 302
+        return time.monotonic() - bas
+
+    var, yok = sure(ADRES), sure("202313709099@ogr.balikesir.edu.tr")
+    assert var - yok < 0.2
+    bildirim = Bildirim.objects.get()
+    assert bildirim.hesap_epostasi and "/sifre/" in bildirim.metin
+    assert [e.to for e in mailoutbox] == [[ADRES]]
+    bildirim.refresh_from_db()
+    assert bildirim.durum == Bildirim.Durum.GONDERILDI and bildirim.metin == ""
+
+
+def test_hesap_epostasi_metni_yonetimde_gorunmez(client: Client, settings) -> None:
+    yonetici = Kullanici.objects.create_superuser("y@ornek.test", SIFRE)
+    bildirim = Bildirim.objects.create(
+        alici_eposta=ADRES, konu="k", metin="https://gizli-baglanti", hesap_epostasi=True
+    )
+    client.force_login(yonetici)
+    yanit = client.get(reverse("admin:basvurular_bildirim_change", args=[bildirim.pk]))
+    assert yanit.status_code == 200 and ADRES in yanit.text
+    assert "gizli-baglanti" not in yanit.text
 
 
 def test_db_onbelleginde_sinir_penceresi_15_dakika(settings, mailoutbox) -> None:

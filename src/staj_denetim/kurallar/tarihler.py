@@ -17,6 +17,7 @@ from staj_denetim.takvim import (
 GUN_ADLARI = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi")
 # K-38: başvuru staj başlangıcından en az 10 gün önce (formda 20 yazsa da).
 BASVURU_SURESI_GUN = 10
+STAJ_IS_GUNU = 20
 _AY_ADLARI = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
 
 
@@ -89,6 +90,9 @@ def madde_21(
 
 
 # K-31: ders/sınav günleri için otomatik karar yok; öğrenci beyanı ve hocanın elle kontrolü.
+BITIS_BILINMIYOR = "Staj döneminin bitişi bilinmiyor, takvim henüz yayımlanmadı."
+
+
 def _pencere_karari(
     ilk: date | None, son: date | None, donem_staji: bool = False
 ) -> tuple[Karar, str]:
@@ -106,7 +110,7 @@ def _pencere_karari(
     if son is None:
         return Karar.BELIRSIZ, "Bitiş tarihi okunamadı."
     if kapanis is None:
-        return Karar.BELIRSIZ, "Staj döneminin bitişi bilinmiyor, takvim henüz yayımlanmadı."
+        return Karar.BELIRSIZ, BITIS_BILINMIYOR
     if son > kapanis and donem_staji:
         sinir = f"{kapanis:%d.%m.%Y} bahar finalleri sonundan"
         return Karar.YANLIS, f"Dönem stajı {sinir} sonra bitemez."
@@ -134,8 +138,10 @@ def madde_26(
     yarim_gun_sayilir: bool = True,
     donem_staji: bool = False,
     staj_gunleri: Collection[int] | None = None,
+    pencere_serbest: bool = False,
 ) -> KuralSonucu:
-    """staj_gunleri (dönem stajı, EK-1A): yalnız seçili hafta günleri sayılır, en az 3 gün."""
+    """staj_gunleri (dönem stajı, EK-1A): yalnız seçili hafta günleri sayılır, en az 3 gün.
+    pencere_serbest: yalnız stajı kalmış öğrenci beyanı (K-39 eki), takvim penceresi aranmaz."""
     ilk, son = tarih_coz(baslangic).tarih, tarih_coz(bitis).tarih
     gunler = sorted(set(staj_gunleri)) if donem_staji and staj_gunleri is not None else None
     # K-38: cumartesi, öğrenci "işyeri cumartesi çalışıyor" (alan "E") beyan ettiyse sayılır;
@@ -148,6 +154,9 @@ def madde_26(
         gerekceler.append("Gün sayısı alanında 20 yazmalıdır.")
 
     pencere, aciklama = _pencere_karari(ilk, son, donem_staji)
+    if pencere_serbest and ilk is not None:
+        pencere = Karar.DOGRU
+        aciklama = "Yalnız stajı kalmış öğrenci beyanı: yıl boyunca yapılabilir (transkript)."
     kanit: dict[str, Any] = {
         "cumartesi_sayilir": cumartesi,
         "yarim_gun_sayilir": yarim_gun_sayilir,
@@ -155,6 +164,8 @@ def madde_26(
         "is_gunu_cumartesisiz": None,
         "pencere_karari": pencere,
         "donem_staji": donem_staji,
+        # W-41 Y1: yayımlanmamış takvim bitişi başvuruyu engellemez; komisyon maddede görür.
+        "takvim_eksik": aciklama == BITIS_BILINMIYOR,
     }
     haftalik_dogru = True
     if gunler is not None:
@@ -195,13 +206,13 @@ def madde_26(
             f"{ilk:%d.%m.%Y}–{son:%d.%m.%Y} arası seçili günlerde ({adlar}) {sayi} staj günü. "
             f"Cumartesi sayılırsa {dahil}, sayılmazsa {haric} staj günü."
         )
-    if sayi != 20:
-        gerekceler.append("Staj tam 20 iş günü olmalıdır.")
+    if sayi != STAJ_IS_GUNU:
+        gerekceler.append(f"Staj tam {STAJ_IS_GUNU} iş günü olmalıdır.")
     if sayilmayan:
         gerekceler.append(f"Sayılmayan günler {', '.join(sayilmayan)}.")
     if not_metni := _pazar_notu(son):
         gerekceler.append(not_metni)
 
     gerekceler.append(aciklama)
-    karar = pencere if alan_dogru and sayi == 20 and haftalik_dogru else Karar.YANLIS
+    karar = pencere if alan_dogru and sayi == STAJ_IS_GUNU and haftalik_dogru else Karar.YANLIS
     return sonuc(26, karar, " ".join(gerekceler), kanit)

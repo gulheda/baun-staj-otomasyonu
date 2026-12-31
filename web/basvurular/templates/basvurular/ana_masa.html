@@ -27,6 +27,7 @@
       <h1>Bekleyen başvuru yok<em>.</em></h1>
       <a class="masa-dugme" href="{{ liste_adresi }}">Başvurular<svg class="i"><use href="#i-arrow"/></svg></a>
     {% endif %}
+    {% if takvim_sonu %}<p class="masa-ek">Akademik takvim {{ takvim_sonu|date:"j F Y" }} sonrasını içermiyor; yenisini sistem yöneticisine ekletin.</p>{% endif %}
     <ul class="masa-rakamlar">
       <li><a href="{{ liste_adresi }}?durum=STAJDA"><b>{{ rakamlar.stajda }}</b><span>Stajda</span></a></li>
       <li><a href="{{ liste_adresi }}?durum=STAJDA"><b>{{ rakamlar.defter }}</b><span>Defter bekleniyor</span></a></li>

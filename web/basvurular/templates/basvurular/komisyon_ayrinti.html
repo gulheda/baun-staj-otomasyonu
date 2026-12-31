@@ -3,7 +3,7 @@
 {% block baslik %}{{ basvuru }} · Komisyon{% endblock %}
 {% block icerik_sinifi %}icerik icerik-genis{% endblock %}
 {% block icerik %}
-  {% with ad=ek1.ad_soyad|default:basvuru.ogrenci.get_full_name|default:"—" no=ek1.ogrenci_no|default:basvuru.ogrenci.ogrenci_no ilk=ek1.baslangic|default:basvuru.baslangic_tarihi son=ek1.bitis|default:basvuru.bitis_tarihi firma=ek1.firma_adi|default:basvuru.firma_adi %}
+  {% with ad=basvuru.ogrenci_adi|default:"—" no=basvuru.ogrenci_numarasi ilk=ek1.baslangic|default:basvuru.baslangic_tarihi son=ek1.bitis|default:basvuru.bitis_tarihi firma=ek1.firma_adi|default:basvuru.firma_adi %}
   <div class="inc-ust">
     {% if user.rol == "KOMISYON" %}
       <a class="ikon" href="{% url 'ana_masa' %}" aria-label="Ana masaya dön"><svg class="i"><use href="#i-back"/></svg></a>
@@ -50,7 +50,7 @@
         {% for ek2 in ek2_belgeleri %}{% url 'belge_indir' ek2.pk as ek2_adresi %}
           {% if ek2.ozgun_ad|slice:"-5:" == ".docx" %}<a class="dugme" href="{{ ek2_adresi }}">{{ ek2.get_tur_display }} (DOCX)</a>{% else %}<a class="dugme belge-sekme" href="{{ ek2_adresi }}?goruntule=1#navpanes=0&view=FitH" target="belge-cercevesi">{% if ek2.tur == "EK2_PDF" %}İmzalı EK-2{% else %}Sistemin oluşturduğu EK-2{% endif %}</a>{% endif %}
         {% endfor %}
-        {% if ders_programi %}<a class="dugme belge-sekme" href="{% url 'belge_indir' ders_programi.pk %}?goruntule=1#navpanes=0&view=FitH" target="belge-cercevesi">Ders programı</a>{% endif %}
+        {% if ders_programi %}<a class="dugme belge-sekme" href="{% url 'belge_indir' ders_programi.pk %}?goruntule=1#navpanes=0&view=FitH" target="belge-cercevesi">{% if basvuru.donem_staji %}Ders programı{% else %}Transkript{% endif %}</a>{% endif %}
         {% if nusha %}
           <a class="belge-yeni" id="belge-yeni" href="{{ nusha_adresi }}?goruntule=1" target="_blank" rel="noopener">Yeni sekmede aç</a>
         {% elif uretilen and docx != ".docx" %}
@@ -73,7 +73,9 @@
       <p class="ogr-bilgi"><span class="vt-evrak">{{ basvuru.evrak_no }}</span> · {{ no|default:"—" }} · {{ basvuru.get_staj_turu_display }}</p>
       <h1><span class="vt-ad">{{ ad }}</span></h1>
       <p class="ogr-firma">{% if firma %}{{ firma }} · {% endif %}<span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
+      {% for fark in basvuru.kimlik_farklari %}<p class="uyari uyari-hata">{{ fark }}</p>{% endfor %}
       {% if ek1.baslangic_gerekcesi %}<p class="uyari uyari-bilgi">Pazartesi dışı başlangıç: {{ ek1.baslangic_gerekcesi }}</p>{% endif %}
+      {% if basvuru.yalniz_staj_kaldi %}<p class="uyari uyari-bilgi">Yalnız stajının kaldığını beyan etti; takvim penceresi aranmadı. Transkripte bakın.</p>{% endif %}
       {% if basvuru.eski_staj1 %}
         {% if eski_staj_formu %}
           <form method="post" action="{% url 'eski_staj1_gun' basvuru.pk %}" class="form form-sik eski-staj">
@@ -86,7 +88,7 @@
           <p class="ipucu">Staj I bu sistemden önce yapıldı · kabul edilen gün: {{ basvuru.eski_staj1_gun|default:"—" }}</p>
         {% endif %}
       {% endif %}
-      {% if basvuru.ret_gerekcesi %}<section class="not-kutusu"><h3>Ret gerekçesi</h3>{{ basvuru.ret_gerekcesi|linebreaks }}</section>{% endif %}
+      {% if basvuru.ret_gerekcesi %}<section class="not-kutusu"><h3>{% if basvuru.durum == "IPTAL" %}Kapatma gerekçesi{% else %}Ret gerekçesi{% endif %}</h3>{{ basvuru.ret_gerekcesi|linebreaks }}</section>{% endif %}
       <h2>Hoca kontrol listesi</h2>
       {% if eksik_belgeler %}
         <p role="alert" class="uyari uyari-hata">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: {{ eksik_belgeler|join:", " }}.</p>
@@ -140,6 +142,16 @@
         {% include "basvurular/hoca_kararlari.html" with kontrol=guncel_kontrol only %}
       {% else %}
         <p class="bos">Bu inceleme için kontrol listesi kaydedilmedi.</p>
+      {% endif %}
+      {% if kapatma_formu %}
+        <details class="kapatma">
+          <summary class="dugme dugme-kucuk">Başvuruyu kapat</summary>
+          <form method="post" class="form form-sik">
+            {% csrf_token %}
+            {% include "basvurular/_alanlar.html" with form=kapatma_formu %}
+            <button name="islem" value="kapat" class="dugme" data-onay="Başvuru kapatılacak, öğrenciye e-posta gidecek. Emin misiniz?">Kapat</button>
+          </form>
+        </details>
       {% endif %}
       {% if onceki_duzeltme_notu %}
         <section class="not-kutusu">
@@ -222,7 +234,7 @@
   </div>
 
   <section class="bolum">
-    <h2>EK-1 denetim sonuçları</h2>
+    <h2>{{ basvuru.form_adi }} denetim sonuçları</h2>
     {% if maddeler %}
       <div class="tablo-cerceve">
         <table class="tablo tablo-kart tablo-sik">

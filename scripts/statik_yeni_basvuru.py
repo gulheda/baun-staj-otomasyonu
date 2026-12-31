@@ -16,6 +16,8 @@ from threading import Thread
 from playwright.sync_api import Page, expect, sync_playwright
 from statik_tara import Sessiz
 
+from staj_denetim.takvim import is_gunleri
+
 
 def _doldur(sayfa: Page, baslangic: date, bitis: date) -> None:
     alanlar = {
@@ -33,7 +35,7 @@ def _doldur(sayfa: Page, baslangic: date, bitis: date) -> None:
 def senaryo(kok: str, goruntu: Path | None) -> list[str]:
     sorunlar: list[str] = []
     bugun = date.today()
-    # 20 iş gününü bayramlarla da aşan, 10 günden ileri bir pazartesi başlangıç.
+    # 10 günden ileri bir pazartesi başlangıç.
     bas = bugun + timedelta(days=35 + (-(bugun + timedelta(days=35)).weekday()) % 7)
     with sync_playwright() as p:
         tarayici = p.chromium.launch(channel="chrome")
@@ -74,7 +76,7 @@ def senaryo(kok: str, goruntu: Path | None) -> list[str]:
             # 3) 20 iş gününden kısa.
             _doldur(sayfa, bas, bas + timedelta(days=9))
             gonder.click()
-            expect(sayfa.locator("#hata-bitis")).to_contain_text("en az 20 iş günü")
+            expect(sayfa.locator("#hata-bitis")).to_contain_text("tam 20 iş günü")
             # 3b) K-38: cumartesi beyan edilince aynı aralıkta cumartesiler de sayılır
             # (iki durumda da 20'nin altında kalan aralık: form gönderilmez, sayı hatada görünür).
             _doldur(sayfa, bas, bas + timedelta(days=15))
@@ -96,8 +98,8 @@ def senaryo(kok: str, goruntu: Path | None) -> list[str]:
             expect(sayfa.locator("#hata-baslangic")).to_contain_text("en az 10 gün")
             if sonuc.is_visible():
                 sorunlar.append(f"{genislik}: hatalı form gönderildi")
-            # 5) Geçerli giriş: sonuç görünür, form gizlenir.
-            _doldur(sayfa, bas, bas + timedelta(days=42))
+            # 5) Geçerli giriş (tam 20 iş günü, sunucu hesabı): sonuç görünür, form gizlenir.
+            _doldur(sayfa, bas, is_gunleri(bas, bas + timedelta(days=60), False)[19])
             gonder.click()
             expect(sonuc).to_be_visible()
             expect(sonuc).to_contain_text("Başvurun gönderildi")

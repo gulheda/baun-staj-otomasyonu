@@ -100,6 +100,7 @@ def form_sonuclari(form: Ek1Formu, bugun: date) -> list[KuralSonucu]:
             bugun=bugun,
             donem_staji=donem,
             staj_gunleri=staj_gunleri(form),
+            pencere_serbest=form.basvuru.yalniz_staj_kaldi,
         )
         for no in MADDE_ALANLARI
     ]
