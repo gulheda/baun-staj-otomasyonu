@@ -211,6 +211,7 @@ def _ek1_isi(
         if duzeltme:
             eylem["ikinci"] = [
                 _baglanti("Yeni imzalı nüsha yükle", "#belge-yukle"),
+                _baglanti("EK-1'i indir", reverse("belge_indir", args=[uretilen.pk])),
                 _baglanti("Formu düzelt", form_adresi),
             ]
         return {

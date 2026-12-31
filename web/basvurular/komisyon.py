@@ -25,6 +25,7 @@ from .models import (
     EK2_ENGELLER,
     Basvuru,
     Belge,
+    DenetimIsi,
     DenetimSonucu,
     HocaKontrolu,
     Itiraz,
@@ -382,17 +383,27 @@ def _kapat(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     form = KapatmaFormu(request.POST)
     if not form.is_valid():
         return HttpResponseBadRequest("Kapatma gerekçesini yazın.")
-    # Değişikliği kabul edilip düzeltmeye dönen başvuru büroya gitmişti: büro da öğrenir (Ö4).
-    buroda = basvuru.durum == Basvuru.Durum.DUZELTME_BEKLIYOR and basvuru.history.filter(
-        durum=Basvuru.Durum.BUROYA_GONDERILDI
-    ).exists()
+    # Büroya gitmiş başvuru (değişiklikle düzeltmeye dönen ya da defteri düzeltmede) kapanınca
+    # büro da öğrenir (Ö4).
+    defterde = basvuru.durum == Basvuru.Durum.DEFTER_DUZELTME
+    buroda = basvuru.durum in {
+        Basvuru.Durum.DUZELTME_BEKLIYOR, Basvuru.Durum.DEFTER_DUZELTME
+    } and basvuru.history.filter(durum=Basvuru.Durum.BUROYA_GONDERILDI).exists()
     basvuru.komisyon_kapat(request.user, not_metni=form.cleaned_data["gerekce"])
     basvuru.save(update_fields=["durum", "ret_gerekcesi"])
     basvuru.talepler.filter(durum=Talep.Durum.BEKLIYOR).update(
         durum=Talep.Durum.RET, karar_veren=request.user, karar_zamani=timezone.now()
     )
+    # Kapalı başvuruya sonradan EK-1/EK-2 üretilmesin.
+    DenetimIsi.objects.filter(
+        basvuru=basvuru, tur__in=[DenetimIsi.Tur.EK1_URETIM, DenetimIsi.Tur.EK2_URETIM]
+    ).exclude(durum=DenetimIsi.Durum.BITTI).update(
+        durum=DenetimIsi.Durum.IPTAL, alinma_zamani=None, guncelleme=timezone.now()
+    )
     if buroda:
-        buro_degisiklik_bildirimi(basvuru, Talep.Tur.IPTAL.label, iptal=True)
+        buro_degisiklik_bildirimi(
+            basvuru, Talep.Tur.IPTAL.label, iptal=True, staj_yapildi=defterde
+        )
     return redirect("komisyon_basvuru_ayrinti", basvuru_id=basvuru.pk)
 
 

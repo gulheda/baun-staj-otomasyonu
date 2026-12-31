@@ -185,6 +185,7 @@ def test_duzeltmede_degismeyen_form_eski_nushayla_degisen_yeni_nushayla(
     imzali = basvuru.belgeler.get(tur=Belge.Tur.EK1_IMZALI, etkin=True)
     sayfa = client.get(reverse("basvurularim")).text
     assert "Yeniden gönder" in sayfa and 'value="EK1_IMZALI"' not in sayfa
+    assert "EK-1&#x27;i indir" in sayfa  # İnceleme K8: düzeltmede de indirilebilir
     gonder = reverse("basvuru_gonder", args=[basvuru.pk])
     assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 302
     basvuru.refresh_from_db()
@@ -332,20 +333,6 @@ def test_bot_kaynagi_yalniz_bilgi_klasoru_readme_haric(settings) -> None:
     adlar = {yol.name for yol in _bilgi_dosyalari()}
     assert "staj_kurallari.md" in adlar
     assert not adlar & {"README.md", "diger_belgeler_analizi.md", "ek1_denetim_kurallari.md"}
-
-
-def test_onay_epostasi_islak_imzali_asli_hatirlatir(basvuru: Basvuru) -> None:  # noqa: F811
-    """W-41 X1: onay e-postası sekreterliğe verilecek ıslak imzalı aslı hatırlatır."""
-    from basvurular.bildirimler import _SONRAKI
-
-    assert "sekreterliğine" in _SONRAKI[Basvuru.Durum.ONAYLANDI]
-    from django.template.loader import render_to_string
-
-    metin = render_to_string(
-        "basvurular/eposta/durum.txt",
-        {"basvuru_id": 1, "durum": "Onaylandı", "sonraki": _SONRAKI[Basvuru.Durum.ONAYLANDI]},
-    )
-    assert "sekreterliğine" in metin
 
 
 def test_kapali_basvuruda_suren_adim_yok_taslakta_gonderim_adi() -> None:
@@ -506,3 +493,77 @@ def test_yalniz_staji_kalan_takvim_disinda_transkriptle_basvurur(
     client.force_login(komisyon)
     sayfa = client.get(reverse("komisyon_basvuru_ayrinti", args=[kayit.pk])).text
     assert "Yalnız stajının kaldığını beyan etti" in sayfa and ">Transkript</a>" in sayfa
+
+
+# --- İnceleme küçük bulguları ----------------------------------------------------------------
+
+
+def test_defter_duzeltmede_kapatilinca_buro_staj_yapildi_metniyle_bilgilenir_isler_durur(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings
+) -> None:
+    """K1/K2: defteri düzeltmede kapatılan staj büroya ayrı metinle gider; üretim işleri iptal."""
+    from basvurular.models import DenetimIsi
+
+    settings.BURO_EPOSTA = "buro@balikesir.edu.tr"
+    kayit = _kayit(ogrenci, D.BUROYA_GONDERILDI)
+    Basvuru.objects.filter(pk=kayit.pk).update(durum=D.DEFTER_DUZELTME)
+    is1 = DenetimIsi.objects.create(basvuru=kayit, tur=DenetimIsi.Tur.EK1_URETIM)
+    is2 = DenetimIsi.objects.create(basvuru=kayit, tur=DenetimIsi.Tur.EK2_URETIM)
+    client.force_login(komisyon)
+    assert _kapat(client, kayit).status_code == 302
+    buro = Bildirim.objects.get(alici_eposta="buro@balikesir.edu.tr")
+    assert "staj kabul edilmedi" in buro.metin and "SGK girişi yapılmamalı" not in buro.metin
+    for is_ in (is1, is2):
+        is_.refresh_from_db()
+        assert is_.durum == DenetimIsi.Durum.IPTAL
+
+
+def test_buro_excelinde_rapor_gunleri_dusulur(ogrenci: Kullanici) -> None:
+    """K3 (K-39): büroya giden Excel'de de kabul edilen gün = iş günü − onaylı rapor."""
+    from basvurular import buro
+
+    kayit = _kayit(ogrenci, D.ONAYLANDI)
+    _ek1(kayit)
+    Talep.objects.create(
+        basvuru=kayit, tur=Talep.Tur.RAPOR, durum=Talep.Durum.KABUL,
+        rapor_baslangic=date(2026, 7, 20), rapor_bitis=date(2026, 7, 24),
+    )
+    satir = next(buro._excel_satirlari([Basvuru.objects.get(pk=kayit.pk)]))
+    assert satir[10] == 19 - 5
+
+
+def test_onay_durum_epostasi_metninde_islak_imza_hatirlatmasi(ogrenci: Kullanici) -> None:
+    """K4: hatırlatma gerçekten oluşturulan e-postaya girer (bağlantı sınaması)."""
+    from basvurular.bildirimler import bildirimleri_olustur
+
+    kayit = _kayit(ogrenci, D.ONAYLANDI)
+    bildirimleri_olustur(kayit.pk, ogrenci.pk, D.INCELEMEDE, D.ONAYLANDI, "", "default")
+    assert "sekreterliğine" in Bildirim.objects.get(basvuru=kayit).metin
+
+
+def test_gonderilemeyen_hesap_epostasinin_baglantisi_silinir(
+    ogrenci: Kullanici, monkeypatch
+) -> None:
+    """K6: HATA'ya düşen hesap e-postasında belirteçli bağlantı kalmaz, yeniden kuyruğa alınmaz."""
+    from basvurular import bildirimler
+
+    def bozuk(_bildirim: Bildirim) -> int:
+        raise RuntimeError("smtp yok")
+
+    monkeypatch.setattr(bildirimler, "_epostayi_gonder", bozuk)
+    hesap = Bildirim.objects.create(
+        alici_eposta="a@ogr.balikesir.edu.tr", konu="k", metin="https://x/sifre/belirtec",
+        hesap_epostasi=True,
+    )
+    diger = Bildirim.objects.create(
+        basvuru=_kayit(ogrenci, D.TASLAK), alici_eposta="b@ogr.balikesir.edu.tr", konu="k",
+        metin="m",
+    )
+    while bekleyen_bildirimi_gonder():
+        pass
+    hesap.refresh_from_db()
+    diger.refresh_from_db()
+    assert hesap.durum == diger.durum == Bildirim.Durum.HATA
+    assert hesap.metin == "" and diger.metin == "m"
+    sayi, _ = bildirimler.hatali_bildirimleri_yeniden_kuyruga_al(Bildirim.objects.all())
+    assert sayi == 1

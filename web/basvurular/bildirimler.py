@@ -64,7 +64,8 @@ def buro_adresi_izinli(adres: str) -> bool:
 
 @transaction.atomic
 def hatali_bildirimleri_yeniden_kuyruga_al(bildirimler: QuerySet[Bildirim]) -> tuple[int, str]:
-    hatali_bildirimler = bildirimler.filter(durum=Bildirim.Durum.HATA)
+    # Hesap e-postasının bağlantısı HATA'da silinir; öğrenci yeni bağlantı ister.
+    hatali_bildirimler = bildirimler.filter(durum=Bildirim.Durum.HATA, hesap_epostasi=False)
     kuyruk_alanlari = dict(
         durum=Bildirim.Durum.BEKLIYOR,
         deneme_sayisi=0,
@@ -192,7 +193,9 @@ def talep_bildirimi(talep: Talep) -> None:
     )
 
 
-def buro_degisiklik_bildirimi(basvuru: Basvuru, tur: str, *, iptal: bool) -> bool:
+def buro_degisiklik_bildirimi(
+    basvuru: Basvuru, tur: str, *, iptal: bool, staj_yapildi: bool = False
+) -> bool:
     """Ö4: büroya gitmiş başvurunun kabul edilen iptali/değişikliği büroya da e-postayla gider.
 
     Yalnız büronun zaten aldığı bilgiler (ad, numara, tarihler); adres izinli değilse yazılmaz.
@@ -203,17 +206,24 @@ def buro_degisiklik_bildirimi(basvuru: Basvuru, tur: str, *, iptal: bool) -> boo
     ek1 = getattr(basvuru, "ek1_formu", None)
     ilk = (ek1 and ek1.baslangic) or basvuru.baslangic_tarihi
     son = (ek1 and ek1.bitis) or basvuru.bitis_tarihi
-    sonuc = (
-        "iptal edildi; SGK girişi yapılmamalı."
-        if iptal
-        else "yeniden onaya döndü; güncel bilgiler onaydan sonra yeni listeyle gelecek."
-    )
+    if staj_yapildi:
+        # Staj yapılmıştı (defter düzeltmede): SGK girişi geçmişte kalır, yalnız kayıt kapanır.
+        sonuc_satiri = "Defter onaylanmadan başvuru komisyonca kapatıldı; staj kabul edilmedi."
+    else:
+        sonuc = (
+            "iptal edildi; SGK girişi yapılmamalı."
+            if iptal
+            else "yeniden onaya döndü; güncel bilgiler onaydan sonra yeni listeyle gelecek."
+        )
+        sonuc_satiri = f"{tur} kabul edildi: başvuru {sonuc}"
     satirlar = [
         f"Öğrenci: {basvuru.ogrenci_adi}",
         f"Öğrenci no: {basvuru.ogrenci_numarasi}",
         f"Evrak no: {basvuru.evrak_no}",
-        f"Eski staj tarihleri: {ilk:%d.%m.%Y} – {son:%d.%m.%Y}" if ilk and son else "",
-        f"{tur} kabul edildi: başvuru {sonuc}",
+        f"{'Staj' if staj_yapildi else 'Eski staj'} tarihleri: {ilk:%d.%m.%Y} – {son:%d.%m.%Y}"
+        if ilk and son
+        else "",
+        sonuc_satiri,
     ]
     Bildirim.objects.create(
         basvuru=basvuru,
@@ -228,7 +238,9 @@ def _bekleyen_bildirimi_al() -> Bildirim | None:
     simdi = timezone.now()
     zaman_asimi = simdi - timedelta(seconds=settings.BILDIRIM_IS_ZAMAN_ASIMI_SANIYE)
     bekleyenler = Bildirim.objects.filter(durum=Bildirim.Durum.BEKLIYOR)
-    bekleyenler.filter(alinma_zamani__lte=zaman_asimi, deneme_sayisi__gte=_DENEME_SINIRI).update(
+    asilan = bekleyenler.filter(alinma_zamani__lte=zaman_asimi, deneme_sayisi__gte=_DENEME_SINIRI)
+    asilan.filter(hesap_epostasi=True).update(metin="")
+    asilan.update(
         durum=Bildirim.Durum.HATA,
         hata_metni="Son gönderim denemesi zaman aşımına uğradı.",
         alinma_zamani=None,
@@ -294,12 +306,12 @@ def bekleyen_bildirimi_gonder() -> bool:
         if gonderilen != 1:
             raise RuntimeError("E-posta arka ucu gönderimi doğrulamadı.")
     except Exception as hata:
+        son_deneme = bildirim.deneme_sayisi >= _DENEME_SINIRI
+        # Gönderilemeyen hesap e-postasının belirteçli bağlantısı da veritabanında kalmasın.
+        ek = {"metin": ""} if son_deneme and bildirim.hesap_epostasi else {}
         aktif_deneme.update(
-            durum=(
-                Bildirim.Durum.HATA
-                if bildirim.deneme_sayisi >= _DENEME_SINIRI
-                else Bildirim.Durum.BEKLIYOR
-            ),
+            **ek,
+            durum=Bildirim.Durum.HATA if son_deneme else Bildirim.Durum.BEKLIYOR,
             hata_metni=f"{type(hata).__name__}: {hata}",
             alinma_zamani=None,
             guncelleme=timezone.now(),
