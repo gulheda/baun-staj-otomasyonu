@@ -435,3 +435,74 @@ def test_kase_reddedilince_eski_nushayla_yeniden_gonderilemez(
     assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "a.pdf", PDF).status_code == 400
     assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "b.pdf", PDF + b"\n%2").status_code == 302
     assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 302
+
+
+# --- K-39 eki (2): yaz başvurusu son günü; (3) yalnız stajı kalmış beyanı -------------------
+
+
+def _bugun(monkeypatch: pytest.MonkeyPatch, gun: date) -> None:
+    asil = timezone.localdate
+    monkeypatch.setattr(
+        timezone, "localdate", lambda value=None, tz=None: gun if value is None else asil(value)
+    )
+
+
+def _yaz_2027(bas: date) -> dict[str, str]:
+    from staj_denetim.takvim import is_gunleri
+
+    son = is_gunleri(bas, bas + timedelta(days=60), False)[19]
+    return {"baslangic": bas.isoformat(), "bitis": son.isoformat()}
+
+
+def test_yaz_basvurusu_son_gunden_sonra_olusturulamaz(
+    client: Client, basvuru: Basvuru, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    from test_ek1_formu import _GIRDI
+
+    adres = reverse("ek1_formu", args=[basvuru.pk])
+    girdi = _GIRDI | _yaz_2027(date(2027, 7, 26)) | {"islem": "olustur"}
+    _bugun(monkeypatch, date(2027, 7, 16))
+    yanit = client.post(adres, girdi)
+    assert yanit.status_code == 200 and "15.07.2027 günü kapandı" in yanit.text
+    _bugun(monkeypatch, date(2027, 7, 15))
+    assert client.post(adres, girdi).status_code == 302
+
+
+def test_yalniz_staji_kalan_takvim_disinda_transkriptle_basvurur(
+    client: Client, ogrenci: Kullanici, komisyon: Kullanici, settings, tmp_path, monkeypatch
+) -> None:
+    from unittest.mock import Mock
+
+    from basvurular import denetim
+    from django.core.management import call_command
+    from test_basvuru_belgeleri import _yukle
+    from test_ek1_formu import _GIRDI
+
+    settings.MEDIA_ROOT = tmp_path
+    monkeypatch.setattr(denetim, "pdf_donustur", Mock(return_value=PDF))
+    client.force_login(ogrenci)
+    # Mart yaz stajı penceresinde değil; beyan olmadan madde 26 engeller.
+    tarih = _yaz_2027(date(2027, 3, 1))
+    client.post(reverse("basvuru_yeni"), {"staj_turu": Basvuru.StajTuru.ZORUNLU_1})
+    beyansiz = Basvuru.objects.get()
+    yanit = client.post(
+        reverse("ek1_formu", args=[beyansiz.pk]), _GIRDI | tarih | {"islem": "olustur"}
+    )
+    assert yanit.status_code == 200 and "Madde 26" in yanit.text
+    client.post(
+        reverse("basvuru_yeni"),
+        {"staj_turu": Basvuru.StajTuru.ZORUNLU_2, "yalniz_staj_kaldi": "on"},
+    )
+    kayit = Basvuru.objects.get(yalniz_staj_kaldi=True)
+    adres = reverse("ek1_formu", args=[kayit.pk])
+    assert client.post(adres, _GIRDI | tarih | {"islem": "olustur"}).status_code == 302
+    call_command("denetim_iscisi", "--bir-kez")
+    assert _yukle(client, kayit, Belge.Tur.EK1_IMZALI, "i.pdf", PDF).status_code == 302
+    gonder = reverse("basvuru_gonder", args=[kayit.pk])
+    yanit = client.post(gonder, {"aydinlatma_okundu": "on"})
+    assert yanit.status_code == 400 and "transkriptini" in yanit.text
+    assert _yukle(client, kayit, Belge.Tur.DERS_PROGRAMI, "t.pdf", PDF + b"\n%t").status_code == 302
+    assert client.post(gonder, {"aydinlatma_okundu": "on"}).status_code == 302
+    client.force_login(komisyon)
+    sayfa = client.get(reverse("komisyon_basvuru_ayrinti", args=[kayit.pk])).text
+    assert "Yalnız stajının kaldığını beyan etti" in sayfa and ">Transkript</a>" in sayfa

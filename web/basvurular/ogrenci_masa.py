@@ -184,6 +184,18 @@ def _ek1_isi(
     imzali_hazir = imzali is not None
     if imzali_hazir and EK2_ENGELLER and ek2_eksigi(basvuru, belgeler):
         return _ek2_isi(basvuru, belgeler)
+    if imzali_hazir and basvuru.yalniz_staj_kaldi and not basvuru.donem_staji and (
+        Belge.Tur.DERS_PROGRAMI not in belgeler
+    ):
+        # K-39 eki: aynı belge türü; komisyon transkripte elle bakar.
+        return {
+            "baslik": "Transkriptini yükle",
+            "aciklama": "Yalnız stajının kaldığını komisyon transkriptten görür.",
+            "eylem": _yukle(
+                basvuru, Belge.Tur.DERS_PROGRAMI, "Transkripti yükle", "Transkriptin alındı."
+            ),
+            "hayalet": "Transkript",
+        }
     if imzali_hazir and basvuru.donem_staji and Belge.Tur.DERS_PROGRAMI not in belgeler:
         return {
             "baslik": "Ders programını yükle",

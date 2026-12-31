@@ -138,8 +138,10 @@ def madde_26(
     yarim_gun_sayilir: bool = True,
     donem_staji: bool = False,
     staj_gunleri: Collection[int] | None = None,
+    pencere_serbest: bool = False,
 ) -> KuralSonucu:
-    """staj_gunleri (dönem stajı, EK-1A): yalnız seçili hafta günleri sayılır, en az 3 gün."""
+    """staj_gunleri (dönem stajı, EK-1A): yalnız seçili hafta günleri sayılır, en az 3 gün.
+    pencere_serbest: yalnız stajı kalmış öğrenci beyanı (K-39 eki), takvim penceresi aranmaz."""
     ilk, son = tarih_coz(baslangic).tarih, tarih_coz(bitis).tarih
     gunler = sorted(set(staj_gunleri)) if donem_staji and staj_gunleri is not None else None
     # K-38: cumartesi, öğrenci "işyeri cumartesi çalışıyor" (alan "E") beyan ettiyse sayılır;
@@ -152,6 +154,9 @@ def madde_26(
         gerekceler.append("Gün sayısı alanında 20 yazmalıdır.")
 
     pencere, aciklama = _pencere_karari(ilk, son, donem_staji)
+    if pencere_serbest and ilk is not None:
+        pencere = Karar.DOGRU
+        aciklama = "Yalnız stajı kalmış öğrenci beyanı: yıl boyunca yapılabilir (transkript)."
     kanit: dict[str, Any] = {
         "cumartesi_sayilir": cumartesi,
         "yarim_gun_sayilir": yarim_gun_sayilir,

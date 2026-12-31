@@ -91,6 +91,7 @@ def alan_maddesi(
     donem_staji: bool = False,
     staj_gunleri: tuple[int, ...] | None = None,
     ilk_gonderim: date | None = None,
+    pencere_serbest: bool = False,
 ) -> KuralSonucu:
     """Okunan veya formdan gelen alanlara aynı madde işlevini uygular."""
     islev, adlar = _ALAN_MADDELERI[madde]
@@ -119,7 +120,12 @@ def alan_maddesi(
         return sonuc(madde, Karar.BELIRSIZ, f"{gerekce}.", dict.fromkeys(okunamayan))
     if madde == 26:
         # Staj türü ve günleri belgeden değil başvurudan gelir.
-        return islev(*degerler.values(), donem_staji=donem_staji, staj_gunleri=staj_gunleri)
+        return islev(
+            *degerler.values(),
+            donem_staji=donem_staji,
+            staj_gunleri=staj_gunleri,
+            pencere_serbest=pencere_serbest,
+        )
     if madde == 21:
         return islev(*degerler.values(), donem_staji=donem_staji, ilk_gonderim=ilk_gonderim)
     if madde in (0, 25):

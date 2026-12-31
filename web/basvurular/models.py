@@ -239,6 +239,11 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     )
     # EK-1 formundaki ücret, kamu kurumu ve devlet katkısı yanıtlarından hesaplanır (K-38).
     ek2_gerekli = models.BooleanField("EK-2 gerekli", default=False, editable=False)
+    # K-39 eki: yalnız stajı kalmış öğrenci yaz/dönem pencerelerinden bağımsız başvurur;
+    # transkript yükler, komisyon elle bakar.
+    yalniz_staj_kaldi = models.BooleanField(
+        "Bütün derslerimden geçtim, yalnız stajım kaldı", default=False
+    )
     # K-38: Staj I'i sistemden önce yapıp kabul ettiren öğrencinin Yaz stajı 2 beyanı.
     eski_staj1 = models.BooleanField(
         "Staj I'i bu sistemden önce yaptım ve kabul edildi", default=False
@@ -311,6 +316,11 @@ class Basvuru(ConcurrentTransitionMixin, models.Model):
     @property
     def donem_staji(self) -> bool:
         return self.staj_turu == self.StajTuru.DONEM
+
+    @property
+    def ders_programi_gerekli(self) -> bool:
+        """Dönem stajında ders programı; yalnız stajı kalmış beyanında transkript (aynı tür)."""
+        return self.donem_staji or self.yalniz_staj_kaldi
 
     @property
     def form_adi(self) -> str:

@@ -21,6 +21,7 @@ from staj_denetim.ek2 import (
 )
 from staj_denetim.kurallar.tarihler import GUN_ADLARI, sure_eksikleri
 from staj_denetim.sonuc import Karar, KuralSonucu
+from staj_denetim.takvim import yaz_basvuru_penceresi
 
 from .belgeler import pdf_sayfa_sayisi
 from .ek1 import MADDE_ALANLARI, form_sonuclari
@@ -188,7 +189,10 @@ class BasvuruFormu(forms.ModelForm):
 
     class Meta:
         model = Basvuru
-        fields = ("staj_turu", "eski_staj1")
+        fields = ("staj_turu", "yalniz_staj_kaldi", "eski_staj1")
+        help_texts = {
+            "yalniz_staj_kaldi": "Transkriptini yüklersin; staj yaz ve dönem takvimine bağlı olmaz."
+        }
 
     def clean(self) -> dict[str, object]:
         return _eski_staj1_temizle(self, super().clean())
@@ -366,6 +370,24 @@ class Ek1GirisFormu(forms.ModelForm):
             gun = ilk or timezone.localdate()
             if eksikler := sure_eksikleri(gun, baslangic, donem_staji=True):
                 self.add_error("baslangic", f"Madde 21 — {' '.join(eksikler)}")
+        basvuru = self.instance.basvuru
+        if baslangic and not basvuru.donem_staji and not basvuru.yalniz_staj_kaldi:
+            # K-39 eki: yaz başvurusu takvimdeki son günden sonra gönderilemez. İlk gönderim
+            # günü sayılır (düzeltme turu engellenmez); son gün girilmemişse engel yok.
+            try:
+                _, kapanis = yaz_basvuru_penceresi(baslangic.year)
+            except KeyError:
+                kapanis = None
+            ilk = (
+                basvuru.history.filter(history_change_reason="TASLAK → ON_KONTROLDE")
+                .values_list("history_date", flat=True)
+                .last()
+            )
+            gun = timezone.localdate(ilk) if ilk else timezone.localdate()
+            if kapanis is not None and gun > kapanis:
+                self.add_error(
+                    None, f"{baslangic.year} yaz stajı başvuruları {kapanis:%d.%m.%Y} günü kapandı."
+                )
         return maddeler
 
 

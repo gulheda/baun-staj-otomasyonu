@@ -25,7 +25,7 @@ Bilgisayar Mühendisliği staj komisyonunun güncel kuralları (K-38). Bilgi say
 - Güz ve bahar yarıyılında haftada en az üç gün staj yapılır; cumartesi de seçilebilir.
 - Staj günlerinde devam zorunluluğu olan ders bulunmamalıdır. Devam zorunluluğu olmayan ders engel değildir.
 - Mezun durumdaki öğrenci transkriptini, diğer öğrenciler ders programını (OBS'den) başvuruya PDF olarak yükler; yüklenmeden başvuru gönderilemez. Staj günlerinde devamı zorunlu ders olmadığını da başvuruda beyan eder. Ders programına komisyon üyesi elle bakar.
-- Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir.
+- Bütün derslerinden geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir; başvurunun ilk adımında bunu işaretler ve transkriptini yükler, komisyon transkripte bakar.
 - Bütün derslerini almış, yalnız devam zorunluluğu olmayan FF'li dersleri kalmış öğrenci sınav dönemleri dışında staj yapabilir.
 - Dersleri devam eden öğrenci bütünleme döneminde staj yapamaz; bütünleme sınavı olmasa da bu değişmez.
 

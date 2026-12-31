@@ -236,6 +236,7 @@ _EK2_EKSIK_METNI = {
     "İmzalı EK-2": "İmzalı EK-2'yi PDF olarak yükleyin.",
 }
 DERS_PROGRAMI_EKSIK = "Ders programını (mezunsan transkriptini) PDF olarak yükleyin."
+TRANSKRIPT_EKSIK = "Yalnız stajın kaldığını beyan ettin; transkriptini PDF olarak yükle."
 _EK1_URETIMI = (DenetimIsi.Tur.EK1_URETIM, Belge.Tur.EK1_URETILEN)
 _EK2_URETIMI = (DenetimIsi.Tur.EK2_URETIM, Belge.Tur.EK2_URETILEN)
 
@@ -459,7 +460,7 @@ def _ayrintiyi_goster(
                 basvuru.ogrenci_duzenleyebilir and request.user.rol == Kullanici.Rol.OGRENCI
             ),
             "belge_formu": diger_belge_formu
-            or BelgeFormu(model_akisi=basvuru.model_akisi, donem=basvuru.donem_staji),
+            or BelgeFormu(model_akisi=basvuru.model_akisi, donem=basvuru.ders_programi_gerekli),
             "masa": masa,
             "defter_bulgulari": ogrenci_bulgulari(basvuru) if sahibi else None,
             "yukleme_hatalari": yukleme_hatalari,
@@ -500,7 +501,7 @@ def belge_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
         basvuru = _duzenlenebilir_basvuru(request.user, basvuru_id, kilitle=True)
         form = BelgeFormu(
             request.POST, request.FILES, model_akisi=basvuru.model_akisi,
-            donem=basvuru.donem_staji,
+            donem=basvuru.ders_programi_gerekli,
         )
         if form.is_valid():
             belge.basvuru = basvuru
@@ -641,8 +642,10 @@ def basvuru_gonder(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             if Belge.Tur.EK1_IMZALI not in belgeler:
                 form.add_error(None, f"İmzalı {basvuru.form_adi} nüshasını PDF olarak yükleyin.")
             # K-31: hoca elle bakar; sistem ders programını yorumlamaz.
-            if basvuru.donem_staji and Belge.Tur.DERS_PROGRAMI not in belgeler:
-                form.add_error(None, DERS_PROGRAMI_EKSIK)
+            if basvuru.ders_programi_gerekli and Belge.Tur.DERS_PROGRAMI not in belgeler:
+                form.add_error(
+                    None, DERS_PROGRAMI_EKSIK if basvuru.donem_staji else TRANSKRIPT_EKSIK
+                )
         if EK2_ENGELLER and (eksik := ek2_eksigi(basvuru, belgeler)):
             form.add_error(None, _EK2_EKSIK_METNI[eksik])
         if not form.errors:
