@@ -22,7 +22,6 @@ COPY pyproject.toml uv.lock ./
 COPY src/ src/
 RUN uv sync --frozen --no-dev --group uretim
 COPY web/ web/
-COPY docs/kurallar/ docs/kurallar/
 COPY sablonlar/KDYS.FR.0296.docx sablonlar/KDYS.FR.0298.docx sablonlar/
 
 RUN useradd --system --uid 1000 --home-dir /home/staj --create-home staj \

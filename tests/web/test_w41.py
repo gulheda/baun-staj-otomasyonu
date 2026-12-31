@@ -322,3 +322,13 @@ def test_bilgi_yaz_basvuru_gunleri_takvimden() -> None:
     assert _yaz_staji(date(2026, 3, 1))["acilis"] is None
     sonraki = _yaz_staji(date(2027, 7, 16))
     assert sonraki["yil"] == 2028 and sonraki["acilis"] is None
+
+
+def test_bot_kaynagi_yalniz_bilgi_klasoru_readme_haric(settings) -> None:
+    """W-41 Y9/H3: iç analiz belgeleri ve klasör README'si bot dizinine girmez."""
+    from basvurular.bot_dizini import _bilgi_dosyalari
+
+    assert settings.BOT_BILGI_DOSYALARI == (settings.BASE_DIR / "bilgi",)
+    adlar = {yol.name for yol in _bilgi_dosyalari()}
+    assert "staj_kurallari.md" in adlar
+    assert not adlar & {"README.md", "diger_belgeler_analizi.md", "ek1_denetim_kurallari.md"}

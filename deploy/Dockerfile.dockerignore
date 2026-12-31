@@ -4,7 +4,6 @@
 !uv.lock
 !src/
 !web/
-!docs/kurallar/
 !sablonlar/KDYS.FR.0296.docx
 !sablonlar/KDYS.FR.0298.docx
 **/__pycache__

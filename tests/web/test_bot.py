@@ -76,9 +76,10 @@ def test_dizinleme_ve_turkce_arama(kaynak: Path) -> None:
 def test_varsayilan_dizinde_form_kodu_ve_soru_konusu_birlikte_aranir(dizin_yolu: Path) -> None:
     call_command("bot_dizinle", stdout=StringIO())
     parcalar = parcalari_bul("EK-1'de kaşe nereye basılır?")
-    assert parcalar[0].dosya == "ek1_denetim_kurallari.md"
-    assert "İmza/Kaşe kutusunda" in parcalar[0].metin
-    assert "Cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].baslik
+    # W-41: varsayılan kaynak yalnız web/bilgi/ (iç analiz belgeleri çıkarıldı).
+    assert parcalar[0].dosya == "staj_kurallari.md"
+    assert "kaşe" in parcalar[0].metin
+    assert "cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].metin.lower()
     assert parcalari_bul("EK-1'de zürafa var mı?") == []
 
 
@@ -285,7 +286,7 @@ def test_ekli_sozcuk_kaseyi_bulur(dizin_yolu: Path) -> None:
     call_command("bot_dizinle", stdout=StringIO())
     parcalar = parcalari_bul("kaşeyi nereye basmalıyım")
     assert any("kaşe" in parca.metin.lower() for parca in parcalar)
-    assert "Cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].baslik
+    assert "cumartesi" in parcalari_bul("Cumartesi sayılır mı?")[0].metin.lower()
 
 
 @pytest.mark.parametrize("soru", ['"', "*", "( OR )", 'NEAR("kaşe*", 2)', "ne için olur 1 ?"])

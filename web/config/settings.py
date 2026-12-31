@@ -207,13 +207,10 @@ if not DEBUG:
     }
 LOGIN_REDIRECT_URL = "anasayfa"
 SIMPLE_HISTORY_REVERT_DISABLED = True
+# W-41: bot yalnız öğrenciye yönelik kural metinlerini okur; iç analiz belgeleri kaynak değildir.
 BOT_BILGI_DOSYALARI = tuple(
     Path(yol) for yol in os.environ.get("BOT_BILGI_DOSYALARI", "").split(os.pathsep) if yol
-) or (
-    BASE_DIR.parent / "docs/kurallar/ek1_denetim_kurallari.md",
-    BASE_DIR.parent / "docs/kurallar/diger_belgeler_analizi.md",
-    BASE_DIR / "bilgi",
-)
+) or (BASE_DIR / "bilgi",)
 BOT_DIZIN_YOLU = Path(os.environ.get("BOT_DIZIN_YOLU", BASE_DIR / "bot_dizini.sqlite3"))
 BOT_ZAMAN_ASIMI = float(os.environ.get("BOT_ZAMAN_ASIMI", "30"))
 DENETIM_IS_ZAMAN_ASIMI_DAKIKA = int(os.environ.get("DENETIM_IS_ZAMAN_ASIMI_DAKIKA", "15"))
