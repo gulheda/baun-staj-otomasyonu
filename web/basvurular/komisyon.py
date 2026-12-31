@@ -16,6 +16,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from django_fsm import can_proceed
 
 from staj_denetim.sonuc import Karar
+from staj_denetim.takvim import takvim_son_gunu
 
 from .bildirimler import buro_degisiklik_bildirimi
 from .ek2 import ek2_eksigi
@@ -49,6 +50,7 @@ _TAKVIM_DURUMLARI = (
     Basvuru.Durum.STAJDA,
 )
 TAKVIM_SINIRI = 12
+TAKVIM_UYARI = timedelta(days=90)
 MASA_KAGIT_SINIRI = 8
 # Görünüm kararı (kural değil): yakın geçmişte bitmiş ve bir yıl içinde başlayacak stajlar.
 TAKVIM_GECMIS = timedelta(days=60)
@@ -131,6 +133,8 @@ def ana_masa(request: HttpRequest) -> HttpResponse:
             "defter_durumu": Basvuru.Durum.DEFTER_YUKLENDI,
             "rakamlar": rakamlar,
             "ust_kagit": _ust_kagit(ilk) if ilk else None,
+            # K7: takvim biterken komisyon önceden bilsin (sonrası için EK-1 denetlenemez).
+            "takvim_sonu": son if (son := takvim_son_gunu()) < bugun + TAKVIM_UYARI else None,
         },
     )
 
@@ -239,7 +243,8 @@ def _durum_ozeti(filtre: KomisyonFiltreFormu) -> list[dict[str, object]]:
         .annotate(sayi=Count("pk"))
     )
     secili = filtre.data.get("durum")
-    toplam = sum(sayilar.values())
+    # K10: pay, taslak dışındaki bütün başvurulara göre (şeritte olmayan durumlar da sayılır).
+    toplam = Basvuru.objects.exclude(durum=Basvuru.Durum.TASLAK).count()
     return [
         {
             "durum": durum,

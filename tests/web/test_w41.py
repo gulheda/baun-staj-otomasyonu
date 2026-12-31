@@ -372,3 +372,35 @@ def test_giris_ve_sifre_yenilemede_sifre_denir(client: Client) -> None:
 
     form = YeniSifreFormu(None)
     assert [f.label for f in form.fields.values()] == ["Yeni şifre", "Yeni şifre (tekrar)"]
+
+
+def test_rakam_seridi_payi_taslak_disi_tum_basvurulara_gore(ogrenci: Kullanici) -> None:
+    """W-41 K10: reddedilen başvuru şeritte yok ama paydada sayılır."""
+    from basvurular.forms import KomisyonFiltreFormu
+    from basvurular.komisyon import _durum_ozeti
+
+    for durum in (Basvuru.Durum.INCELEMEDE, Basvuru.Durum.REDDEDILDI, Basvuru.Durum.TASLAK):
+        Basvuru.objects.create(ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.ZORUNLU_1, durum=durum)
+    ozet = {s["durum"]: s for s in _durum_ozeti(KomisyonFiltreFormu({}))}
+    assert ozet[Basvuru.Durum.INCELEMEDE]["pay"] == "50.0"
+
+
+def test_takvim_biterken_ana_masada_uyari(client: Client, komisyon: Kullanici, monkeypatch) -> None:
+    """W-41 K7: bilinen son staj günü 90 günden yakınsa komisyon ana masada görür."""
+    from basvurular import komisyon as komisyon_modulu
+
+    from staj_denetim.takvim import takvim_son_gunu
+
+    client.force_login(komisyon)
+    adres = reverse("ana_masa")
+    assert "sonrasını içermiyor" not in client.get(adres).content.decode()
+    monkeypatch.setattr(komisyon_modulu, "takvim_son_gunu", lambda: timezone.localdate())
+    assert "sonrasını içermiyor" in client.get(adres).content.decode()
+    assert takvim_son_gunu() >= date(2027, 6, 18)
+
+
+def test_yonetimde_basvuru_tarih_ve_firmasi_salt_okunur() -> None:
+    """W-41 M1: tarih ve firma yönetimden EK-1'den ayrı düzenlenemez."""
+    from basvurular.admin import BasvuruAdmin
+
+    assert {"baslangic_tarihi", "bitis_tarihi", "firma_adi"} <= set(BasvuruAdmin.readonly_fields)

@@ -36,6 +36,12 @@ def _staj_pencerelerini_yukle() -> tuple[_Pencereler, _Pencereler, _Pencereler]:
 _STAJ_PENCERELERI, _DONEM_PENCERELERI, _BASVURU_PENCERELERI = _staj_pencerelerini_yukle()
 
 
+def takvim_son_gunu() -> date:
+    """Takvimde bitişi bilinen son staj günü; sonrası için başvuru denetlenemez (W-41 K7)."""
+    bitisler = [son for _, son in (*_STAJ_PENCERELERI.values(), *_DONEM_PENCERELERI.values())]
+    return max(son for son in bitisler if son is not None)
+
+
 def yaz_basvuru_penceresi(yil: int) -> tuple[date, date | None]:
     """Komisyonun duyurduğu yaz stajı başvuru günleri; yıl girilmemişse KeyError."""
     return _BASVURU_PENCERELERI[yil]

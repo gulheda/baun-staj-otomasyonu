@@ -156,7 +156,11 @@ class BasvuruAdmin(SaltOkunurGecmisAdmin):
     list_display = ("id", "ogrenci", "staj_turu", "durum", "guncelleme")
     list_filter = ("durum",)
     list_select_related = ("ogrenci",)
-    readonly_fields = ("durum", "olusturma", "guncelleme", "aydinlatma_okuma_zamani")
+    # M1: tarih ve firma EK-1 ile birlikte değişir (_form_degisti); yönetimden ayrıca düzenlenmez.
+    readonly_fields = (
+        "durum", "olusturma", "guncelleme", "aydinlatma_okuma_zamani",
+        "baslangic_tarihi", "bitis_tarihi", "firma_adi",
+    )
     history_list_display = ("durum", "islem_yapan_eposta")
 
 
