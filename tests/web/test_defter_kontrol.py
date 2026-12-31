@@ -6,6 +6,7 @@ from time import monotonic
 import pytest
 from basvurular.defter_kontrol import TARANMIS, Bulgu, defter_on_kontrol
 from basvurular.models import Basvuru, Belge, Ek1Formu, Kullanici
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
@@ -18,7 +19,6 @@ pytestmark = pytest.mark.django_db
 
 # 24.08–29.08.2026: pazartesi–cumartesi; 30.08 pazar ve resmî tatil. İş günü 5.
 GUNLER = ["24.08.2026", "25.08.2026", "26.08.2026", "27.08.2026", "28.08.2026"]
-VLOG = "https://example.test/vlog"
 
 
 @pytest.fixture(autouse=True)
@@ -36,14 +36,12 @@ def basvuru(ogrenci: Kullanici) -> Basvuru:
     )
 
 
-def _pdf(sayfalar: list[list[str]], baglanti: str = "") -> bytes:
+def _pdf(sayfalar: list[list[str]]) -> bytes:
     cikti = BytesIO()
     tuval = Canvas(cikti)
-    for no, satirlar in enumerate(sayfalar, start=1):
+    for satirlar in sayfalar:
         for sira, satir in enumerate(satirlar):
             tuval.drawString(40, 780 - 20 * sira, satir)
-        if baglanti and no == len(sayfalar):
-            tuval.linkURL(baglanti, (40, 40, 200, 60))
         tuval.showPage()
     tuval.save()
     return cikti.getvalue()
@@ -51,12 +49,12 @@ def _pdf(sayfalar: list[list[str]], baglanti: str = "") -> bytes:
 
 def _defter(*gunler: str, kapak: list[str] | None = None, ek: list[str] | None = None) -> list:
     sayfalar = [[g, f"Yapilan is {no}"] for no, g in enumerate(gunler or GUNLER, start=1)]
-    sayfalar[-1] += [VLOG, *(ek or [])]
+    sayfalar[-1] += ek or []
     return [kapak or ["STAJ DEFTERI", "DENİZ ÖRNEK".replace("İ", "I"), "202313709901"], *sayfalar]
 
 
-def _bulgular(basvuru: Basvuru, sayfalar: list, baglanti: str = "") -> list[tuple]:
-    return [(b.sayfa, b.metin) for b in defter_on_kontrol(_pdf(sayfalar, baglanti), basvuru)]
+def _bulgular(basvuru: Basvuru, sayfalar: list) -> list[tuple]:
+    return [(b.sayfa, b.metin) for b in defter_on_kontrol(_pdf(sayfalar), basvuru)]
 
 
 def test_temiz_defterde_bulgu_yok(basvuru: Basvuru) -> None:
@@ -113,12 +111,9 @@ def test_kapak_eslesmesi(basvuru: Basvuru) -> None:
     ]
 
 
-def test_vlog_baglantisi_metin_ya_da_aciklama(basvuru: Basvuru) -> None:
-    sayfalar = _defter()
-    sayfalar[-1].remove(VLOG)
-    assert _bulgular(basvuru, sayfalar) == [(6, "Vlog bağlantısı bulunamadı.")]
-    assert _bulgular(basvuru, sayfalar, baglanti=VLOG) == []
-    assert _bulgular(basvuru, sayfalar, baglanti="mailto:a@example.test") != []
+def test_vlog_baglantisi_aranmaz(basvuru: Basvuru) -> None:
+    """K-39: defterde vlog/QR şartı yok; bağlantısız defter temizdir."""
+    assert _bulgular(basvuru, _defter()) == []
 
 
 def test_taranmis_ve_kismen_taranmis(basvuru: Basvuru) -> None:
@@ -130,7 +125,7 @@ def test_taranmis_ve_kismen_taranmis(basvuru: Basvuru) -> None:
         (None, "Sayfası olmayan iş günleri (okunamayan sayfalarda olabilir): 25.08.2026."),
     ]
     # Yalnız kapakta metin varsa gün denetimi yapılamaz.
-    assert [m for _, m in _bulgular(basvuru, [sayfalar[0], [], [], [], [], [VLOG]])] == [
+    assert [m for _, m in _bulgular(basvuru, [sayfalar[0], [], [], [], [], ["Imza"]])] == [
         "Metni okunamayan sayfalar: 2, 3, 4, 5. Gözle bakın.",
         "Sayfası olmayan iş günleri (okunamayan sayfalarda olabilir): " + ", ".join(GUNLER) + ".",
     ]
@@ -269,6 +264,7 @@ def test_metin_cikarilamazsa_panel_soyler(
         raise PdfiumError("metin")
 
     monkeypatch.setattr("basvurular.defter_kontrol.pdf_metinleri", patla)
+    cache.clear()  # yüklemede hesaplanan sonuç (Ö7) atılır
     client.force_login(komisyon)
     sayfa = client.get(reverse("defter_incele", args=[basvuru.pk])).text
     assert "Otomatik kontrol yapılamadı" in sayfa
@@ -286,8 +282,47 @@ def test_200_sayfalik_uzun_satirlar_sinirli_surer(
 ) -> None:
     sayfa = (parca * 20_000)[:20_000]  # sayfa başına okunan azami metin
     monkeypatch.setattr(
-        "basvurular.defter_kontrol.pdf_metinleri", lambda _: ([sayfa] * 200, [])
+        "basvurular.defter_kontrol.pdf_metinleri", lambda _: [sayfa] * 200
     )
     basla = monotonic()
     defter_on_kontrol(b"", basvuru)
     assert monotonic() - basla < 5
+
+
+def test_on_kontrol_yuklemede_bir_kez_hesaplanir(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """W-41 Ö7: sayfa açılışları ön kontrolü yeniden çalıştırmaz."""
+    from basvurular import defter
+
+    cagri = []
+    gercek = defter.defter_on_kontrol
+    monkeypatch.setattr(defter, "defter_on_kontrol", lambda *a: cagri.append(1) or gercek(*a))
+    client.force_login(basvuru.ogrenci)
+    client.post(reverse("belge_yukle", args=[basvuru.pk]), {
+        "tur": Belge.Tur.DEFTER, "dosya": SimpleUploadedFile("defter.pdf", _pdf(_defter())),
+    })
+    assert len(cagri) == 1
+    for _ in range(2):
+        assert "Otomatik kontrolde sorun yok" in client.get(reverse("basvurularim")).text
+        client.get(reverse("basvuru_ayrinti", args=[basvuru.pk]))
+    client.force_login(komisyon)
+    client.get(reverse("defter_incele", args=[basvuru.pk]))
+    assert len(cagri) == 1
+
+
+def test_kucuk_resimler_tek_erisim_kaydi_yazar(
+    client: Client, basvuru: Basvuru, komisyon: Kullanici
+) -> None:
+    """W-41 K11: defterin bütün sayfaları açılınca erişim kaydı sayfa başına yazılmaz."""
+    from basvurular.models import BelgeErisimKaydi
+
+    client.force_login(basvuru.ogrenci)
+    client.post(reverse("belge_yukle", args=[basvuru.pk]), {
+        "tur": Belge.Tur.DEFTER, "dosya": SimpleUploadedFile("defter.pdf", _pdf(_defter())),
+    })
+    belge = basvuru.belgeler.get(tur=Belge.Tur.DEFTER)
+    client.force_login(komisyon)
+    for no in range(1, 7):
+        assert client.get(reverse("defter_sayfa", args=[belge.pk, no])).status_code == 200
+    assert BelgeErisimKaydi.objects.filter(belge=belge, kullanici=komisyon).count() == 1

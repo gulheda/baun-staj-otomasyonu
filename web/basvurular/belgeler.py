@@ -1,4 +1,3 @@
-import ctypes
 import shutil
 import subprocess
 import sys
@@ -12,7 +11,6 @@ from threading import Lock
 from time import monotonic
 
 import pypdfium2 as pdfium
-import pypdfium2.raw as pdfium_c
 from django.core.files import File
 from django.db import transaction
 from openpyxl import Workbook
@@ -35,8 +33,8 @@ def pdf_sayfa_sayisi(pdf: bytes) -> int:
         return len(belge)
 
 
-def pdf_metinleri(pdf: bytes) -> tuple[list[str], list[str]]:
-    """Her sayfanın metni ve son sayfadaki PDF bağlantı açıklamaları."""
+def pdf_metinleri(pdf: bytes) -> list[str]:
+    """Her sayfanın metni."""
     with _PDFIUM_KILIDI, pdfium.PdfDocument(pdf) as belge:
         metinler, basla = [], monotonic()
         for sayfa in belge:
@@ -46,17 +44,7 @@ def pdf_metinleri(pdf: bytes) -> tuple[list[str], list[str]]:
             metin = sayfa.get_textpage()
             adet = min(metin.count_chars(), _SAYFA_AZAMI_KARAKTER)
             metinler.append(metin.get_text_range(0, adet) if adet else "")
-        baglantilar = []
-        if metinler:
-            sayfa = belge[len(belge) - 1]
-            konum, baglanti = ctypes.c_int(0), pdfium_c.FPDF_LINK()
-            while pdfium_c.FPDFLink_Enumerate(sayfa, konum, baglanti):
-                eylem = pdfium_c.FPDFLink_GetAction(baglanti)
-                if boy := pdfium_c.FPDFAction_GetURIPath(belge, eylem, None, 0):
-                    tampon = ctypes.create_string_buffer(boy)
-                    pdfium_c.FPDFAction_GetURIPath(belge, eylem, tampon, boy)
-                    baglantilar.append(tampon.value.decode(errors="replace"))
-    return metinler, baglantilar
+    return metinler
 
 
 def pdf_kucuk_resim(pdf: bytes, sayfa_no: int) -> bytes:

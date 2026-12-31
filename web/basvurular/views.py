@@ -23,7 +23,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from staj_denetim.ek2 import ek2_gerekli
 
 from .belgeler import XLSX_ICERIK_TURU, belge_islemi, belge_kaydet
-from .defter import ogrenci_bulgulari
+from .defter import belge_bulgulari, ogrenci_bulgulari
 from .denetim import maddeleri_kaydet
 from .ek2 import ek2_eksigi
 from .forms import (
@@ -573,6 +573,7 @@ def _defter_yukle(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             belge_kaydet(belge, form.cleaned_data["dosya"])
             gecis(request.user)
             basvuru.save(update_fields=["durum"])
+            belge_bulgulari(belge, basvuru)  # Ö7: ön kontrol yüklemede bir kez hesaplanır
             return redirect("basvuru_ayrinti", basvuru_id=basvuru.pk)
     return _ayrintiyi_goster(request, basvuru, defter_formu=form, durum_kodu=400)
 

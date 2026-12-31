@@ -1,7 +1,12 @@
+from datetime import timedelta
+from hashlib import sha256
+
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 from pypdfium2 import PdfiumError
@@ -12,15 +17,32 @@ from .forms import DefterDuzeltmeFormu
 from .komisyon import komisyon_uyesi_gerekli
 from .models import Basvuru, Belge, BelgeErisimKaydi, DefterSayfaNotu, Kullanici
 
+# Ö7: sonuç defter ve bulguları etkileyen başvuru bilgileri değişmedikçe yeniden hesaplanmaz.
+BULGU_ONBELLEK_SURESI = 60 * 60 * 24 * 30
+
+
+def _bulgu_anahtari(belge: Belge, basvuru: Basvuru) -> str:
+    ek1 = getattr(basvuru, "ek1_formu", None)
+    imza = (
+        belge.pk, belge.sha256, basvuru.baslangic_tarihi, basvuru.bitis_tarihi,
+        ek1 and ek1.baslangic, ek1 and ek1.bitis, basvuru.cumartesi_sayilir,
+        basvuru.staj_gunleri, basvuru.ogrenci.get_full_name(), basvuru.ogrenci.ogrenci_no,
+    )
+    return "defter-bulgu:" + sha256(repr(imza).encode()).hexdigest()
+
 
 def belge_bulgulari(belge: Belge, basvuru: Basvuru) -> list[Bulgu] | None:
     """Kayıtlı defterin ön kontrolü; dosya okunamıyorsa bunu söyleyen tek bulgu."""
-    # shortcut: her görüntülemede yeniden hesaplanır; yavaşlarsa belge başına sakla.
+    anahtar = _bulgu_anahtari(belge, basvuru)
+    if (bulgular := cache.get(anahtar)) is not None:
+        return bulgular
     try:
         with belge.dosya.open("rb") as dosya:
-            return defter_on_kontrol(dosya.read(), basvuru)
+            bulgular = defter_on_kontrol(dosya.read(), basvuru)
     except (FileNotFoundError, PdfiumError):
         return [Bulgu(None, "Otomatik kontrol yapılamadı: defter metni okunamadı.")]
+    cache.set(anahtar, bulgular, BULGU_ONBELLEK_SURESI)
+    return bulgular
 
 
 def ogrenci_bulgulari(basvuru: Basvuru) -> list[Bulgu] | None:
@@ -131,6 +153,10 @@ def sayfa_resmi(request: HttpRequest, belge_id: int, sayfa_no: int) -> HttpRespo
             png = pdf_kucuk_resim(dosya.read(), sayfa_no)
     except (FileNotFoundError, IndexError, PdfiumError) as hata:
         raise Http404 from hata
-    if request.method == "GET":
+    # K11: defter açılışı 200 küçük resim ister; erişim kişi başına 10 dakikada bir yazılır.
+    yakin = timezone.now() - timedelta(minutes=10)
+    if request.method == "GET" and not BelgeErisimKaydi.objects.filter(
+        belge=belge, kullanici=kullanici, erisim_zamani__gte=yakin
+    ).exists():
         BelgeErisimKaydi.objects.create(belge=belge, kullanici=kullanici)
     return HttpResponse(png, content_type="image/png")

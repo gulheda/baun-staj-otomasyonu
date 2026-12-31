@@ -227,7 +227,7 @@ def _metin_pdf(sayfalar: list[list[str]]) -> bytes:
 
 
 def _bulgulu_defter(basvuru: Basvuru) -> bytes:
-    """Ön kontrol örneği: bir iş gününün sayfası ve vlog bağlantısı eksik."""
+    """Ön kontrol örneği: bir iş gününün sayfası eksik."""
     gunler = is_gunleri(basvuru.baslangic_tarihi, basvuru.bitis_tarihi, False)
     del gunler[len(gunler) // 2]
     kapak = [

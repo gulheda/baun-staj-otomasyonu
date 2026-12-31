@@ -24,7 +24,6 @@ _TARIH = re.compile(
 )
 _GIRINIZ = re.compile(r"\[[^\[\]\n]*giriniz\]")
 _NOKTALI = re.compile(r"\.{8,}")
-_BAGLANTI = re.compile(r"https?://\S+", re.IGNORECASE)
 TARANMIS = "Taranmış defter: tarih denetimi yapılamadı, sayfalara gözle bakın."
 
 
@@ -83,7 +82,7 @@ def _sablon_kalmis(satirlar: list[str]) -> bool:
 
 def defter_on_kontrol(pdf_bytes: bytes, basvuru: Basvuru) -> list[Bulgu]:
     """PDF açılamıyorsa PdfiumError yükselir; yükleme formu bunu zaten reddeder."""
-    sayfalar, baglantilar = pdf_metinleri(pdf_bytes)
+    sayfalar = pdf_metinleri(pdf_bytes)
     bulgular = []
 
     ek1 = getattr(basvuru, "ek1_formu", None)
@@ -177,7 +176,4 @@ def defter_on_kontrol(pdf_bytes: bytes, basvuru: Basvuru) -> list[Bulgu]:
     if sayfa_tarihleri and (eksik := [g for g in beklenen if g not in tarihli]):
         ek = " (okunamayan sayfalarda olabilir)" if metinsiz else ""
         bulgular.append(Bulgu(None, f"Sayfası olmayan iş günleri{ek}: {_gunler(eksik)}."))
-
-    if not any(_BAGLANTI.match(u) for u in baglantilar) and not _BAGLANTI.search(sayfalar[-1]):
-        bulgular.append(Bulgu(len(sayfalar), "Vlog bağlantısı bulunamadı."))
     return sorted(bulgular, key=lambda b: b.sayfa or 0)
