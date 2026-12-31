@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from staj_denetim.sonuc import Karar
 
 from .ek2 import ek2_eksigi
-from .forms import HocaKontrolFormu, KomisyonFiltreFormu
+from .forms import EskiStajFormu, HocaKontrolFormu, KomisyonFiltreFormu
 from .models import (
     EK2_ENGELLER,
     Basvuru,
@@ -27,6 +27,7 @@ from .models import (
     Itiraz,
     Kullanici,
     MaddeSonucu,
+    Talep,
 )
 from .templatetags.arayuz import is_gunu, staj_gunleri_metni
 
@@ -124,6 +125,7 @@ def ana_masa(request: HttpRequest) -> HttpResponse:
             "kagit_sayisi": min(sayi, MASA_KAGIT_SINIRI),
             "ilk": ilk,
             "defter_okunacak": defter_okunacak,
+            "talep_sayisi": Talep.objects.filter(durum=Talep.Durum.BEKLIYOR).count(),
             "defter_durumu": Basvuru.Durum.DEFTER_YUKLENDI,
             "rakamlar": rakamlar,
             "ust_kagit": _ust_kagit(ilk) if ilk else None,
@@ -375,7 +377,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
     if yaz and not karar_yetkisi:
         raise PermissionDenied
     islem = request.POST.get("islem", "") if yaz else ""
-    if yaz and islem not in {"kaydet", "onayla", "duzeltme_iste"}:
+    if yaz and islem not in {"kaydet", "onayla", "duzeltme_iste", "reddet"}:
         return HttpResponseBadRequest("Geçersiz işlem.")
 
     with transaction.atomic():
@@ -407,7 +409,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 f"{uretilen.pk if uretilen else 0}:{guncel.pk if guncel else 0}"
             )
             ilk = model_to_dict(guncel, fields=HocaKontrolFormu.Meta.fields) if guncel else {}
-            engellendi = yaz and bool(eksik_belgeler) and islem != "duzeltme_iste"
+            engellendi = yaz and bool(eksik_belgeler) and islem not in {"duzeltme_iste", "reddet"}
             form = HocaKontrolFormu(
                 request.POST if yaz and not engellendi else None,
                 initial={**ilk, "surum": surum},
@@ -438,6 +440,9 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 if islem == "onayla":
                     basvuru.onayla(request.user)
                     basvuru.save(update_fields=["durum"])
+                elif islem == "reddet":
+                    basvuru.reddet(request.user, not_metni=form.cleaned_data["duzeltme_notu"])
+                    basvuru.save(update_fields=["durum", "ret_gerekcesi"])
                 elif islem == "duzeltme_iste":
                     if any(
                         getattr(kontrol, alan) == HocaKontrolu.Secim.UYGUN_DEGIL
@@ -473,6 +478,7 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
                 if tur in belgeler  # K-38: yüklenmiş EK-2 gereklilik değişse de görünür
             ],
             "maddeler": maddeler,
+            "ders_programi": belgeler.get(Belge.Tur.DERS_PROGRAMI),
             "gecmis": basvuru.history.filter(
                 Q(history_type="+") | Q(history_change_reason__isnull=False)
             ).select_related("history_user"),
@@ -483,6 +489,9 @@ def ayrinti(request: HttpRequest, basvuru_id: int) -> HttpResponse:
             "sira": _sira(basvuru),
             "guncel_kontrol": guncel,
             "onceki_duzeltme_notu": onceki_not,
+            "talepler": basvuru.talepler.select_related("belge"),
+            "eski_staj_formu": EskiStajFormu(instance=basvuru)
+            if karar_yetkisi and basvuru.eski_staj1 else None,
             "defter_incelenebilir": karar_yetkisi and basvuru.durum in {
                 Basvuru.Durum.DEFTER_YUKLENDI, Basvuru.Durum.DEFTER_DUZELTME,
                 Basvuru.Durum.SICIL_YUKLENDI, Basvuru.Durum.TAMAMLANDI, Basvuru.Durum.AKTARILDI,

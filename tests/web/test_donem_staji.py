@@ -192,6 +192,8 @@ def _gonder(client: Client, basvuru: Basvuru, veri: dict[str, object]) -> object
     assert client.post(_adres(basvuru), veri | {"islem": "olustur"}).status_code == 302
     call_command("denetim_iscisi", "--bir-kez")
     assert _yukle(client, basvuru, Belge.Tur.EK1_IMZALI, "imzali.pdf", PDF).status_code == 302
+    if not basvuru.belgeler.filter(tur=Belge.Tur.DERS_PROGRAMI, etkin=True).exists():
+        assert _yukle(client, basvuru, Belge.Tur.DERS_PROGRAMI, "ders.pdf", PDF).status_code == 302
     return client.post(
         reverse("basvuru_gonder", args=[basvuru.pk]), {"aydinlatma_okundu": "on"}
     )

@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import aktar, bilgi, bot, buro, defter, komisyon, views
+from . import aktar, bilgi, bot, buro, defter, komisyon, talepler, views
 from .models import GonderimPaketi
 
 urlpatterns = [
@@ -27,6 +27,9 @@ urlpatterns = [
     path("basvurular/<int:basvuru_id>/duzenle/", views.basvuru_duzenle, name="basvuru_duzenle"),
     path("basvurular/<int:basvuru_id>/belge-yukle/", views.belge_yukle, name="belge_yukle"),
     path("basvurular/<int:basvuru_id>/gonder/", views.basvuru_gonder, name="basvuru_gonder"),
+    path("basvurular/<int:basvuru_id>/geri-cek/", talepler.geri_cek, name="basvuru_geri_cek"),
+    path("basvurular/<int:basvuru_id>/talep/", talepler.talep_ac, name="talep_ac"),
+    path("basvurular/<int:basvuru_id>/rapor/", talepler.rapor_bildir, name="rapor_bildir"),
     path(
         "basvurular/<int:basvuru_id>/maddeler/<int:madde_id>/itiraz/",
         views.itiraz_birak,
@@ -53,4 +56,10 @@ urlpatterns = [
         "komisyon/basvuru/<int:basvuru_id>/", komisyon.ayrinti, name="komisyon_basvuru_ayrinti"
     ),
     path("komisyon/basvuru/<int:basvuru_id>/defter/", defter.incele, name="defter_incele"),
+    path(
+        "komisyon/basvuru/<int:basvuru_id>/eski-staj1/", talepler.eski_staj1_gun,
+        name="eski_staj1_gun",
+    ),
+    path("komisyon/talepler/", talepler.komisyon_talepleri, name="komisyon_talepleri"),
+    path("komisyon/talepler/<int:talep_id>/", talepler.talep_karar, name="komisyon_talep"),
 ]

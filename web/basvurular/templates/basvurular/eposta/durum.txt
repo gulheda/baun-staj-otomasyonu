@@ -2,7 +2,7 @@
 {% endif %}Başvuru numarası: {{ basvuru_id|unlocalize }}
 Yeni durum: {{ durum }}
 {% if not_metni %}
-Düzeltme notu:
+{{ not_basligi }}:
 {{ not_metni }}
 {% endif %}
 Başvuruyu görüntüleyin: {{ baglanti }}

@@ -182,6 +182,18 @@ def elle_isaretle(request: HttpRequest, paket_id: int) -> HttpResponse:
         return _buro_sayfasi(
             request, "Paketteki başvuruların hepsi onaylanmış olmalıdır.", durum_kodu=409
         )
+    # Ö4: paketlemeden sonra durumu değişen (iptal/değişiklik, yeniden onay) başvurunun
+    # Excel'deki bilgisi eskidir; bu paket gönderildi sayılmaz.
+    if any(
+        b.history.filter(
+            history_date__gt=paket.olusturma, history_change_reason__isnull=False
+        ).exists()
+        for b in basvurular
+    ):
+        return _buro_sayfasi(
+            request, "Paketlemeden sonra değişen başvuru var; yeni paket oluşturun.",
+            durum_kodu=409,
+        )
     _basvurulari_ilerlet(basvurular, request.user)
     paket.durum = GonderimPaketi.Durum.ELLE_GONDERILDI
     paket.save(update_fields=["durum"])

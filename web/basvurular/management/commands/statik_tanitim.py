@@ -44,7 +44,8 @@ SAYFALAR = {
     "anasayfa", "ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_basvuru_ayrinti",
     "defter_incele", "basvurularim", "basvuru_ayrinti", "ek1_formu", "ek2_formu",
     "aydinlatma_metni", "soru_sor", "basvuru_duzenle", "komisyon_sorulari", "sorularim",
-    "soru_ayrinti", "sss", "bilgi",
+    "soru_ayrinti", "sss", "bilgi", "komisyon_talepleri", "komisyon_talep", "talep_ac",
+    "rapor_bildir",
 }
 DOSYALAR = {"belge_indir", "defter_sayfa", "buro_paket_indir", "aktar_paket_indir"}
 # Masada farklı aşamalar görünsün; dönem stajı (EK-1A) olan öne alınır.
@@ -54,6 +55,7 @@ OGRENCI_DURUMLARI = (
     Basvuru.Durum.BUROYA_GONDERILDI,
     Basvuru.Durum.STAJDA,
     Basvuru.Durum.TAMAMLANDI,
+    Basvuru.Durum.REDDEDILDI,
 )
 YENI = "ogrenci-yeni/basvuru.html"  # tanıtımda açık tek form: yeni başvuru (W-30)
 BILGI = "bilgi.html"  # girişsiz "Staj bilgileri" sayfası (K-38)
@@ -487,7 +489,10 @@ def disa_aktar(cikti: Path) -> dict[str, object]:
     komisyon = Kullanici.objects.get(email="komisyon@ornek.test")
     tohumlar = [
         reverse(ad)
-        for ad in ("ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_sorulari")
+        for ad in (
+            "ana_masa", "komisyon", "buro_secim", "aktar_secim", "komisyon_sorulari",
+            "komisyon_talepleri",
+        )
     ]
     tohumlar += [
         reverse("komisyon_basvuru_ayrinti", args=[pk])

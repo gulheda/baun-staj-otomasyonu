@@ -36,6 +36,7 @@ def test_tanitim_verisi_dagilimi_tekrari_ve_ana_masa(
         "STAJDA": 5,
         "DEFTER_YUKLENDI": 2,
         "TAMAMLANDI": 3,
+        "REDDEDILDI": 1,
     }
     bugun = timezone.localdate()
     assert (
@@ -87,5 +88,5 @@ def test_tanitim_verisi_donem_penceresi_disinda_yaz_olusturur(
 
     call_command("ornek_veri", tanitim=True, stdout=StringIO())
 
-    assert Basvuru.objects.exclude(durum="TASLAK").count() == 21
+    assert Basvuru.objects.exclude(durum="TASLAK").count() == 22
     assert not Basvuru.objects.filter(staj_turu="DONEM").exists()

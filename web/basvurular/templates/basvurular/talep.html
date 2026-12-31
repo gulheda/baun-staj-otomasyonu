@@ -1,0 +1,20 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}{% if rapor %}Sağlık raporu{% else %}Değişiklik ya da iptal{% endif %} · {{ basvuru }}{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'basvuru_ayrinti' basvuru.pk %}">Başvuruya dön</a>{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>{% if rapor %}Sağlık raporu bildir{% else %}Değişiklik ya da iptal iste{% endif %}</h1>
+    {% if rapor %}
+      <p class="ikincil">Raporu staj bürosuna da e-postayla ilet: <a href="mailto:{{ buro }}">{{ buro }}</a></p>
+    {% else %}
+      <p class="ikincil">Tarih değişikliği ve vazgeçme stajdan en az 5 gün önce dilekçeyle <a href="mailto:{{ buro }}">{{ buro }}</a> adresine de bildirilir.</p>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="form panel">
+      {% csrf_token %}
+      {% include "basvurular/_alanlar.html" with form=form %}
+      <div class="eylemler">
+        <button type="submit" class="dugme dugme-birincil">Komisyona gönder</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

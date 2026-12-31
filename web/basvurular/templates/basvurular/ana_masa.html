@@ -12,11 +12,17 @@
     {% if ilk %}
       <h1><em class="masa-sayi">{{ bekleyen_sayisi }} başvuru</em><br>seni bekliyor.</h1>
       {% if defter_okunacak %}<p class="masa-ek"><a href="{{ liste_adresi }}?durum={{ defter_durumu }}">{{ defter_okunacak }} defter de okunmayı bekliyor.</a></p>{% endif %}
+      {% if talep_sayisi %}<p class="masa-ek"><a href="{% url 'komisyon_talepleri' %}">{{ talep_sayisi }} talep de karar bekliyor.</a></p>{% endif %}
       <a class="masa-dugme" id="masa-basla" href="{% url 'komisyon_basvuru_ayrinti' ilk.pk %}">İncelemeye başla<svg class="i"><use href="#i-arrow"/></svg></a>
     {% elif defter_okunacak %}
       <h1>Bekleyen başvuru yok<em>.</em></h1>
       <p class="masa-ek"><a href="{{ liste_adresi }}?durum={{ defter_durumu }}">{{ defter_okunacak }} defter okunmayı bekliyor</a></p>
+      {% if talep_sayisi %}<p class="masa-ek"><a href="{% url 'komisyon_talepleri' %}">{{ talep_sayisi }} talep karar bekliyor</a></p>{% endif %}
       <a class="masa-dugme" href="{{ liste_adresi }}?durum={{ defter_durumu }}">Defterlere geç<svg class="i"><use href="#i-arrow"/></svg></a>
+    {% elif talep_sayisi %}
+      <h1>Bekleyen başvuru yok<em>.</em></h1>
+      <p class="masa-ek"><a href="{% url 'komisyon_talepleri' %}">{{ talep_sayisi }} talep karar bekliyor</a></p>
+      <a class="masa-dugme" href="{% url 'komisyon_talepleri' %}">Taleplere geç<svg class="i"><use href="#i-arrow"/></svg></a>
     {% else %}
       <h1>Bekleyen başvuru yok<em>.</em></h1>
       <a class="masa-dugme" href="{{ liste_adresi }}">Başvurular<svg class="i"><use href="#i-arrow"/></svg></a>

@@ -1,0 +1,35 @@
+{% extends "basvurular/base.html" %}
+{% block baslik %}{{ talep.get_tur_display }} · {{ basvuru }}{% endblock %}
+{% block geri %}<a class="geri" href="{% url 'komisyon_talepleri' %}">Talepler</a>{% endblock %}
+{% block icerik %}
+  <div class="dar">
+    <h1>{{ talep.get_tur_display }}</h1>
+    <p class="ikincil"><a href="{% url 'komisyon_basvuru_ayrinti' basvuru.pk %}">{{ ek1.ad_soyad|default:basvuru.ogrenci.get_full_name|default:basvuru.ogrenci.email }} · {{ basvuru.evrak_no }}</a> · <span class="durum" data-durum="{{ basvuru.durum }}">{{ basvuru.get_durum_display }}</span></p>
+    <dl class="panel bilgi-listesi">
+      <div><dt>Staj</dt><dd class="sayi">{{ basvuru.baslangic_tarihi|date:"d.m.Y"|default:"—" }} – {{ basvuru.bitis_tarihi|date:"d.m.Y"|default:"—" }}</dd></div>
+      {% if talep.tur == "RAPOR" %}
+        <div><dt>Rapor</dt><dd class="sayi">{{ talep.rapor_baslangic|date:"d.m.Y" }} – {{ talep.rapor_bitis|date:"d.m.Y" }}</dd></div>
+        <div><dt>Staja denk gelen iş günü</dt><dd class="sayi">{{ talep.gun_sayisi }}</dd></div>
+      {% else %}
+        <div><dt>Gerekçe</dt><dd>{{ talep.gerekce|linebreaksbr }}</dd></div>
+      {% endif %}
+      {% if talep.belge %}<div><dt>Belge</dt><dd><a href="{% url 'belge_indir' talep.belge.pk %}?goruntule=1">{{ talep.belge.get_tur_display }}</a></dd></div>{% endif %}
+      <div><dt>Gönderim</dt><dd class="sayi">{{ talep.olusturma|date:"d.m.Y H:i" }}</dd></div>
+    </dl>
+    {% if talep.durum == "BEKLIYOR" and buroda %}
+      <p class="uyari uyari-bilgi">Başvuru büroya gönderildi. {% if buro_adresi %}Kabul edilirse büroya e-posta gider.{% else %}Kabul edilirse büroya ayrıca bildirin.{% endif %}</p>
+    {% endif %}
+    {% if talep.durum == "BEKLIYOR" %}
+      <form method="post" class="form panel">
+        {% csrf_token %}
+        {% include "basvurular/_alanlar.html" with form=form %}
+        <div class="eylemler">
+          <button name="islem" value="kabul" class="dugme dugme-onay"{% if talep.tur == "IPTAL" %} data-onay="Başvuru kalıcı olarak iptal edilecek. Emin misiniz?"{% endif %}>Kabul et</button>
+          <button name="islem" value="ret" class="dugme">Reddet</button>
+        </div>
+      </form>
+    {% else %}
+      <p class="ikincil">{{ talep.get_durum_display }} · {{ talep.karar_zamani|date:"d.m.Y H:i" }}{% if talep.karar_notu %} · {{ talep.karar_notu }}{% endif %}</p>
+    {% endif %}
+  </div>
+{% endblock %}

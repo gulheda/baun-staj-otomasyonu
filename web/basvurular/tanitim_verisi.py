@@ -20,7 +20,7 @@ from staj_denetim.sentetik.uretici import _alanlari_uret, _docx_doldur
 from staj_denetim.sentetik.varyantlar import Varyant, donem_varyantlari, varyantlar
 from staj_denetim.takvim import donem_staj_penceresi, is_gunleri
 
-from . import views
+from . import talepler, views
 from .belgeler import pdf_donustur
 from .bot import sss_guncelle
 from .denetim import isi_yurut
@@ -35,6 +35,7 @@ from .models import (
     HocaKontrolu,
     Kullanici,
     OtomatikIslem,
+    Talep,
 )
 
 D = Basvuru.Durum
@@ -46,9 +47,10 @@ HEDEFLER = (
     + [D.STAJDA] * 5
     + [D.DEFTER_YUKLENDI] * 2
     + [D.TAMAMLANDI] * 3
+    + [D.REDDEDILDI]
 )
 _ADLAR = ("Ada", "Deniz", "Ekin", "Umut", "Derya", "Evren", "Toprak")
-_SOYADLAR = ("Örnek", "Deneme", "Kurgu")
+_SOYADLAR = ("Örnek", "Deneme", "Kurgu", "Sınama")
 _FIRMALAR = (
     "Örnek Yazılım",
     "Deneme Veri",
@@ -61,6 +63,9 @@ _FIRMALAR = (
 _DONEM_SIRALARI = (2, 7)
 # EK-2 gereken (kamu dışı, ücretli, devlet katkılı) örnekler: biri komisyonda, biri düzeltmede.
 _EK2_SIRALARI = (2, 7)
+# W-39 örnekleri: eski Staj I beyanı (Yaz stajı 2), stajdaki raporlar, onaylıda tarih talebi.
+_ESKI_STAJ1_SIRASI = 3
+_ONAYLI_RAPOR_SIRASI, _ACIK_RAPOR_SIRASI, _TARIH_TALEBI_SIRASI = 12, 13, 9
 # Uydurma ama algoritmaya uyan değerler (VKN, SGK 26 hane, TR IBAN mod-97).
 _EK2_VERISI = {
     "dogum_tarihi": "2004-05-17",
@@ -260,7 +265,8 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
     donem = tarihler is not None
     tur = (Basvuru.StajTuru.ZORUNLU_1, Basvuru.StajTuru.ZORUNLU_2)[sira % 3 == 0]
     basvuru = Basvuru.objects.create(
-        ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.DONEM if donem else tur
+        ogrenci=ogrenci, staj_turu=Basvuru.StajTuru.DONEM if donem else tur,
+        eski_staj1=sira == _ESKI_STAJ1_SIRASI and tur == Basvuru.StajTuru.ZORUNLU_2,
     )
     varyant = donem_varyantlari[0] if donem else varyantlar[0]
     ilk, son = tarihler or varyant.tarihler
@@ -318,13 +324,37 @@ def _basvuru_olustur(sira: int, eposta: str, hedef: str, komisyon: Kullanici) ->
         if not uretilen.ozgun_ad.endswith(".pdf"):
             imzali = _sayfalar("EK-2", 2, imza_goruntusu(rastgele))
         _yukle(ogrenci, basvuru, Belge.Tur.EK2_PDF, imzali)
+    if donem:  # K-31: dönem stajında ders programı yüklenmeden gönderilemez
+        _yukle(ogrenci, basvuru, Belge.Tur.DERS_PROGRAMI, _sayfalar("DERS PROGRAMI"))
     _gonder(views.basvuru_gonder, ogrenci, basvuru, {"aydinlatma_okundu": "on"})
     _ilerlet(
         basvuru.pk, ogrenci, hedef, komisyon,
         bulgulu=hedef == D.DEFTER_YUKLENDI and sira == HEDEFLER.index(hedef) + 1,
     )
+    _talepler(sira, ogrenci, basvuru, komisyon)
     # Uydurma adreslere (ve komisyona) tanıtım e-postası gönderilmesin.
     Bildirim.objects.filter(basvuru=basvuru).update(durum=Bildirim.Durum.IPTAL)
+
+
+def _talepler(sira: int, ogrenci: Kullanici, basvuru: Basvuru, komisyon: Kullanici) -> None:
+    """Talepler de öğrencinin gerçek formundan açılır; biri komisyonca onaylanmış rapordur."""
+    if sira == _TARIH_TALEBI_SIRASI:
+        _gonder(talepler.talep_ac, ogrenci, basvuru, {
+            "tur": Talep.Tur.TARIH,
+            "gerekce": "İşyeri başlangıcı bir hafta ertelemek istiyor; yazısı ekte.",
+            "dosya": SimpleUploadedFile("yazi.pdf", _sayfalar("ISYERI YAZISI")),
+        })
+    if sira in (_ONAYLI_RAPOR_SIRASI, _ACIK_RAPOR_SIRASI):
+        bugun = timezone.localdate()
+        _gonder(talepler.rapor_bildir, ogrenci, basvuru, {
+            "rapor_baslangic": (bugun - timedelta(days=4)).isoformat(),
+            "rapor_bitis": (bugun - timedelta(days=2)).isoformat(),
+            "dosya": SimpleUploadedFile("rapor.pdf", _sayfalar("SAGLIK RAPORU")),
+        })
+    if sira == _ONAYLI_RAPOR_SIRASI:
+        Talep.objects.filter(basvuru=basvuru).update(
+            durum=Talep.Durum.KABUL, karar_veren=komisyon, karar_zamani=timezone.now()
+        )
 
 
 def _ilerlet(
@@ -341,6 +371,12 @@ def _ilerlet(
     if hedef == D.INCELEMEDE:
         return
     basvuru = guncel()
+    if hedef == D.REDDEDILDI:
+        basvuru.reddet(
+            komisyon, not_metni="İşyerinde bilgisayar ya da yazılım mühendisi bulunmuyor."
+        )
+        basvuru.save(update_fields=["durum", "ret_gerekcesi"])
+        return
     if hedef == D.DUZELTME_BEKLIYOR:
         # Komisyon ekranındaki gibi: not hoca kontrolüne yazılır, öğrenci ekranında tam görünür.
         kontrol = HocaKontrolu(
