@@ -94,3 +94,12 @@ def test_tanitim_verisi_donem_penceresi_disinda_yaz_olusturur(
 
     assert Basvuru.objects.exclude(durum="TASLAK").count() == 22
     assert not Basvuru.objects.filter(staj_turu="DONEM").exists()
+
+
+def test_tanitim_bot_yanitlari_yalniz_ogrenci_bilgi_dosyalarini_kaynak_gosterir() -> None:
+    from basvurular.tanitim_verisi import _BOT_SORULARI
+    from django.conf import settings
+
+    bilgi = {yol.name for yol in (Path(settings.BASE_DIR) / "bilgi").glob("*.md")}
+    kaynaklar = {satir[3].split(" · ")[0] for satir in _BOT_SORULARI}
+    assert kaynaklar <= bilgi, kaynaklar - bilgi

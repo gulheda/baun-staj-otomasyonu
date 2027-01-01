@@ -71,8 +71,17 @@ Komisyon tarafında ise taranmış belge solda, kontrol listesi sağda durur. Ge
 - **Takvim bilen kurallar.** Resmî tatiller ve akademik takvim (güz başlangıcı, finaller, bütünlemeler) hesaba katılır. Cumartesi, işyeri çalışıyorsa öğrencinin beyanıyla iş günü sayılır; arife ve 28 Ekim tam gün sayılır (K-38).
 - **Hata kaynağında yakalanır.** Kâğıt formu taratıp yüklemek yerine öğrenci web formunu doldurur. Yanlış bilgi daha form gönderilmeden düzeltilir.
 - **Uçtan uca süreç.** Başvuru, düzeltme turu, büroya toplu gönderim (Excel ve e-posta), kabul belgesi, staj, defter incelemesi, tamamlandı ve aktarım. Her adım durum makinesiyle yönetilir, her değişiklik geçmişe yazılır.
+- **Defterin ön kontrolü.** Yüklenen defterde eksik sayfa ve sayfası olmayan iş günleri komisyon açmadan bulunur. İmza ve kaşeye yine hoca bakar.
+- **Talepler.** Onaydan sonra tarih ya da işyeri değişikliği, iptal ve sağlık raporu sistemden istenir, komisyon tek ekranda karar verir.
+- **Denetimli soru botu.** Öğrencinin sorusuna bot staj kurallarından yanıt önerir. Komisyon yanıtı onaylar, düzeltir ya da siler; iyi yanıtlar sık sorulanlara girer.
+- **Staj bilgileri ve üyelik.** Kurallar, süreç ve belgeler giriş yapmadan okunur. Öğrenci okul e-postasıyla hesap açar.
 - **Bildirimler.** Komisyona ulaşma, düzeltme, onay, büroya gönderim, defter düzeltmesi, tamamlanma, ret, iptal ve talep sonucunda öğrenciye e-posta gider.
 - **Koyu, sade arayüz.** Masaüstünde komisyon için, telefonda öğrenci için tasarlandı. Açık tema da var.
+
+| | |
+|---|---|
+| ![Defter ön kontrolü: eksik sayfa ve sayfası olmayan iş günü](docs/gorseller/defter.png) | ![Komisyonun soru ekranı: bot yanıtları, onay ve puan](docs/gorseller/sorular.png) |
+| ![Tarih değişikliği talebi: gerekçe, belge, kabul ya da ret](docs/gorseller/talep.png) | ![Herkese açık staj bilgileri sayfası](docs/gorseller/bilgi.png) |
 
 ---
 

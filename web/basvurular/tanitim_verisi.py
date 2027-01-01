@@ -118,7 +118,6 @@ def tanitim_verisi_olustur(komisyon: Kullanici) -> int:
 
 
 S = BotSorusu.Durum
-_EK1 = "ek1_denetim_kurallari.md"
 # (öğrenci sırası, soru, yapay zekâ yanıtı, kaynak, durum, puan, komisyon yanıtı)
 # Sıralar statik tanıtımda gezilen öğrencilerdir: her birinde "Sorularım" dolu görünür.
 _BOT_SORULARI = (
@@ -131,16 +130,16 @@ _BOT_SORULARI = (
      "İmzalı EK-1'i staj başlangıcından en az 10 gün önce sisteme yükleyin."),
     (1, "Kaşe imzanın üstüne gelirse sorun olur mu?",
      "Kaşe ve imza kendi kutularında aranır; üst üste binmesi tek başına hata değildir. [1]",
-     f"{_EK1} · Kaşe", S.BEKLIYOR, None, ""),
+     "staj_kurallari.md · Başvuru", S.BEKLIYOR, None, ""),
     (11, "Staj defterini kaç sayfa doldurmalıyım?",
      "Her iş günü için en az bir dolu sayfa olmalı. [1]",
-     "diger_belgeler_analizi.md · Staj defteri", S.BEKLIYOR, None, ""),
+     "staj_kurallari.md · Staj defteri", S.BEKLIYOR, None, ""),
     (12, "Staj yerimi değiştirebilir miyim?",
      "Evet, istediğiniz zaman değiştirebilirsiniz.",
-     "diger_belgeler_analizi.md · Değişiklik", S.SILINDI, 1, ""),
+     "staj_kurallari.md · Değişiklik ve iptal", S.SILINDI, 1, ""),
     (19, "Staj-I kaç iş günü?",
      "Staj-I ve Staj-II 20'şer iş günüdür. [1]",
-     "diger_belgeler_analizi.md · İş günü", S.ONAYLANDI, 4, ""),
+     "staj_kurallari.md · Süre ve sayı", S.ONAYLANDI, 4, ""),
 )
 
 
