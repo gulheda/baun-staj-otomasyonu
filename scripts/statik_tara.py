@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import urldefrag
 
+from playwright.sync_api import Error as PlaywrightHatasi
 from playwright.sync_api import sync_playwright
 
 GORUNUMLER = ((1440, "koyu"), (390, "koyu"), (1440, "acik"))
@@ -25,6 +26,14 @@ DURUM = (
 NOT = ".tanitim-ipucu"
 # Bilgi sayfasındaki resmî üniversite bağlantıları (statik_tanitim.RESMI ile aynı): gezilmez.
 RESMI = re.compile(r"https://([\w-]+\.)*balikesir\.edu\.tr(/|$)")
+
+
+def ac(sayfa, adres: str, **secenek) -> None:  # noqa: ANN001, ANN003
+    """Yük altında Chrome bazen gezinmeyi keser ya da zaman aşımına düşer: bir kez daha dener."""
+    try:
+        sayfa.goto(adres, **secenek)
+    except PlaywrightHatasi:
+        sayfa.goto(adres, **secenek)
 
 
 class Sessiz(SimpleHTTPRequestHandler):
@@ -65,7 +74,7 @@ def tara(kok: str) -> int:
             dosyalar: set[str] = set()
             while kuyruk:
                 adres = kuyruk.pop()
-                sayfa.goto(adres, wait_until="networkidle")
+                ac(sayfa, adres, wait_until="networkidle")
                 if sayfa.evaluate(
                     "document.documentElement.scrollWidth > document.documentElement.clientWidth"
                 ):
@@ -123,10 +132,10 @@ def tikla(tarayici, sayfalar: list[str], sorunlar: dict[str, set[str]]) -> None:
         sayfa.mouse.click(kutu["x"] + kutu["width"] / 2, kutu["y"] + kutu["height"] / 2)
 
     for adres in sayfalar:
-        sayfa.goto(adres)
+        ac(sayfa, adres)
         satirlar = sayfa.locator(".tablo-tikla tbody tr:has(a.evrak)")
         for i in range(satirlar.count()):
-            sayfa.goto(adres)
+            ac(sayfa, adres)
             satir = satirlar.nth(i)
             hedef = satir.locator("a.evrak").evaluate("a => a.href")
             # Bağlantının kendisine değil, satırdaki boş bir hücreye (firma) tıklanır.
@@ -137,7 +146,7 @@ def tikla(tarayici, sayfalar: list[str], sorunlar: dict[str, set[str]]) -> None:
                 sorunlar["ölü satır"].add(f"{adres}: {i + 1}. satır → {sayfa.url}")
         dugmeler = sayfa.locator("button:visible")
         for i in range(dugmeler.count()):
-            sayfa.goto(adres)
+            ac(sayfa, adres)
             dugme = dugmeler.nth(i)
             if not dugme.is_visible():
                 continue
@@ -175,13 +184,13 @@ KAYDIR = """a => {
 
 def ust_cubuk(sayfa, adres: str, sorunlar: dict[str, set[str]]) -> None:  # noqa: ANN001
     """Kaymış sayfada üst çubuk ve kişi menüsü bağlantıları gerçekten sayfa açmalı."""
-    sayfa.goto(adres)
+    ac(sayfa, adres)
     hedefler = sayfa.eval_on_selector_all(
         ".cubuk a[href]:not([href^='#']), .kisi-menu a[href]:not([href^='#'])",
         "els => els.map(a => [a.href, !!a.closest('.kisi-menu'), a.getAttribute('href')])",
     )
     for hedef, menude, ad in hedefler:
-        sayfa.goto(adres)
+        ac(sayfa, adres)
         if menude:
             sayfa.locator(".kim-harf").click()
         baglanti = sayfa.locator(f'.cubuk a[href="{ad}"]:visible').first
