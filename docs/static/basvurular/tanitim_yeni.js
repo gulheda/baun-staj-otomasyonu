@@ -46,10 +46,10 @@
         var ilk = form.elements.baslangic.value, son = form.elements.bitis.value;
         var cumartesi = form.elements.cumartesi && form.elements.cumartesi.value === "E";
         var sayi = isGunleri[cumartesi ? "E" : "H"].filter(function (g) { return g >= ilk && g <= son; }).length;
-        if (sayi < 20) hatalar.push(hata("bitis", "Staj en az 20 iş günü olmalı (şu an " + sayi + ")."));
+        if (sayi !== isGunleri.is_gunu) hatalar.push(hata("bitis", "Staj tam " + isGunleri.is_gunu + " iş günü olmalı (şu an " + sayi + ")."));
       }
-      // Madde 21 (K-38): başvuru staj başlangıcından en az 10 gün önce.
-      if (bas && Math.round((bas - bugun) / GUN) < 10) hatalar.push(hata("baslangic", "Başlangıç bugünden en az 10 gün sonra olmalı."));
+      // Madde 21 (K-38): başvuru staj başlangıcından en az N gün önce.
+      if (bas && Math.round((bas - bugun) / GUN) < isGunleri.sure) hatalar.push(hata("baslangic", "Başlangıç bugünden en az " + isGunleri.sure + " gün sonra olmalı."));
       if (hatalar.length) {
         var girdi = hatalar[0].querySelector("input");
         if (girdi) girdi.focus();

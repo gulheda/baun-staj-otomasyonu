@@ -109,7 +109,7 @@
   
   <ol class="adim-seridi" aria-label="Süreç adımları">
     
-      <li class="simdi" aria-current="step">EK-1 gönderildi</li>
+      <li class="simdi" aria-current="step">EK-1 gönderimi</li>
     
       <li class="sirada">Komisyon incelemesi</li>
     
@@ -152,12 +152,39 @@
       
       
       
+      
+      
       <h2>Hoca kontrol listesi</h2>
       
         <p role="alert" class="uyari uyari-hata">Kontrolü kaydetmek ve onaylamak için gerekli belgeler eksik: İmzalı EK-1 PDF, Oluşturulan EK-1.</p>
       
       
         <p class="bos">Bu inceleme için kontrol listesi kaydedilmedi.</p>
+      
+      
+        <details class="kapatma">
+          <summary class="dugme dugme-kucuk">Başvuruyu kapat</summary>
+          <form title="Tanıtımda kapalı" onsubmit="return false" aria-disabled="true" method="post" class="form form-sik">
+            
+            
+
+
+  <div class="alan zorunlu">
+  
+    <label for="id_gerekce">Gerekçe:</label><textarea disabled name="gerekce" cols="40" rows="3" maxlength="1000" required id="id_gerekce">
+</textarea>
+  
+  
+  
+  
+  
+</div>
+
+
+
+            <button disabled name="islem" value="kapat" class="dugme" data-onay="Başvuru kapatılacak, öğrenciye e-posta gidecek. Emin misiniz?">Kapat</button>
+          </form>
+        </details>
       
       
     </section>
@@ -181,7 +208,7 @@
       <ol class="zaman-cizgisi">
         
           <li>
-            <span class="zaman sayi">31.12.2026 14:11</span>
+            <span class="zaman sayi">31.12.2026 18:27</span>
             <span class="ne">Oluşturuldu (Taslak)</span>
             <span class="kim">Sistem</span>
           </li>
